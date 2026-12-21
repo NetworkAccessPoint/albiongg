@@ -139,32 +139,34 @@ export function analyzeCharacterSnapshot(
       ? 0.12
       : 0;
 
-  const likelyContentModes: LikelyContentMode[] = [
-    {
-      mode: "solo",
-      labelKo: "솔로 (미스트·오염된 던전)",
-      score: round2(clamp(soloRatio * 0.85 + partySoloBoost, 0, 0.99)),
-      reasonKo: `최근 ${windowDays}일 PvP 킬 ${totalPvpKills}건 중 솔로 킬이 ${combatSummary.soloKills}건(${Math.round(soloRatio * 100)}%)입니다.`,
-    },
-    {
-      mode: "small_scale",
-      labelKo: "소규모 로밍 (2~5인)",
-      score: round2(clamp(smallScaleRatio * 0.85 + partySmallScaleBoost, 0, 0.99)),
-      reasonKo: `소규모 교전 킬이 ${combatSummary.smallScaleKills}건(${Math.round(smallScaleRatio * 100)}%)이며 평균 파티 규모는 ${combatSummary.avgPartySize ?? "미확인"}명입니다.`,
-    },
-    {
-      mode: "zvz",
-      labelKo: "대규모 전투 (ZvZ)",
-      score: round2(clamp(zvzRatio * 0.9, 0, 0.99)),
-      reasonKo: `ZvZ 킬 비중이 ${combatSummary.zvzKills}건(${Math.round(zvzRatio * 100)}%)으로 낮습니다.`,
-    },
-    {
-      mode: "gathering",
-      labelKo: "채집 활동",
-      score: round2(clamp(gatheringRatio * 2.5, 0, 0.99)),
-      reasonKo: `전체 명성 대비 채집 명성 비중이 ${round2(gatheringRatio * 100)}%입니다.`,
-    },
-  ].sort((a, b) => b.score - a.score);
+  const likelyContentModes: LikelyContentMode[] = (
+    [
+      {
+        mode: "solo",
+        labelKo: "솔로 (미스트·오염된 던전)",
+        score: round2(clamp(soloRatio * 0.85 + partySoloBoost, 0, 0.99)),
+        reasonKo: `최근 ${windowDays}일 PvP 킬 ${totalPvpKills}건 중 솔로 킬이 ${combatSummary.soloKills}건(${Math.round(soloRatio * 100)}%)입니다.`,
+      },
+      {
+        mode: "small_scale",
+        labelKo: "소규모 로밍 (2~5인)",
+        score: round2(clamp(smallScaleRatio * 0.85 + partySmallScaleBoost, 0, 0.99)),
+        reasonKo: `소규모 교전 킬이 ${combatSummary.smallScaleKills}건(${Math.round(smallScaleRatio * 100)}%)이며 평균 파티 규모는 ${combatSummary.avgPartySize ?? "미확인"}명입니다.`,
+      },
+      {
+        mode: "zvz",
+        labelKo: "대규모 전투 (ZvZ)",
+        score: round2(clamp(zvzRatio * 0.9, 0, 0.99)),
+        reasonKo: `ZvZ 킬 비중이 ${combatSummary.zvzKills}건(${Math.round(zvzRatio * 100)}%)으로 낮습니다.`,
+      },
+      {
+        mode: "gathering",
+        labelKo: "채집 활동",
+        score: round2(clamp(gatheringRatio * 2.5, 0, 0.99)),
+        reasonKo: `전체 명성 대비 채집 명성 비중이 ${round2(gatheringRatio * 100)}%입니다.`,
+      },
+    ] satisfies LikelyContentMode[]
+  ).sort((a, b) => b.score - a.score);
 
   const primaryContentMode = likelyContentModes[0]?.mode ?? "solo";
 
