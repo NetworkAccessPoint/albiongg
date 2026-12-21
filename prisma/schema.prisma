@@ -1,0 +1,225 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Guild {
+  id           String      @id @default(cuid())
+  externalId   String      @unique
+  name         String
+  region       String
+  allianceTag  String?
+  memberCount  Int?
+  focusSummary String?
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+  characters   Character[]
+
+  @@index([region, name])
+}
+
+model Character {
+  id                String                   @id @default(cuid())
+  externalId        String
+  name              String
+  normalizedName    String
+  region            String
+  isFixture         Boolean                  @default(true)
+  guildId           String?
+  guild             Guild?                   @relation(fields: [guildId], references: [id], onDelete: SetNull)
+  guildRole         String?
+  latestFetchedAt   DateTime?
+  latestFreshness   String                   @default("unknown")
+  createdAt         DateTime                 @default(now())
+  updatedAt         DateTime                 @updatedAt
+  snapshots         CharacterSnapshot[]
+  weaponProfiles    WeaponProfile[]
+  analyses          CharacterAnalysis[]
+  conversations     CoachingConversation[]
+  preferenceProfile PlayerPreferenceProfile?
+  buildSheets       BuildSheet[]
+
+  @@unique([region, externalId])
+  @@index([normalizedName])
+  @@index([region, normalizedName])
+}
+
+model CharacterSnapshot {
+  id                 String              @id @default(cuid())
+  characterId        String
+  character          Character           @relation(fields: [characterId], references: [id], onDelete: Cascade)
+  source             String
+  sourceVersion      String
+  fetchedAt          DateTime
+  region             String
+  freshnessState     String
+  windowDays         Int                 @default(14)
+  killFame           Int
+  deathFame          Int
+  pveFame            Int
+  gatheringFame      Int
+  soloKills          Int
+  smallScaleKills    Int
+  zvzKills           Int
+  deathsCount        Int
+  avgPartySize       Float?
+  activeDays14d      Int
+  recentLoadoutsJson Json
+  missingFields      String[]
+  rawPayloadJson     Json?
+  createdAt          DateTime            @default(now())
+  analyses           CharacterAnalysis[]
+
+  @@index([characterId, fetchedAt(sort: Desc)])
+}
+
+model WeaponProfile {
+  id             String    @id @default(cuid())
+  characterId    String
+  character      Character @relation(fields: [characterId], references: [id], onDelete: Cascade)
+  weaponId       String
+  weaponName     String
+  weaponLine     String
+  usageCount     Int
+  usageShare     Float
+  killCount      Int
+  deathCount     Int
+  avgItemPower   Int?
+  primaryOffhand String?
+  primaryHead    String?
+  primaryChest   String?
+  primaryShoes   String?
+  lastSeenAt     DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@unique([characterId, weaponId])
+  @@index([characterId, usageShare(sort: Desc)])
+}
+
+model GameKnowledgeRecord {
+  id              String   @id
+  category        String
+  slug            String   @unique
+  title           String
+  patchVersion    String
+  summary         String
+  tags            String[]
+  difficulty      String?
+  intendedContent String[]
+  detailsJson     Json
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([category])
+  @@index([patchVersion])
+}
+
+model CharacterAnalysis {
+  id                     String            @id @default(cuid())
+  characterId            String
+  character              Character         @relation(fields: [characterId], references: [id], onDelete: Cascade)
+  snapshotId             String
+  snapshot               CharacterSnapshot @relation(fields: [snapshotId], references: [id], onDelete: Cascade)
+  analyzerVersion        String
+  sourceVersion          String
+  windowDays             Int
+  confidence             Float
+  primaryContentMode     String
+  likelyContentModesJson Json
+  preferredWeaponsJson   Json
+  equipmentPatternsJson  Json
+  activitySignalsJson    Json
+  missingDataWarnings    String[]
+  evidenceRefsJson       Json
+  summaryKo              String
+  createdAt              DateTime          @default(now())
+
+  @@index([characterId, createdAt(sort: Desc)])
+}
+
+model CoachingConversation {
+  id          String            @id @default(cuid())
+  characterId String
+  character   Character         @relation(fields: [characterId], references: [id], onDelete: Cascade)
+  title       String
+  status      String            @default("active")
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+  messages    CoachingMessage[]
+  buildSheets BuildSheet[]
+
+  @@index([characterId, updatedAt(sort: Desc)])
+}
+
+model CoachingMessage {
+  id                  String               @id @default(cuid())
+  conversationId      String
+  conversation        CoachingConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  role                String
+  content             String
+  structuredInputJson Json?
+  providerName        String?
+  modelName           String?
+  createdAt           DateTime             @default(now())
+
+  @@index([conversationId, createdAt(sort: Asc)])
+}
+
+model PlayerPreferenceProfile {
+  id               String    @id @default(cuid())
+  characterId      String    @unique
+  character        Character @relation(fields: [characterId], references: [id], onDelete: Cascade)
+  targetContent    String?
+  partyPreference  String?
+  preferredWeapons String[]
+  dislikedWeapons  String[]
+  desiredPlaystyle String?
+  comfortLevel     String?
+  constraints      String[]
+  feedbackNotes    String[]
+  confirmedAt      DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+}
+
+model BuildSheet {
+  id                 String                @id @default(cuid())
+  characterId        String
+  character          Character             @relation(fields: [characterId], references: [id], onDelete: Cascade)
+  conversationId     String?
+  conversation       CoachingConversation? @relation(fields: [conversationId], references: [id], onDelete: SetNull)
+  title              String
+  version            Int                   @default(1)
+  status             String                @default("active")
+  sourceDataVersion  String
+  patchOrDataVersion String
+  confidence         Float
+  recommendationJson Json
+  evidenceRefsJson   Json
+  previousSheetId    String?
+  previousSheet      BuildSheet?           @relation("BuildSheetRevision", fields: [previousSheetId], references: [id], onDelete: SetNull)
+  nextRevisions      BuildSheet[]          @relation("BuildSheetRevision")
+  generatedAt        DateTime              @default(now())
+  createdAt          DateTime              @default(now())
+  updatedAt          DateTime              @updatedAt
+  feedbackEntries    BuildSheetFeedback[]
+
+  @@index([characterId, version(sort: Desc)])
+  @@index([status])
+}
+
+model BuildSheetFeedback {
+  id           String     @id @default(cuid())
+  buildSheetId String
+  buildSheet   BuildSheet @relation(fields: [buildSheetId], references: [id], onDelete: Cascade)
+  helpful      Boolean
+  reasonTag    String?
+  comment      String?
+  createdAt    DateTime   @default(now())
+
+  @@index([buildSheetId, createdAt(sort: Desc)])
+}

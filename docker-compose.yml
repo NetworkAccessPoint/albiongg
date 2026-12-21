@@ -1,0 +1,21 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: albiongg-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: albiongg
+      POSTGRES_PASSWORD: albiongg_dev_password
+      POSTGRES_DB: albiongg
+    ports:
+      - "5433:5432"
+    volumes:
+      - albiongg_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U albiongg -d albiongg"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  albiongg_pgdata:
