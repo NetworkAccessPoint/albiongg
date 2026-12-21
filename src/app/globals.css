@@ -1,0 +1,32 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html,
+  body {
+    background-color: #090b10;
+    color: #e6ebf5;
+    min-height: 100%;
+  }
+}
+
+.panel-surface {
+  @apply rounded-xl border border-obsidian-700/80 bg-obsidian-900/90 shadow-lg shadow-black/30;
+}
+
+.badge-amber {
+  @apply inline-flex items-center gap-1.5 rounded-full border border-amberforge-500/40 bg-amberforge-500/10 px-2.5 py-0.5 text-xs font-medium text-amberforge-400;
+}
+
+.badge-slate {
+  @apply inline-flex items-center gap-1.5 rounded-full border border-obsidian-600 bg-obsidian-800 px-2.5 py-0.5 text-xs font-medium text-slate-300;
+}
+
+.badge-warn {
+  @apply inline-flex items-center gap-1.5 rounded-full border border-crimson-500/40 bg-crimson-500/10 px-2.5 py-0.5 text-xs font-medium text-crimson-400;
+}
+
+.badge-jade {
+  @apply inline-flex items-center gap-1.5 rounded-full border border-jade-500/40 bg-jade-500/10 px-2.5 py-0.5 text-xs font-medium text-jade-400;
+}

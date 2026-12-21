@@ -1,0 +1,409 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import {
+  AlertTriangle,
+  ArrowRight,
+  BookOpen,
+  Clock,
+  FileSpreadsheet,
+  Shield,
+  Sparkles,
+  Swords,
+  Users,
+} from "lucide-react";
+import { syncAndGetCharacterProfile } from "@/lib/albion/character-service";
+import type { AlbionRegion } from "@/lib/albion/types";
+
+export const dynamic = "force-dynamic";
+
+const VALID_REGIONS = new Set(["americas", "europe", "asia"]);
+
+const REGION_LABEL: Record<string, string> = {
+  asia: "아시아 (Asia)",
+  americas: "아메리카 (Americas)",
+  europe: "유럽 (Europe)",
+};
+
+const FRESHNESS_BADGE: Record<string, { label: string; className: string }> = {
+  fresh: { label: "신선도: 최신", className: "badge-jade" },
+  partial: { label: "신선도: 일부 누락 (Partial)", className: "badge-amber" },
+  stale: { label: "신선도: 갱신 필요 (Stale)", className: "badge-warn" },
+  unknown: { label: "신선도: 미확인", className: "badge-slate" },
+};
+
+function formatFame(value: number): string {
+  if (value >= 1_000_000) return `${(value / 1_000_000).toFixed(2)}M`;
+  if (value >= 1_000) return `${(value / 1_000).toFixed(1)}K`;
+  return String(value);
+}
+
+export default async function CharacterProfilePage({
+  params,
+}: {
+  params: Promise<{ region: string; name: string }>;
+}) {
+  const { region, name } = await params;
+  if (!VALID_REGIONS.has(region)) {
+    notFound();
+  }
+
+  const decodedName = decodeURIComponent(name);
+  const profile = await syncAndGetCharacterProfile(
+    region as AlbionRegion,
+    decodedName,
+  );
+  if (!profile) {
+    notFound();
+  }
+
+  const { character, snapshot, analysis, recentBuildSheets } = profile;
+  const freshness = FRESHNESS_BADGE[snapshot.freshnessState] ?? {
+    label: snapshot.freshnessState,
+    className: "badge-slate",
+  };
+
+  const coachHref = `/characters/${character.region}/${encodeURIComponent(character.name)}/coach`;
+
+  return (
+    <div className="space-y-6">
+      {/* Fictional Fixture Banner */}
+      {character.isFixture && character.fixtureNotice && (
+        <div className="flex items-start gap-2.5 rounded-xl border border-amberforge-500/40 bg-amberforge-500/10 px-4 py-3 text-xs text-amberforge-400">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+          <span>{character.fixtureNotice}</span>
+        </div>
+      )}
+
+      {/* Character Header */}
+      <section className="panel-surface p-6">
+        <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="text-2xl font-extrabold text-slate-50 sm:text-3xl">
+                {character.name}
+              </h1>
+              <span className="badge-slate">
+                {REGION_LABEL[character.region] ?? character.region}
+              </span>
+              <span className={freshness.className}>{freshness.label}</span>
+              <span className="badge-amber">
+                최근 {analysis.windowDays}일 기준 · 분석 신뢰도{" "}
+                {analysis.confidence.toFixed(2)}
+              </span>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs text-slate-400">
+              <span className="inline-flex items-center gap-1.5">
+                <Users className="h-3.5 w-3.5 text-slate-500" />
+                {character.guild ? (
+                  <span>
+                    길드:{" "}
+                    <strong className="text-slate-200">
+                      {character.guild.name}
+                    </strong>
+                    {character.guild.allianceTag
+                      ? ` [${character.guild.allianceTag}]`
+                      : ""}
+                    {character.guildRole ? ` · ${character.guildRole}` : ""}
+                  </span>
+                ) : (
+                  <span>소속 길드 없음</span>
+                )}
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <Shield className="h-3.5 w-3.5 text-slate-500" />
+                출처: <code className="font-mono">{snapshot.source}</code> (
+                {snapshot.sourceVersion})
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <Clock className="h-3.5 w-3.5 text-slate-500" />
+                최종 갱신:{" "}
+                {new Date(snapshot.fetchedAt).toLocaleString("ko-KR", {
+                  timeZone: "Asia/Seoul",
+                })}
+              </span>
+            </div>
+          </div>
+
+          <Link
+            href={coachHref}
+            data-testid="start-coaching-cta"
+            className="inline-flex items-center justify-center gap-2 rounded-xl bg-amberforge-500 px-5 py-3 text-sm font-bold text-obsidian-950 transition hover:bg-amberforge-400"
+          >
+            <Sparkles className="h-4 w-4" />
+            <span>AI 빌드 코칭 시작</span>
+            <ArrowRight className="h-4 w-4" />
+          </Link>
+        </div>
+
+        {character.guild?.focusSummary && (
+          <div className="mt-4 rounded-lg border border-obsidian-800 bg-obsidian-950/60 px-4 py-2.5 text-xs text-slate-300">
+            <span className="font-semibold text-slate-200">길드 활동 성향:</span>{" "}
+            {character.guild.focusSummary}
+            {character.guild.memberCount
+              ? ` (인원 약 ${character.guild.memberCount}명)`
+              : ""}
+          </div>
+        )}
+      </section>
+
+      {/* Combat / Activity Summary Cards */}
+      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="panel-surface p-4">
+          <p className="text-xs text-slate-400">
+            최근 {analysis.windowDays}일 PvP 킬 / 데스
+          </p>
+          <p className="mt-1.5 text-2xl font-bold text-slate-100">
+            {analysis.activitySignals.totalPvpKills}킬{" "}
+            <span className="text-base font-normal text-slate-400">
+              / {analysis.activitySignals.deathsCount}데스
+            </span>
+          </p>
+          <p className="mt-1 text-xs text-amberforge-400">
+            K/D {analysis.activitySignals.kdRatio.toFixed(2)} · 활동{" "}
+            {analysis.activitySignals.activeDays14d}일
+          </p>
+        </div>
+
+        <div className="panel-surface p-4">
+          <p className="text-xs text-slate-400">교전 규모 분포</p>
+          <p className="mt-1.5 text-lg font-bold text-slate-100">
+            솔로 {snapshot.combatSummary.soloKills} · 소규모{" "}
+            {snapshot.combatSummary.smallScaleKills} · ZvZ{" "}
+            {snapshot.combatSummary.zvzKills}
+          </p>
+          <p className="mt-1 text-xs text-slate-400">
+            평균 파티 {snapshot.combatSummary.avgPartySize ?? "미확인"}명 (
+            {analysis.activitySignals.partyBandKo})
+          </p>
+        </div>
+
+        <div className="panel-surface p-4">
+          <p className="text-xs text-slate-400">킬 명성 / 데스 명성</p>
+          <p className="mt-1.5 text-2xl font-bold text-slate-100">
+            {formatFame(snapshot.combatSummary.killFame)}{" "}
+            <span className="text-base font-normal text-slate-400">
+              / {formatFame(snapshot.combatSummary.deathFame)}
+            </span>
+          </p>
+          <p className="mt-1 text-xs text-slate-400">공개 킬보드 집계 기준</p>
+        </div>
+
+        <div className="panel-surface p-4">
+          <p className="text-xs text-slate-400">PvE / 채집 명성</p>
+          <p className="mt-1.5 text-2xl font-bold text-slate-100">
+            {formatFame(snapshot.combatSummary.pveFame)}{" "}
+            <span className="text-base font-normal text-slate-400">
+              / {formatFame(snapshot.combatSummary.gatheringFame)}
+            </span>
+          </p>
+          <p className="mt-1 text-xs text-slate-400">
+            전투 중심 · 채집 비중 낮음
+          </p>
+        </div>
+      </section>
+
+      {/* Deterministic Playstyle Analysis + Missing Data Warnings */}
+      <section className="grid gap-6 lg:grid-cols-3">
+        <div className="panel-surface space-y-4 p-5 lg:col-span-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-base font-bold text-slate-100">
+              결정론적 플레이스타일 분석
+            </h2>
+            <span className="badge-slate font-mono text-[11px]">
+              {analysis.analyzerVersion}
+            </span>
+          </div>
+
+          <p className="text-sm leading-relaxed text-slate-200">
+            {analysis.summaryKo}
+          </p>
+
+          <div className="space-y-3">
+            {analysis.likelyContentModes.map((mode) => (
+              <div key={mode.mode} className="space-y-1">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-semibold text-slate-200">
+                    {mode.labelKo}
+                  </span>
+                  <span className="font-mono text-amberforge-400">
+                    {Math.round(mode.score * 100)}%
+                  </span>
+                </div>
+                <div className="h-2 w-full overflow-hidden rounded-full bg-obsidian-800">
+                  <div
+                    className="h-full rounded-full bg-amberforge-500"
+                    style={{ width: `${Math.max(4, Math.round(mode.score * 100))}%` }}
+                  />
+                </div>
+                <p className="text-[11px] text-slate-400">{mode.reasonKo}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Missing Data Warnings */}
+        <div
+          className="rounded-xl border border-amberforge-500/35 bg-amberforge-500/5 p-5"
+          data-testid="missing-data-warnings"
+        >
+          <div className="flex items-center gap-2 text-sm font-bold text-amberforge-400">
+            <AlertTriangle className="h-4 w-4" />
+            <span>데이터 부족 경고 ({analysis.missingDataWarnings.length})</span>
+          </div>
+          <p className="mt-1 text-xs text-slate-400">
+            공개 스냅샷에 포함되지 않은 항목을 투명하게 표시하며 분석 신뢰도에
+            반영합니다.
+          </p>
+          <ul className="mt-3 space-y-2.5 text-xs leading-relaxed text-slate-200">
+            {analysis.missingDataWarnings.map((warning, idx) => (
+              <li
+                key={idx}
+                className="rounded-lg border border-amberforge-500/20 bg-obsidian-950/60 p-2.5"
+              >
+                {warning}
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+
+      {/* Weapon & Equipment Usage */}
+      <section className="panel-surface space-y-4 p-5">
+        <div className="flex items-center gap-2">
+          <Swords className="h-5 w-5 text-amberforge-400" />
+          <h2 className="text-base font-bold text-slate-100">
+            무기 및 장비 운용 패턴
+          </h2>
+        </div>
+
+        <div className="grid gap-4 md:grid-cols-3">
+          {analysis.equipmentPatterns.map((pattern) => {
+            const weaponStat = analysis.preferredWeapons.find(
+              (w) => w.weaponName === pattern.slots.weapon,
+            );
+            return (
+              <div
+                key={pattern.patternId}
+                className="rounded-xl border border-obsidian-700/80 bg-obsidian-950/70 p-4"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="text-sm font-bold text-slate-100">
+                    {pattern.slots.weapon}
+                  </h3>
+                  <span className="badge-amber">
+                    점유율 {Math.round(pattern.usageShare * 100)}%
+                  </span>
+                </div>
+
+                {weaponStat && (
+                  <p className="mt-1 text-xs text-slate-400">
+                    {weaponStat.usageCount}회 관측 · {weaponStat.killCount}킬 /{" "}
+                    {weaponStat.deathCount}데스 · 평균 IP{" "}
+                    {weaponStat.avgItemPower ?? "미확인"}
+                  </p>
+                )}
+
+                <dl className="mt-3 space-y-1 text-xs text-slate-300">
+                  <div>
+                    <span className="text-slate-500">보조:</span>{" "}
+                    {pattern.slots.offhand ?? "없음 (양손)"}
+                  </div>
+                  <div>
+                    <span className="text-slate-500">머리:</span>{" "}
+                    {pattern.slots.head ?? "미확인"}
+                  </div>
+                  <div>
+                    <span className="text-slate-500">갑옷:</span>{" "}
+                    {pattern.slots.chest ?? "미확인"}
+                  </div>
+                  <div>
+                    <span className="text-slate-500">신발:</span>{" "}
+                    {pattern.slots.shoes ?? "미확인"}
+                  </div>
+                </dl>
+
+                <div className="mt-3 flex flex-wrap gap-1.5">
+                  {pattern.styleTags.map((tag) => (
+                    <span key={tag} className="badge-slate text-[11px]">
+                      #{tag}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* Evidence References */}
+      <section className="panel-surface space-y-3 p-5" data-testid="analysis-evidence">
+        <div className="flex items-center gap-2">
+          <BookOpen className="h-5 w-5 text-amberforge-400" />
+          <h2 className="text-base font-bold text-slate-100">
+            분석 근거 (스냅샷 필드 참조)
+          </h2>
+        </div>
+
+        <ul className="grid gap-3 md:grid-cols-2">
+          {analysis.evidenceRefs.map((ref) => (
+            <li
+              key={ref.signalId}
+              className="rounded-lg border border-obsidian-700/80 bg-obsidian-950/70 p-3 text-xs"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-1">
+                <code className="font-mono text-amberforge-400">
+                  {ref.signalId}
+                </code>
+                <code className="font-mono text-[11px] text-slate-500">
+                  {ref.fieldPath}
+                </code>
+              </div>
+              <p className="mt-1.5 font-medium text-slate-200">
+                {ref.observedValue}
+              </p>
+              <p className="mt-1 text-slate-400">{ref.interpretationKo}</p>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      {/* Saved Build Sheets */}
+      {recentBuildSheets.length > 0 && (
+        <section className="panel-surface space-y-3 p-5">
+          <div className="flex items-center gap-2">
+            <FileSpreadsheet className="h-5 w-5 text-amberforge-400" />
+            <h2 className="text-base font-bold text-slate-100">
+              저장된 빌드 시트 ({recentBuildSheets.length})
+            </h2>
+          </div>
+
+          <div className="grid gap-2.5 sm:grid-cols-2">
+            {recentBuildSheets.map((sheet) => (
+              <Link
+                key={sheet.id}
+                href={`/build-sheets/${sheet.id}`}
+                className="flex items-center justify-between rounded-lg border border-obsidian-700 bg-obsidian-950/70 px-4 py-3 text-xs transition hover:border-amberforge-500/50"
+              >
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="font-mono text-amberforge-400">
+                      v{sheet.version}
+                    </span>
+                    <span className="font-semibold text-slate-100">
+                      {sheet.title}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-slate-400">
+                    상태: {sheet.status} · 신뢰도 {sheet.confidence.toFixed(2)}
+                  </p>
+                </div>
+                <ArrowRight className="h-4 w-4 text-slate-400" />
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
+    </div>
+  );
+}
