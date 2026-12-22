@@ -385,7 +385,7 @@ export function CoachWorkspace({
                 type="submit"
                 disabled={submitting}
                 data-testid="submit-coach-goal"
-                className="inline-flex items-center gap-2 rounded-lg bg-amberforge-500 px-4 py-2.5 text-sm font-bold text-obsidian-950 transition hover:bg-amberforge-400 disabled:opacity-60"
+                className="btn-forge px-4 py-2.5 text-sm"
               >
                 <Send className="h-4 w-4" />
                 <span>{submitting ? "추천 생성 중..." : "빌드 추천 받기"}</span>
@@ -458,7 +458,7 @@ export function CoachWorkspace({
               onClick={handleSaveBuildSheet}
               disabled={savingSheet}
               data-testid="save-build-sheet-button"
-              className="inline-flex items-center justify-center gap-2 rounded-xl bg-jade-500 px-5 py-3 text-sm font-bold text-obsidian-950 transition hover:bg-jade-400 disabled:opacity-60"
+              className="btn-jade px-5 py-3 text-sm"
             >
               <BookmarkPlus className="h-4 w-4" />
               <span>{savingSheet ? "저장 중..." : "빌드 시트로 저장"}</span>

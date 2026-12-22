@@ -3,30 +3,264 @@
 @tailwind utilities;
 
 @layer base {
-  html,
+  html {
+    background-color: #0a0807;
+  }
+
   body {
-    background-color: #090b10;
-    color: #e6ebf5;
+    color: #efe6d4;
     min-height: 100%;
+    background-color: #0a0807;
+    /* Korean wraps between words, not mid-word. */
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+  }
+
+  /* Forge glow from above, cold moonlight from the lower corner, then a fine
+     grain so large surfaces read as stone rather than flat colour. Painted on
+     a fixed layer so it stays put while the page scrolls. */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background-image:
+      radial-gradient(ellipse 90% 55% at 50% -10%, rgb(211 155 52 / 0.16), transparent 70%),
+      radial-gradient(ellipse 60% 45% at 100% 100%, rgb(70 96 130 / 0.1), transparent 70%),
+      radial-gradient(ellipse 50% 40% at 0% 85%, rgb(196 61 48 / 0.07), transparent 70%),
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1  0 0 0 0 0.9  0 0 0 0 0.75  0 0 0 0.05 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+
+  h1,
+  h2 {
+    font-family: theme("fontFamily.display");
+    letter-spacing: 0.01em;
+  }
+
+  h1 {
+    background-image: linear-gradient(180deg, #fbf3df 0%, #e9c26b 62%, #b98a36 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    text-shadow: 0 2px 18px rgb(211 155 52 / 0.18);
+  }
+
+  /* Accent spans inside a gradient heading keep the gradient. */
+  h1 span {
+    color: inherit;
+  }
+
+  ::selection {
+    background-color: rgb(211 155 52 / 0.35);
+    color: #fff8e8;
+  }
+
+  :focus-visible {
+    outline: 2px solid #e9c26b;
+    outline-offset: 2px;
+  }
+
+  input,
+  select,
+  textarea {
+    color-scheme: dark;
   }
 }
 
-.panel-surface {
-  @apply rounded-xl border border-obsidian-700/80 bg-obsidian-900/90 shadow-lg shadow-black/30;
-}
+@layer components {
+  /* Framed plate: dark iron face, bronze rim, gilded corner brackets. */
+  .panel-surface {
+    position: relative;
+    border-radius: 4px;
+    border: 1px solid rgb(84 67 47 / 0.85);
+    background-image:
+      linear-gradient(180deg, rgb(233 194 107 / 0.05), transparent 38%),
+      linear-gradient(180deg, #17130f, #100d0b);
+    box-shadow:
+      inset 0 1px 0 rgb(246 220 156 / 0.07),
+      inset 0 0 0 1px rgb(0 0 0 / 0.55),
+      0 14px 34px -14px rgb(0 0 0 / 0.85);
+  }
 
-.badge-amber {
-  @apply inline-flex items-center gap-1.5 rounded-full border border-amberforge-500/40 bg-amberforge-500/10 px-2.5 py-0.5 text-xs font-medium text-amberforge-400;
-}
+  .panel-surface::before,
+  .panel-surface::after {
+    content: "";
+    position: absolute;
+    width: 14px;
+    height: 14px;
+    pointer-events: none;
+    border: 0 solid rgb(233 194 107 / 0.75);
+  }
 
-.badge-slate {
-  @apply inline-flex items-center gap-1.5 rounded-full border border-obsidian-600 bg-obsidian-800 px-2.5 py-0.5 text-xs font-medium text-slate-300;
-}
+  .panel-surface::before {
+    top: -1px;
+    left: -1px;
+    border-top-width: 2px;
+    border-left-width: 2px;
+  }
 
-.badge-warn {
-  @apply inline-flex items-center gap-1.5 rounded-full border border-crimson-500/40 bg-crimson-500/10 px-2.5 py-0.5 text-xs font-medium text-crimson-400;
-}
+  .panel-surface::after {
+    right: -1px;
+    bottom: -1px;
+    border-right-width: 2px;
+    border-bottom-width: 2px;
+  }
 
-.badge-jade {
-  @apply inline-flex items-center gap-1.5 rounded-full border border-jade-500/40 bg-jade-500/10 px-2.5 py-0.5 text-xs font-medium text-jade-400;
+  /* Hero banner: war-table backdrop with a gilded top edge. */
+  .hero-banner {
+    position: relative;
+    overflow: hidden;
+    border-radius: 4px;
+    border: 1px solid rgb(156 106 28 / 0.55);
+    background-image:
+      radial-gradient(ellipse 70% 90% at 85% 0%, rgb(211 155 52 / 0.2), transparent 65%),
+      radial-gradient(ellipse 50% 70% at 0% 100%, rgb(196 61 48 / 0.12), transparent 70%),
+      repeating-linear-gradient(135deg, rgb(246 220 156 / 0.025) 0 1px, transparent 1px 14px),
+      linear-gradient(160deg, #1b1611, #0d0a08 70%);
+    box-shadow:
+      inset 0 1px 0 rgb(246 220 156 / 0.12),
+      0 24px 60px -24px rgb(0 0 0 / 0.9);
+  }
+
+  .hero-banner::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto 0;
+    height: 2px;
+    background-image: linear-gradient(90deg, transparent, #e9c26b 30%, #f6dc9c 50%, #e9c26b 70%, transparent);
+  }
+
+  /* Tags: angular cut labels, like item tier plates. */
+  .badge-amber,
+  .badge-slate,
+  .badge-warn,
+  .badge-jade {
+    @apply inline-flex items-center gap-1.5 px-2.5 py-0.5 text-xs font-semibold;
+    border-width: 1px;
+    border-radius: 2px;
+    letter-spacing: 0.02em;
+    clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px);
+  }
+
+  .badge-amber {
+    @apply border-amberforge-500/60 bg-amberforge-500/15 text-amberforge-300;
+  }
+
+  .badge-slate {
+    @apply border-obsidian-600 bg-obsidian-800 text-slate-300;
+  }
+
+  .badge-warn {
+    @apply border-crimson-500/60 bg-crimson-500/15 text-crimson-400;
+  }
+
+  .badge-jade {
+    @apply border-jade-500/60 bg-jade-500/15 text-jade-400;
+  }
+
+  /* Primary action: struck-gold plate. */
+  .btn-forge,
+  .btn-jade {
+    @apply inline-flex items-center justify-center gap-2 font-bold transition disabled:cursor-not-allowed disabled:opacity-60;
+    border-radius: 3px;
+    letter-spacing: 0.02em;
+    text-shadow: 0 1px 0 rgb(255 255 255 / 0.25);
+  }
+
+  .btn-forge {
+    color: #1a1206;
+    border: 1px solid #f6dc9c;
+    background-image: linear-gradient(180deg, #f6dc9c 0%, #e2b354 45%, #b8862c 100%);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.45),
+      inset 0 -2px 0 rgb(0 0 0 / 0.22),
+      0 0 0 1px rgb(0 0 0 / 0.6),
+      0 8px 22px -8px rgb(211 155 52 / 0.65);
+  }
+
+  .btn-forge:hover:not(:disabled) {
+    filter: brightness(1.08);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.5),
+      inset 0 -2px 0 rgb(0 0 0 / 0.22),
+      0 0 0 1px rgb(0 0 0 / 0.6),
+      0 10px 28px -6px rgb(233 194 107 / 0.8);
+  }
+
+  .btn-forge:active:not(:disabled),
+  .btn-jade:active:not(:disabled) {
+    transform: translateY(1px);
+  }
+
+  .btn-jade {
+    color: #06170d;
+    border: 1px solid #a8ecc0;
+    background-image: linear-gradient(180deg, #a8ecc0 0%, #58bd83 45%, #2f8554 100%);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.4),
+      inset 0 -2px 0 rgb(0 0 0 / 0.22),
+      0 0 0 1px rgb(0 0 0 / 0.6),
+      0 8px 22px -8px rgb(63 165 107 / 0.65);
+  }
+
+  .btn-jade:hover:not(:disabled) {
+    filter: brightness(1.08);
+  }
+
+  /* Gauge: recessed channel with a molten fill. */
+  .bar-track {
+    @apply h-2.5 w-full overflow-hidden;
+    border-radius: 1px;
+    border: 1px solid rgb(84 67 47 / 0.9);
+    background-color: #080605;
+    box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.9);
+  }
+
+  .bar-fill {
+    height: 100%;
+    background-image: linear-gradient(90deg, #9c6a1c, #e9c26b 70%, #fbf3df);
+    box-shadow: 0 0 10px rgb(233 194 107 / 0.55);
+  }
+
+  /* Headline numbers on stat tiles. */
+  .stat-figure {
+    font-family: theme("fontFamily.display");
+    font-variant-numeric: lining-nums tabular-nums;
+    color: #f6dc9c;
+    text-shadow: 0 0 18px rgb(211 155 52 / 0.28);
+  }
+
+  /* Wordmark in the header. */
+  .brand-mark {
+    font-family: theme("fontFamily.display");
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    background-image: linear-gradient(180deg, #fbf3df, #e9c26b 60%, #b98a36);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  .brand-emblem {
+    @apply flex h-9 w-9 items-center justify-center text-amberforge-300;
+    border: 1px solid rgb(233 194 107 / 0.7);
+    background-image: linear-gradient(160deg, rgb(211 155 52 / 0.35), rgb(19 16 13 / 0.9));
+    box-shadow: inset 0 1px 0 rgb(246 220 156 / 0.3), 0 0 16px -4px rgb(211 155 52 / 0.6);
+    clip-path: polygon(50% 0, 100% 22%, 100% 68%, 50% 100%, 0 68%, 0 22%);
+  }
+
+  .site-header {
+    border-bottom: 1px solid rgb(84 67 47 / 0.9);
+    background-image: linear-gradient(180deg, rgb(19 16 13 / 0.96), rgb(10 8 7 / 0.92));
+    box-shadow: 0 1px 0 rgb(233 194 107 / 0.18), 0 10px 30px -12px rgb(0 0 0 / 0.9);
+  }
+
+  .site-header::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 -1px 0;
+    height: 1px;
+    background-image: linear-gradient(90deg, transparent, rgb(233 194 107 / 0.8) 50%, transparent);
+  }
 }

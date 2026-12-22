@@ -3,14 +3,14 @@ import { Shield, Compass } from "lucide-react";
 
 export function SiteHeader() {
   return (
-    <header className="sticky top-0 z-30 border-b border-obsidian-700/80 bg-obsidian-950/90 backdrop-blur">
+    <header className="site-header sticky top-0 z-30 backdrop-blur">
       <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3.5 sm:px-6">
         <Link href="/" className="flex items-center gap-2.5 group">
-          <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-amberforge-500/40 bg-amberforge-500/10 text-amberforge-400 transition group-hover:bg-amberforge-500/20">
+          <div className="brand-emblem transition group-hover:brightness-125">
             <Shield className="h-5 w-5" />
           </div>
           <div>
-            <span className="text-base font-bold tracking-tight text-slate-100">
+            <span className="brand-mark text-lg">
               AlbionGG
             </span>
             <span className="ml-2 hidden rounded bg-obsidian-800 px-1.5 py-0.5 text-[11px] font-medium text-slate-400 sm:inline-block">

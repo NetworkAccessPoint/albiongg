@@ -103,7 +103,7 @@ export function CharacterSearchPanel({
         <button
           type="submit"
           disabled={loading}
-          className="inline-flex items-center justify-center gap-2 rounded-lg bg-amberforge-500 px-5 py-2.5 text-sm font-semibold text-obsidian-950 transition hover:bg-amberforge-400 disabled:opacity-60"
+          className="btn-forge px-5 py-2.5 text-sm"
         >
           <span>{loading ? "검색 중..." : "캐릭터 검색"}</span>
           <ArrowRight className="h-4 w-4" />

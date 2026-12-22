@@ -1,4 +1,10 @@
-import { Activity, BookCheck, FileSpreadsheet, Sparkles } from "lucide-react";
+import {
+  Activity,
+  BookCheck,
+  FileSpreadsheet,
+  Sparkles,
+  Swords,
+} from "lucide-react";
 import { CharacterSearchPanel } from "@/components/character-search-panel";
 import { searchCharacters } from "@/lib/albion/character-service";
 
@@ -10,14 +16,19 @@ export default async function LandingPage() {
   return (
     <div className="space-y-10">
       {/* Hero */}
-      <section className="relative overflow-hidden rounded-2xl border border-obsidian-700/80 bg-gradient-to-br from-obsidian-900 via-obsidian-900 to-obsidian-950 p-6 sm:p-10">
-        <div className="max-w-3xl space-y-4">
-          <div className="inline-flex items-center gap-2 rounded-full border border-amberforge-500/40 bg-amberforge-500/10 px-3 py-1 text-xs font-medium text-amberforge-400">
+      <section className="hero-banner p-6 sm:p-10">
+        <Swords
+          aria-hidden
+          className="pointer-events-none absolute -right-10 -top-10 h-72 w-72 text-amberforge-400/[0.07]"
+          strokeWidth={1}
+        />
+        <div className="relative max-w-3xl space-y-4">
+          <div className="badge-amber px-3 py-1">
             <Sparkles className="h-3.5 w-3.5" />
             <span>알비온 온라인 캐릭터 인텔리전스 · AI 빌드 코칭</span>
           </div>
 
-          <h1 className="text-2xl font-extrabold tracking-tight text-slate-50 sm:text-4xl">
+          <h1 className="text-2xl font-extrabold leading-snug sm:text-4xl sm:leading-snug">
             전투 기록을 해석하고,
             <span className="text-amberforge-400"> 근거 있는 빌드 시트</span>로
             완성하세요.
@@ -31,7 +42,7 @@ export default async function LandingPage() {
           </p>
         </div>
 
-        <div className="mt-8">
+        <div className="relative mt-8">
           <CharacterSearchPanel initialFixtures={initialFixtures} />
         </div>
       </section>
