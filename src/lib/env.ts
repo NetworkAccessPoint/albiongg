@@ -11,6 +11,7 @@ const serverEnvSchema = z.object({
   COACH_MAX_REQUEST_BYTES: z.coerce.number().int().min(1024).max(262144).default(32768),
   COACH_RATE_LIMIT_MAX_REQUESTS: z.coerce.number().int().min(1).max(1000).default(30),
   COACH_RATE_LIMIT_WINDOW_MS: z.coerce.number().int().min(1000).max(3600000).default(60000),
+  COACH_TRUSTED_PROXY_HOPS: z.coerce.number().int().min(0).max(10).default(0),
 });
 
 export type ServerEnv = z.infer<typeof serverEnvSchema>;
@@ -33,5 +34,6 @@ export function getServerEnv(): ServerEnv {
     COACH_MAX_REQUEST_BYTES: emptyToUndefined(process.env.COACH_MAX_REQUEST_BYTES),
     COACH_RATE_LIMIT_MAX_REQUESTS: emptyToUndefined(process.env.COACH_RATE_LIMIT_MAX_REQUESTS),
     COACH_RATE_LIMIT_WINDOW_MS: emptyToUndefined(process.env.COACH_RATE_LIMIT_WINDOW_MS),
+    COACH_TRUSTED_PROXY_HOPS: emptyToUndefined(process.env.COACH_TRUSTED_PROXY_HOPS),
   });
 }

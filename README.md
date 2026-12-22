@@ -44,10 +44,16 @@
 - **Fake 모드 (`AI_COACH_PROVIDER=fake`)**: 로컬 개발 및 테스트에서 네트워크 없이 동작하는 결정론적 제공자([`FakeAiCoachProvider`](src/lib/ai/fake-provider.ts)).
 - **DeepSeek 호환 어댑터 (`AI_COACH_PROVIDER=deepseek`)**: 서버 전용 환경 변수로 엔드포인트·API 키·고정 모델명을 주입받으며, 타임아웃·제한 재시도·429 레이트 리밋 처리·타입 오류(`AiProviderError`)를 제공합니다([`DeepSeekCompatibleCoachProvider`](src/lib/ai/deepseek-provider.ts)).
 - **구조화 검증 및 단일 복구 (`src/lib/ai/orchestrator.ts`)**: 정규식으로 자연어를 파싱하지 않고 엄격한 JSON + Zod 스키마 + 근거 ID 등록부 검증을 수행합니다. 검증 실패 시 복구 요청은 최대 1회만 허용합니다.
+- **출력 계약 전달 (`src/lib/ai/prompt-builder.ts`)**: 프롬프트에 출력 템플릿(`output_template`), 형식 규칙, 허용된 근거 ID 목록(`allowed_evidence_ref_ids`)을 함께 전달합니다. 템플릿은 Zod 스키마 타입으로 선언되어 있고 단위 테스트로도 스키마와 일치하는지 검증합니다.
 
 ### 4. 대화 감사 로그 vs 확인된 선호 프로필
 - 원본 대화 메시지는 감사 추적용으로 `CoachingMessage`에 저장합니다.
-- `PlayerPreferenceProfile`은 사용자가 명시적으로 확인한 입력(`confirmedPreferences`)과 빌드 시트 피드백 요약만 반영합니다.
+- `PlayerPreferenceProfile`은 사용자가 명시적으로 확인한 입력(`confirmedPreferences`)과 빌드 시트 피드백 요약만 반영합니다. 피드백 요약(최근 10건)은 선호를 확인한 적이 없는 캐릭터에도 기록되며, 다음 코칭 요청의 프롬프트에 `prior_build_feedback_data`로 전달됩니다.
+- AI 호출이 실패해 답변을 받지 못한 사용자 메시지는 감사 로그에는 남지만, 이후 요청의 대화 이력에서는 제외됩니다.
+
+### 5. 빌드 시트 저장 무결성 (`src/lib/build-sheets/service.ts`)
+- `POST /api/build-sheets`는 추천 본문을 받지 않습니다. 클라이언트는 `/api/coach` 응답의 `recommendationMessageId`만 보내고, 서버는 검증을 통과해 저장해 둔 어시스턴트 메시지에서 추천·캐릭터·데이터 버전을 읽어 시트를 만듭니다.
+- 같은 캐릭터에 대한 저장은 캐릭터 행 잠금으로 직렬화되며, `(characterId, version)` 유니크 제약으로 버전 중복을 막고 `active` 시트는 항상 1개만 유지합니다.
 
 ---
 
@@ -68,6 +74,7 @@
 | `COACH_MAX_REQUEST_BYTES` | `/api/coach` 최대 요청 본문 크기(bytes) |
 | `COACH_RATE_LIMIT_MAX_REQUESTS` | `/api/coach` 윈도우당 최대 요청 수 |
 | `COACH_RATE_LIMIT_WINDOW_MS` | `/api/coach` 레이트 리밋 윈도우(ms) |
+| `COACH_TRUSTED_PROXY_HOPS` | 앱 앞단에서 `X-Forwarded-For`를 덧붙이는 신뢰 가능한 프록시 수. 기본값 `0`이면 헤더를 무시하고 모든 요청이 하나의 한도를 공유합니다. |
 
 ---
 
@@ -82,7 +89,7 @@ docker compose up -d postgres
 
 ### 2. 환경 변수 설정
 
-`.env.example`을 참고해 로컬 `.env` 파일을 생성합니다. 로컬 검증에서는 `ALBION_DATA_PROVIDER=fixture`, `AI_COACH_PROVIDER=fake`를 사용합니다.
+`.env.example`을 참고해 로컬 `.env` 파일을 생성합니다. 로컬 검증에서는 `ALBION_DATA_PROVIDER=fixture`, `AI_COACH_PROVIDER=fake`를 사용합니다. Prisma CLI, Next.js, 시드 스크립트, 통합 테스트 모두 이 `.env`를 읽습니다(셸에 이미 설정된 값이 우선).
 
 ### 3. 마이그레이션 및 시드 실행
 
@@ -110,8 +117,11 @@ npm run typecheck
 # ESLint
 npm run lint
 
-# Vitest 단위/서비스 테스트
+# Vitest 단위 테스트 (DB 불필요)
 npm run test
+
+# Vitest 통합 테스트 (마이그레이션된 PostgreSQL 필요)
+npm run test:integration
 
 # Next.js 프로덕션 빌드
 npm run build
@@ -126,5 +136,5 @@ npm run test:e2e
 
 1. **외부 알비온 API 미연동**: 현재는 `FixtureAlbionDataProvider`만 구현되어 있으며, 실제 알비온 온라인 게임정보 API 연동은 다음 단계에서 `AlbionDataProvider` 구현체로 추가할 예정입니다.
 2. **단일 가상 픽스처 캐릭터**: 로컬 검증용 가상 캐릭터 `KaelenVane`(Asia) 1종만 기본 제공됩니다.
-3. **인메모리 레이트 리미터**: `/api/coach`의 요청 제한은 단일 인스턴스 메모리 기반입니다. 멀티 인스턴스 배포 시 Redis 등 분산 스토어로 교체해야 합니다.
+3. **인메모리 레이트 리미터**: `/api/coach`의 요청 제한은 단일 인스턴스 메모리 기반입니다. 멀티 인스턴스 배포 시 Redis 등 분산 스토어로 교체해야 합니다. 프록시 뒤에 배포할 때는 `COACH_TRUSTED_PROXY_HOPS`를 실제 프록시 수에 맞춰야 클라이언트별 한도가 적용됩니다.
 4. **인증 미포함**: v1은 공개 캐릭터 조회 및 로컬 코칭 워크플로우에 집중하며 사용자 로그인/권한 관리는 포함하지 않습니다.

@@ -2,20 +2,25 @@ import { NextRequest } from "next/server";
 import { AiProviderError } from "@/lib/ai";
 import { jsonError, jsonSuccess } from "@/lib/api-envelope";
 import {
+  CharacterNotFoundError,
   coachTurnRequestSchema,
   runCoachingTurn,
 } from "@/lib/coach/coach-service";
 import {
   checkCoachRateLimit,
-  checkRequestBodySize,
+  readBodyWithLimit,
+  resolveClientKey,
 } from "@/lib/coach/rate-limit";
+import { getServerEnv } from "@/lib/env";
 
 export async function POST(request: NextRequest) {
-  const clientIp =
-    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-    "local-client";
+  const env = getServerEnv();
+  const clientKey = resolveClientKey(
+    request.headers.get("x-forwarded-for"),
+    env.COACH_TRUSTED_PROXY_HOPS,
+  );
 
-  const rateLimit = checkCoachRateLimit(clientIp);
+  const rateLimit = checkCoachRateLimit(clientKey);
   if (!rateLimit.allowed) {
     return jsonError(
       "RATE_LIMITED",
@@ -29,19 +34,18 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const rawBody = await request.text();
-  const sizeCheck = checkRequestBodySize(rawBody);
-  if (!sizeCheck.allowed) {
+  const body = await readBodyWithLimit(request, env.COACH_MAX_REQUEST_BYTES);
+  if (!body.ok) {
     return jsonError(
       "PAYLOAD_TOO_LARGE",
-      `요청 본문 크기가 허용 한도(${sizeCheck.maxBytes} bytes)를 초과했습니다.`,
+      `요청 본문 크기가 허용 한도(${env.COACH_MAX_REQUEST_BYTES} bytes)를 초과했습니다.`,
       { status: 413 },
     );
   }
 
   let bodyJson: unknown;
   try {
-    bodyJson = JSON.parse(rawBody);
+    bodyJson = JSON.parse(body.text);
   } catch {
     return jsonError("INVALID_JSON", "유효한 JSON 요청 본문이 필요합니다.", {
       status: 400,
@@ -69,18 +73,21 @@ export async function POST(request: NextRequest) {
     });
   } catch (err) {
     if (err instanceof AiProviderError) {
-      return jsonError(err.code, err.message, {
-        status: err.statusCode,
+      // Validation details can echo raw model output; keep them server-side.
+      console.error("[coach] AI provider error", {
+        code: err.code,
         details: err.details,
       });
+      return jsonError(err.code, err.message, { status: err.statusCode });
     }
-    if (err instanceof Error && err.message.startsWith("CHARACTER_NOT_FOUND:")) {
+    if (err instanceof CharacterNotFoundError) {
       return jsonError(
         "CHARACTER_NOT_FOUND",
         "코칭 대상 캐릭터를 찾을 수 없습니다.",
         { status: 404 },
       );
     }
+    console.error("[coach] Unexpected error", err);
     return jsonError(
       "COACH_INTERNAL_ERROR",
       "코칭 추천을 생성하는 중 오류가 발생했습니다.",

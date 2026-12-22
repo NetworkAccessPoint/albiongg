@@ -1,9 +1,17 @@
 import { NextRequest } from "next/server";
 import { jsonError, jsonSuccess } from "@/lib/api-envelope";
 import {
-  createBuildSheet,
-  createBuildSheetInputSchema,
+  BuildSheetError,
+  createBuildSheetFromCoachMessage,
+  saveBuildSheetRequestSchema,
 } from "@/lib/build-sheets/service";
+
+const NOT_FOUND_MESSAGES: Record<BuildSheetError["code"], string> = {
+  CHARACTER_NOT_FOUND: "빌드 시트 대상 캐릭터를 찾을 수 없습니다.",
+  RECOMMENDATION_NOT_FOUND:
+    "저장할 추천을 찾을 수 없습니다. 코칭 추천을 다시 생성해 주세요.",
+  PREVIOUS_SHEET_NOT_FOUND: "이전 버전 빌드 시트를 찾을 수 없습니다.",
+};
 
 export async function POST(request: NextRequest) {
   let bodyJson: unknown;
@@ -15,7 +23,7 @@ export async function POST(request: NextRequest) {
     });
   }
 
-  const parsed = createBuildSheetInputSchema.safeParse(bodyJson);
+  const parsed = saveBuildSheetRequestSchema.safeParse(bodyJson);
   if (!parsed.success) {
     return jsonError(
       "VALIDATION_ERROR",
@@ -28,7 +36,7 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const created = await createBuildSheet(parsed.data);
+    const created = await createBuildSheetFromCoachMessage(parsed.data);
     return jsonSuccess(
       {
         id: created.id,
@@ -44,7 +52,11 @@ export async function POST(request: NextRequest) {
       },
       { status: 201 },
     );
-  } catch {
+  } catch (err) {
+    if (err instanceof BuildSheetError) {
+      return jsonError(err.code, NOT_FOUND_MESSAGES[err.code], { status: 404 });
+    }
+    console.error("[build-sheets] Unexpected error", err);
     return jsonError(
       "BUILD_SHEET_CREATE_FAILED",
       "빌드 시트를 저장하는 중 오류가 발생했습니다.",

@@ -76,6 +76,7 @@ export function CoachWorkspace({
   const [providerMeta, setProviderMeta] = useState<{
     providerName: string;
     modelName: string;
+    recommendationMessageId: string;
     sourceDataVersion: string;
   } | null>(null);
 
@@ -130,6 +131,7 @@ export function CoachWorkspace({
       setProviderMeta({
         providerName: json.data.providerName,
         modelName: json.data.modelName,
+        recommendationMessageId: json.data.recommendationMessageId,
         sourceDataVersion: json.data.sourceDataVersion,
       });
     } catch {
@@ -140,7 +142,7 @@ export function CoachWorkspace({
   }
 
   async function handleSaveBuildSheet() {
-    if (!recommendation) return;
+    if (!recommendation || !providerMeta) return;
     setSavingSheet(true);
     setError(null);
 
@@ -149,13 +151,9 @@ export function CoachWorkspace({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          characterId: character.id,
-          conversationId,
+          recommendationMessageId: providerMeta.recommendationMessageId,
           title: sheetTitle.trim() || `${character.name} 빌드 시트`,
           status: "active",
-          sourceDataVersion:
-            providerMeta?.sourceDataVersion ?? snapshot.sourceVersion,
-          recommendation,
         }),
       });
 

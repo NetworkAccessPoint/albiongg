@@ -6,6 +6,7 @@ import {
   type AiBuildRecommendation,
   type AiCoachProvider,
   type ConfirmedPlayerPreferences,
+  type ConversationTurn,
   type KnowledgeContextItem,
 } from "@/lib/ai";
 import {
@@ -45,6 +46,8 @@ export interface CoachTurnResponse {
   providerName: string;
   modelName: string;
   repaired: boolean;
+  /** Id of the stored assistant message; pass it to POST /api/build-sheets. */
+  recommendationMessageId: string;
   sourceDataVersion: string;
   recommendation: AiBuildRecommendation;
   preferenceProfile: ConfirmedPlayerPreferences;
@@ -54,6 +57,37 @@ export interface CoachTurnResponse {
     content: string;
     createdAt: string;
   }>;
+}
+
+export class CharacterNotFoundError extends Error {
+  constructor(region: string, characterName: string) {
+    super(`Character not found: ${region}/${characterName}`);
+    this.name = "CharacterNotFoundError";
+  }
+}
+
+/**
+ * Drops user turns that never received an assistant reply (for example when
+ * the provider failed), so a retried message is not sent to the model twice.
+ * The raw messages stay in the database for auditability.
+ */
+export function toAnsweredHistory(
+  messages: Array<{ role: string; content: string }>,
+): ConversationTurn[] {
+  const turns: ConversationTurn[] = [];
+  for (let i = 0; i < messages.length; i += 1) {
+    const current = messages[i];
+    if (!current) continue;
+    if (current.role === "assistant") {
+      turns.push({ role: "assistant", content: current.content });
+    } else if (
+      current.role === "user" &&
+      messages[i + 1]?.role === "assistant"
+    ) {
+      turns.push({ role: "user", content: current.content });
+    }
+  }
+  return turns;
 }
 
 export async function runCoachingTurn(
@@ -67,7 +101,7 @@ export async function runCoachingTurn(
     input.characterName,
   );
   if (!profile) {
-    throw new Error(`CHARACTER_NOT_FOUND:${input.region}:${input.characterName}`);
+    throw new CharacterNotFoundError(input.region, input.characterName);
   }
 
   // Only update PlayerPreferenceProfile from explicitly confirmed user inputs
@@ -189,17 +223,12 @@ export async function runCoachingTurn(
     analysis: profile.analysis,
     knowledgeRecords,
     preferences: confirmedPrefs,
-    conversationHistory: conversation.messages
-      .filter((m) => m.role === "user" || m.role === "assistant")
-      .map((m) => ({
-        role: m.role as "user" | "assistant",
-        content: m.content,
-      })),
+    conversationHistory: toAnsweredHistory(conversation.messages),
     userMessage: input.message,
   });
 
   // Persist assistant message
-  await prisma.coachingMessage.create({
+  const assistantMessage = await prisma.coachingMessage.create({
     data: {
       conversationId: conversation.id,
       role: "assistant",
@@ -208,6 +237,7 @@ export async function runCoachingTurn(
         validated.recommendation as unknown as Prisma.InputJsonValue,
       providerName: validated.providerName,
       modelName: validated.modelName,
+      sourceDataVersion: profile.snapshot.sourceVersion,
     },
   });
 
@@ -222,6 +252,7 @@ export async function runCoachingTurn(
     providerName: validated.providerName,
     modelName: validated.modelName,
     repaired: validated.repaired,
+    recommendationMessageId: assistantMessage.id,
     sourceDataVersion: profile.snapshot.sourceVersion,
     recommendation: validated.recommendation,
     preferenceProfile: confirmedPrefs,
