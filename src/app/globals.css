@@ -264,3 +264,61 @@
     background-image: linear-gradient(90deg, transparent, rgb(233 194 107 / 0.8) 50%, transparent);
   }
 }
+
+@layer components {
+  /* Inventory-style tile that frames an item glyph. */
+  .item-slot {
+    @apply inline-flex shrink-0 items-center justify-center;
+    border-radius: 3px;
+    border: 1px solid rgb(156 106 28 / 0.8);
+    color: #e9c26b;
+    background-image:
+      radial-gradient(circle at 50% 30%, rgb(233 194 107 / 0.22), transparent 70%),
+      linear-gradient(160deg, #241c13, #0c0a08);
+    box-shadow:
+      inset 0 1px 0 rgb(246 220 156 / 0.22),
+      inset 0 0 0 1px rgb(0 0 0 / 0.6),
+      0 2px 6px rgb(0 0 0 / 0.6);
+  }
+
+  .item-slot--armor {
+    color: #cfd6de;
+    border-color: rgb(120 132 146 / 0.75);
+    background-image:
+      radial-gradient(circle at 50% 30%, rgb(170 186 204 / 0.2), transparent 70%),
+      linear-gradient(160deg, #1c1f24, #0b0b0c);
+  }
+
+  .item-slot--ember {
+    color: #f29a55;
+    border-color: rgb(176 92 36 / 0.8);
+    background-image:
+      radial-gradient(circle at 50% 30%, rgb(242 154 85 / 0.22), transparent 70%),
+      linear-gradient(160deg, #26160e, #0c0907);
+  }
+
+  .item-slot--vital {
+    color: #ee6a5b;
+    border-color: rgb(150 50 42 / 0.85);
+    background-image:
+      radial-gradient(circle at 50% 30%, rgb(238 106 91 / 0.22), transparent 70%),
+      linear-gradient(160deg, #26110f, #0c0807);
+  }
+
+  .item-slot--arcane {
+    color: #b9a3ea;
+    border-color: rgb(104 84 160 / 0.8);
+    background-image:
+      radial-gradient(circle at 50% 30%, rgb(185 163 234 / 0.2), transparent 70%),
+      linear-gradient(160deg, #1b1626, #0a090d);
+  }
+
+  .item-slot--empty {
+    color: #574e43;
+    border-style: dashed;
+    border-color: rgb(84 67 47 / 0.9);
+    background-image: none;
+    background-color: #0c0a08;
+    box-shadow: none;
+  }
+}

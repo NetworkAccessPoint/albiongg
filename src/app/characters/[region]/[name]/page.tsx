@@ -1,3 +1,5 @@
+import { ItemIcon } from "@/components/item-icon";
+import type { ItemSlot } from "@/lib/albion/item-glyph";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
@@ -288,10 +290,17 @@ export default async function CharacterProfilePage({
                 className="rounded-xl border border-obsidian-700/80 bg-obsidian-950/70 p-4"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <h3 className="text-sm font-bold text-slate-100">
-                    {pattern.slots.weapon}
-                  </h3>
-                  <span className="badge-amber">
+                  <div className="flex min-w-0 items-center gap-3">
+                    <ItemIcon
+                      slot="weapon"
+                      itemName={pattern.slots.weapon}
+                      size="lg"
+                    />
+                    <h3 className="text-sm font-bold text-slate-100">
+                      {pattern.slots.weapon}
+                    </h3>
+                  </div>
+                  <span className="badge-amber shrink-0">
                     점유율 {Math.round(pattern.usageShare * 100)}%
                   </span>
                 </div>
@@ -304,23 +313,21 @@ export default async function CharacterProfilePage({
                   </p>
                 )}
 
-                <dl className="mt-3 space-y-1 text-xs text-slate-300">
-                  <div>
-                    <span className="text-slate-500">보조:</span>{" "}
-                    {pattern.slots.offhand ?? "없음 (양손)"}
-                  </div>
-                  <div>
-                    <span className="text-slate-500">머리:</span>{" "}
-                    {pattern.slots.head ?? "미확인"}
-                  </div>
-                  <div>
-                    <span className="text-slate-500">갑옷:</span>{" "}
-                    {pattern.slots.chest ?? "미확인"}
-                  </div>
-                  <div>
-                    <span className="text-slate-500">신발:</span>{" "}
-                    {pattern.slots.shoes ?? "미확인"}
-                  </div>
+                <dl className="mt-3 space-y-1.5 text-xs text-slate-300">
+                  {(
+                    [
+                      ["offhand", "보조", pattern.slots.offhand, "없음 (양손)"],
+                      ["head", "머리", pattern.slots.head, "미확인"],
+                      ["chest", "갑옷", pattern.slots.chest, "미확인"],
+                      ["shoes", "신발", pattern.slots.shoes, "미확인"],
+                    ] satisfies Array<[ItemSlot, string, string | null, string]>
+                  ).map(([slot, label, itemName, emptyLabel]) => (
+                    <div key={slot} className="flex items-center gap-2">
+                      <ItemIcon slot={slot} itemName={itemName} size="sm" />
+                      <dt className="text-slate-500">{label}:</dt>
+                      <dd>{itemName ?? emptyLabel}</dd>
+                    </div>
+                  ))}
                 </dl>
 
                 <div className="mt-3 flex flex-wrap gap-1.5">

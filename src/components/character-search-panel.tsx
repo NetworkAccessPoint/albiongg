@@ -1,8 +1,9 @@
 "use client";
 
+import { ItemIcon } from "@/components/item-icon";
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
-import { ArrowRight, Search, Shield, Users } from "lucide-react";
+import { ArrowRight, Search, Users } from "lucide-react";
 import type { CharacterSearchHit } from "@/lib/albion/types";
 
 interface CharacterSearchPanelProps {
@@ -169,8 +170,12 @@ export function CharacterSearchPanel({
                         ? `${hit.guildName}${hit.allianceTag ? ` [${hit.allianceTag}]` : ""}`
                         : "무소속"}
                     </span>
-                    <span className="inline-flex items-center gap-1">
-                      <Shield className="h-3.5 w-3.5" />
+                    <span className="inline-flex items-center gap-1.5">
+                      <ItemIcon
+                        slot="weapon"
+                        itemName={hit.primaryWeapon}
+                        size="sm"
+                      />
                       주력 무기: {hit.primaryWeapon ?? "미확인"}
                     </span>
                     <span className="font-mono text-[11px] text-slate-500">

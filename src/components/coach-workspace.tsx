@@ -1,5 +1,6 @@
 "use client";
 
+import { ItemIcon } from "@/components/item-icon";
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -225,13 +226,23 @@ export function CoachWorkspace({
               </div>
               <div className="flex justify-between">
                 <span className="text-slate-400">주력 무기</span>
-                <span className="text-slate-200">
+                <span className="inline-flex items-center gap-1.5 text-slate-200">
+                  <ItemIcon
+                    slot="weapon"
+                    itemName={analysis.preferredWeapons[0]?.weaponName}
+                    size="sm"
+                  />
                   {analysis.preferredWeapons[0]?.weaponName ?? "미확인"}
                 </span>
               </div>
               <div className="flex justify-between">
                 <span className="text-slate-400">보조 무기</span>
-                <span className="text-slate-200">
+                <span className="inline-flex items-center gap-1.5 text-slate-200">
+                  <ItemIcon
+                    slot="weapon"
+                    itemName={analysis.preferredWeapons[1]?.weaponName}
+                    size="sm"
+                  />
                   {analysis.preferredWeapons[1]?.weaponName ?? "없음"}
                 </span>
               </div>
