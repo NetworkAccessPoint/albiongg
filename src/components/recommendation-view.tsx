@@ -1,3 +1,5 @@
+import { ItemIcon } from "@/components/item-icon";
+import type { ItemSlot } from "@/lib/albion/item-glyph";
 import {
   AlertTriangle,
   BookOpen,
@@ -113,26 +115,31 @@ export function RecommendationView({
                       장비 슬롯
                     </h5>
                     <dl className="mt-2 grid grid-cols-2 gap-2 text-xs">
-                      {[
-                        ["주무기", build.weapon],
-                        ["보조무기", build.offhand],
-                        ["머리", build.head],
-                        ["갑옷", build.chest],
-                        ["신발", build.shoes],
-                        ["망토", build.cape],
-                        ["음식", build.food],
-                        ["포션", build.potion],
-                      ].map(([slotLabel, itemName]) => (
+                      {(
+                        [
+                          ["weapon", "주무기", build.weapon],
+                          ["offhand", "보조무기", build.offhand],
+                          ["head", "머리", build.head],
+                          ["chest", "갑옷", build.chest],
+                          ["shoes", "신발", build.shoes],
+                          ["cape", "망토", build.cape],
+                          ["food", "음식", build.food],
+                          ["potion", "포션", build.potion],
+                        ] satisfies Array<[ItemSlot, string, string]>
+                      ).map(([slot, slotLabel, itemName]) => (
                         <div
-                          key={slotLabel}
-                          className="rounded-lg border border-obsidian-700/70 bg-obsidian-950/70 px-3 py-2"
+                          key={slot}
+                          className="flex items-center gap-2.5 rounded-lg border border-obsidian-700/70 bg-obsidian-950/70 px-2.5 py-2"
                         >
-                          <dt className="text-[11px] text-slate-400">
-                            {slotLabel}
-                          </dt>
-                          <dd className="mt-0.5 font-medium text-slate-100">
-                            {itemName}
-                          </dd>
+                          <ItemIcon slot={slot} itemName={itemName} />
+                          <div className="min-w-0">
+                            <dt className="text-[11px] text-slate-400">
+                              {slotLabel}
+                            </dt>
+                            <dd className="mt-0.5 font-medium text-slate-100">
+                              {itemName}
+                            </dd>
+                          </div>
                         </div>
                       ))}
                     </dl>

@@ -1,32 +1,28 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import { BattleLog } from "./battle-log";
+import { Bookmarks } from "./bookmarks";
 import Link from "next/link";
-import { ArrowRight, Search, Shield, Users } from "lucide-react";
+import {
+  ArrowRight,
+  Search,
+  Swords,
+  Globe2,
+  ChevronDown,
+  ScrollText,
+} from "lucide-react";
 import type { CharacterSearchHit } from "@/lib/albion/types";
 
 interface CharacterSearchPanelProps {
   initialFixtures: CharacterSearchHit[];
 }
 
-const REGION_LABEL: Record<string, string> = {
-  asia: "아시아 (Asia)",
-  americas: "아메리카 (Americas)",
-  europe: "유럽 (Europe)",
-};
-
-const FRESHNESS_LABEL: Record<string, string> = {
-  fresh: "최신",
-  partial: "일부 누락",
-  stale: "갱신 필요",
-  unknown: "미확인",
-};
-
 export function CharacterSearchPanel({
   initialFixtures,
 }: CharacterSearchPanelProps) {
   const [query, setQuery] = useState("");
-  const [region, setRegion] = useState("all");
+  const [region, setRegion] = useState("asia");
   const [results, setResults] = useState<CharacterSearchHit[]>(initialFixtures);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -34,6 +30,26 @@ export function CharacterSearchPanel({
 
   async function handleSearch(e: FormEvent) {
     e.preventDefault();
+    const name = query.trim();
+    if (!name) {
+      setError("캐릭터 이름을 입력해 주세요.");
+      return;
+    }
+    if (
+      name &&
+      !initialFixtures.some(
+        (hit) =>
+          (region === "all" || region === hit.region) &&
+          [hit.name, hit.guildName].some(
+            (value) => value?.toLowerCase() === name.toLowerCase(),
+          ),
+      )
+    ) {
+      window.location.assign(
+        "/live?" + new URLSearchParams({ q: name, region }),
+      );
+      return;
+    }
     setLoading(true);
     setError(null);
     try {
@@ -54,6 +70,11 @@ export function CharacterSearchPanel({
       } else {
         setResults(json.data.results);
         setHasSearched(true);
+        requestAnimationFrame(() =>
+          document
+            .getElementById("profiles")
+            ?.scrollIntoView({ block: "center" }),
+        );
       }
     } catch {
       setError("검색 요청을 처리하는 중 네트워크 오류가 발생했습니다.");
@@ -63,131 +84,130 @@ export function CharacterSearchPanel({
   }
 
   return (
-    <div className="space-y-5">
-      <form
-        onSubmit={handleSearch}
-        className="panel-surface flex flex-col gap-3 p-4 sm:flex-row sm:items-center"
-      >
-        <div className="sm:w-44">
-          <label htmlFor="region-select" className="sr-only">
-            리전 선택
-          </label>
-          <select
-            id="region-select"
-            value={region}
-            onChange={(e) => setRegion(e.target.value)}
-            className="w-full rounded-lg border border-obsidian-700 bg-obsidian-950 px-3 py-2.5 text-sm text-slate-100 focus:border-amberforge-500 focus:outline-none"
-          >
-            <option value="all">전체 리전</option>
-            <option value="asia">아시아 (Asia)</option>
-            <option value="americas">아메리카 (Americas)</option>
-            <option value="europe">유럽 (Europe)</option>
-          </select>
-        </div>
-
-        <div className="relative flex-1">
-          <label htmlFor="character-search-input" className="sr-only">
-            캐릭터 또는 길드 이름
-          </label>
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-          <input
-            id="character-search-input"
-            type="text"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="캐릭터 이름을 입력하세요 (예: KaelenVane)"
-            className="w-full rounded-lg border border-obsidian-700 bg-obsidian-950 py-2.5 pl-9 pr-3 text-sm text-slate-100 placeholder:text-slate-500 focus:border-amberforge-500 focus:outline-none"
-          />
-        </div>
-
-        <button
-          type="submit"
-          disabled={loading}
-          className="inline-flex items-center justify-center gap-2 rounded-lg bg-amberforge-500 px-5 py-2.5 text-sm font-semibold text-obsidian-950 transition hover:bg-amberforge-400 disabled:opacity-60"
-        >
-          <span>{loading ? "검색 중..." : "캐릭터 검색"}</span>
-          <ArrowRight className="h-4 w-4" />
-        </button>
-      </form>
-
-      {error && (
-        <div className="rounded-lg border border-crimson-500/40 bg-crimson-500/10 px-4 py-3 text-sm text-crimson-400">
-          {error}
-        </div>
-      )}
-
-      <div className="space-y-3">
-        <div className="flex items-center justify-between text-xs text-slate-400">
-          <span>
-            {hasSearched
-              ? `검색 결과 ${results.length}건`
-              : "로컬 픽스처 캐릭터 목록 (외부 알비온 API 미연동 v1)"}
-          </span>
-          <span className="badge-slate">Fixture Mode</span>
-        </div>
-
-        {results.length === 0 ? (
-          <div className="panel-surface p-6 text-center text-sm text-slate-400">
-            일치하는 캐릭터가 없습니다. 현재 로컬 픽스처 모드에서는 가상 캐릭터{" "}
-            <button
-              type="button"
-              onClick={() => setQuery("KaelenVane")}
-              className="font-semibold text-amberforge-400 underline underline-offset-2"
-            >
-              KaelenVane
-            </button>
-            을(를) 검색할 수 있습니다.
-          </div>
-        ) : (
-          <div className="grid gap-3">
-            {results.map((hit) => (
-              <Link
-                key={`${hit.region}-${hit.externalId}`}
-                href={`/characters/${hit.region}/${encodeURIComponent(hit.name)}`}
-                data-testid={`character-result-${hit.name}`}
-                className="panel-surface group flex flex-col justify-between gap-3 p-4 transition hover:border-amberforge-500/50 sm:flex-row sm:items-center"
+    <>
+      <section className="frontier">
+        <div className="hero-copy">
+          <p className="kicker">Albion Online</p>
+          <h1>
+            알비온 <span>전투 기록실</span>
+          </h1>
+          <p className="subtitle">
+            캐릭터 전적부터 길드별 전투 조합까지 한눈에 살펴보세요.
+          </p>
+          <form onSubmit={handleSearch} className="search-bar character-search">
+            <div className="server-select">
+              <Globe2 size={17} />
+              <ChevronDown size={14} />
+              <select
+                aria-label="리전 선택"
+                id="region-select"
+                value={region}
+                onChange={(e) => setRegion(e.target.value)}
               >
-                <div className="space-y-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-base font-bold text-slate-100 group-hover:text-amberforge-400">
-                      {hit.name}
-                    </span>
-                    <span className="badge-slate">
-                      {REGION_LABEL[hit.region] ?? hit.region}
-                    </span>
-                    {hit.isFixture && (
-                      <span className="badge-amber">가상 픽스처</span>
-                    )}
-                    <span className="badge-slate">
-                      신선도: {FRESHNESS_LABEL[hit.freshnessState] ?? hit.freshnessState}
-                    </span>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-4 text-xs text-slate-400">
-                    <span className="inline-flex items-center gap-1">
-                      <Users className="h-3.5 w-3.5" />
-                      {hit.guildName
-                        ? `${hit.guildName}${hit.allianceTag ? ` [${hit.allianceTag}]` : ""}`
-                        : "무소속"}
-                    </span>
-                    <span className="inline-flex items-center gap-1">
-                      <Shield className="h-3.5 w-3.5" />
-                      주력 무기: {hit.primaryWeapon ?? "미확인"}
-                    </span>
-                    <span className="font-mono text-[11px] text-slate-500">
-                      {hit.sourceVersion}
-                    </span>
-                  </div>
-                </div>
-
-                <span className="inline-flex items-center gap-1 text-sm font-medium text-amberforge-400">
-                  <span>프로필 보기</span>
-                  <ArrowRight className="h-4 w-4 transition group-hover:translate-x-0.5" />
-                </span>
-              </Link>
-            ))}
-          </div>
-        )}
+                <option value="all">전체 서버</option>
+                <option value="asia">아시아</option>
+                <option value="americas">아메리카</option>
+                <option value="europe">유럽</option>
+              </select>
+            </div>
+            <input
+              aria-label="정확한 캐릭터 이름"
+              id="character-search-input"
+              required
+              maxLength={64}
+              type="text"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="캐릭터 이름을 입력하세요"
+            />
+            <button
+              aria-label="캐릭터 검색"
+              type="submit"
+              disabled={loading}
+              className="btn-forge"
+            >
+              <Search size={19} />
+              <span>{loading ? "검색 중" : "검색"}</span>
+            </button>
+          </form>
+          <Link
+            href="/battles"
+            className="mt-5 inline-flex items-center gap-2 text-sm font-semibold text-amberforge-300 hover:underline"
+          >
+            <Swords size={16} />
+            전투 ID로 조회
+            <ArrowRight size={15} />
+          </Link>
+          {error && (
+            <p role="alert" className="text-crimson-400">
+              {error}
+            </p>
+          )}
+        </div>
+      </section>
+      <div className="mt-8">
+        <Bookmarks />
       </div>
-    </div>
+      <div className="ledger">
+        <BattleLog />
+        <aside id="profiles">
+          <h2 className="flex items-center gap-2 text-xl font-bold">
+            <ScrollText className="text-amberforge-400" size={21} />
+            {hasSearched ? "캐릭터 검색 결과" : "빌드 코칭"}
+          </h2>
+          {!results.length && (
+            <p className="panel-surface p-6">일치하는 캐릭터가 없습니다.</p>
+          )}
+          {results.map((hit) => {
+            const url = `/characters/${hit.region}/${encodeURIComponent(hit.name)}`;
+            return (
+              <article key={url} className="parchment">
+                <span className="seal">
+                  {hit.isFixture ? "예시 캐릭터" : "캐릭터"}
+                </span>
+                <h3>{hit.name}</h3>
+                <p>{hit.guildName ?? "무소속"}</p>
+                {hasSearched && (
+                  <p>
+                    데이터 ·{" "}
+                    {
+                      {
+                        fresh: "최신",
+                        partial: "일부 누락",
+                        stale: "갱신 필요",
+                        unknown: "미확인",
+                      }[hit.freshnessState]
+                    }
+                  </p>
+                )}
+                <p className="mt-3 text-sm font-semibold">
+                  {hit.primaryWeapon?.split(" (")[0] ?? "무기 미확인"} ·{" "}
+                  {
+                    { asia: "아시아", americas: "아메리카", europe: "유럽" }[
+                      hit.region
+                    ]
+                  }
+                </p>
+                <div className="mt-6 flex flex-wrap items-center gap-4 text-sm font-bold">
+                  <Link
+                    href={url}
+                    data-testid={`character-result-${hit.name}`}
+                    className="red-button"
+                  >
+                    프로필 보기
+                  </Link>
+                  <Link
+                    href={url + "/coach"}
+                    className="inline-flex items-center gap-1 hover:underline"
+                  >
+                    코칭 받기 <ArrowRight size={15} />
+                  </Link>
+                </div>
+              </article>
+            );
+          })}
+        </aside>
+      </div>
+    </>
   );
 }

@@ -155,7 +155,7 @@ export function BuildSheetFeedbackPanel({
             type="submit"
             disabled={submitting}
             data-testid="submit-feedback-btn"
-            className="rounded-lg bg-amberforge-500 px-4 py-2 text-xs font-bold text-obsidian-950 transition hover:bg-amberforge-400 disabled:opacity-60"
+            className="btn-forge px-4 py-2 text-xs"
           >
             {submitting ? "저장 중..." : "피드백 저장"}
           </button>

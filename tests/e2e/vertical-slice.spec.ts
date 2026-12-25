@@ -6,7 +6,7 @@ test("vertical slice: search -> profile -> coach -> saved build sheet -> feedbac
   // 1. Landing page character search
   await page.goto("/");
   await expect(
-    page.getByRole("heading", { name: /전투 기록을 해석하고/ }),
+    page.getByRole("heading", { name: /알비온 전투 기록실/ }),
   ).toBeVisible();
 
   await page.fill("#character-search-input", "KaelenVane");

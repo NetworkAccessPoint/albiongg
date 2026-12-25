@@ -1,39 +1,68 @@
+"use client";
 import Link from "next/link";
-import { Shield, Compass } from "lucide-react";
+import { usePathname } from "next/navigation";
+import { Search, Swords, Star, X } from "lucide-react";
+import { useRef } from "react";
+import { Bookmarks } from "./bookmarks";
 
 export function SiteHeader() {
+  const path = usePathname();
+  const saved = useRef<HTMLDialogElement>(null);
   return (
-    <header className="sticky top-0 z-30 border-b border-obsidian-700/80 bg-obsidian-950/90 backdrop-blur">
-      <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3.5 sm:px-6">
-        <Link href="/" className="flex items-center gap-2.5 group">
-          <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-amberforge-500/40 bg-amberforge-500/10 text-amberforge-400 transition group-hover:bg-amberforge-500/20">
-            <Shield className="h-5 w-5" />
-          </div>
-          <div>
-            <span className="text-base font-bold tracking-tight text-slate-100">
-              AlbionGG
-            </span>
-            <span className="ml-2 hidden rounded bg-obsidian-800 px-1.5 py-0.5 text-[11px] font-medium text-slate-400 sm:inline-block">
-              캐릭터 인텔리전스 · AI 빌드 코치
-            </span>
-          </div>
+    <header className="site-header sticky top-0 z-30">
+      <div className="mx-auto flex max-w-6xl items-center gap-6 px-4 sm:gap-12 sm:px-6">
+        <Link
+          href="/"
+          aria-label="AlbionGG 홈"
+          className="flex items-center gap-2"
+        >
+          <span className="standard">
+            <Swords size={26} />
+          </span>
+          <span className="brand-mark">
+            Albion<span>GG</span>
+          </span>
         </Link>
-
-        <nav className="flex items-center gap-3 text-sm">
+        <nav className="flex items-stretch gap-5 sm:gap-9">
           <Link
             href="/"
-            className="rounded-lg px-3 py-1.5 text-slate-300 transition hover:bg-obsidian-800 hover:text-white"
+            aria-current={path !== "/battles" ? "page" : undefined}
           >
+            <Search size={16} />
             캐릭터 검색
           </Link>
           <Link
-            href="/characters/asia/KaelenVane"
-            className="inline-flex items-center gap-1.5 rounded-lg border border-obsidian-700 bg-obsidian-900 px-3 py-1.5 text-slate-200 transition hover:border-amberforge-500/50 hover:text-amberforge-400"
+            href="/battles"
+            aria-current={path === "/battles" ? "page" : undefined}
           >
-            <Compass className="h-4 w-4" />
-            <span>픽스처 프로필</span>
+            <Swords size={17} />
+            길드 전투
           </Link>
         </nav>
+        <button
+          className="saved-button ml-auto"
+          aria-label="저장한 기록"
+          onClick={() => saved.current?.showModal()}
+        >
+          <Star size={16} />
+          <span className="hidden sm:inline">저장한 기록</span>
+        </button>
+        <dialog
+          ref={saved}
+          className="panel-surface mx-auto my-auto w-[min(92%,56rem)] p-6 text-slate-100 backdrop:bg-black/75"
+          onClick={(e) => {
+            if ((e.target as Element).closest("a")) saved.current?.close();
+          }}
+        >
+          <button
+            aria-label="닫기"
+            className="absolute right-4 top-4 p-1"
+            onClick={() => saved.current?.close()}
+          >
+            <X size={18} />
+          </button>
+          <Bookmarks showEmpty />
+        </dialog>
       </div>
     </header>
   );

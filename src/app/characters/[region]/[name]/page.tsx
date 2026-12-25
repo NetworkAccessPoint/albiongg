@@ -1,3 +1,7 @@
+import { BattleLog } from "@/components/battle-log";
+import { guild, player } from "@/lib/albion/battles";
+import { ItemIcon } from "@/components/item-icon";
+import type { ItemSlot } from "@/lib/albion/item-glyph";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
@@ -128,7 +132,7 @@ export default async function CharacterProfilePage({
           <Link
             href={coachHref}
             data-testid="start-coaching-cta"
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-amberforge-500 px-5 py-3 text-sm font-bold text-obsidian-950 transition hover:bg-amberforge-400"
+            className="btn-forge shrink-0 whitespace-nowrap px-5 py-3 text-sm"
           >
             <Sparkles className="h-4 w-4" />
             <span>AI 빌드 코칭 시작</span>
@@ -153,7 +157,7 @@ export default async function CharacterProfilePage({
           <p className="text-xs text-slate-400">
             최근 {analysis.windowDays}일 PvP 킬 / 데스
           </p>
-          <p className="mt-1.5 text-2xl font-bold text-slate-100">
+          <p className="stat-figure mt-1.5 text-2xl font-bold">
             {analysis.activitySignals.totalPvpKills}킬{" "}
             <span className="text-base font-normal text-slate-400">
               / {analysis.activitySignals.deathsCount}데스
@@ -167,7 +171,7 @@ export default async function CharacterProfilePage({
 
         <div className="panel-surface p-4">
           <p className="text-xs text-slate-400">교전 규모 분포</p>
-          <p className="mt-1.5 text-lg font-bold text-slate-100">
+          <p className="stat-figure mt-1.5 text-lg font-bold">
             솔로 {snapshot.combatSummary.soloKills} · 소규모{" "}
             {snapshot.combatSummary.smallScaleKills} · ZvZ{" "}
             {snapshot.combatSummary.zvzKills}
@@ -180,7 +184,7 @@ export default async function CharacterProfilePage({
 
         <div className="panel-surface p-4">
           <p className="text-xs text-slate-400">킬 명성 / 데스 명성</p>
-          <p className="mt-1.5 text-2xl font-bold text-slate-100">
+          <p className="stat-figure mt-1.5 text-2xl font-bold">
             {formatFame(snapshot.combatSummary.killFame)}{" "}
             <span className="text-base font-normal text-slate-400">
               / {formatFame(snapshot.combatSummary.deathFame)}
@@ -191,7 +195,7 @@ export default async function CharacterProfilePage({
 
         <div className="panel-surface p-4">
           <p className="text-xs text-slate-400">PvE / 채집 명성</p>
-          <p className="mt-1.5 text-2xl font-bold text-slate-100">
+          <p className="stat-figure mt-1.5 text-2xl font-bold">
             {formatFame(snapshot.combatSummary.pveFame)}{" "}
             <span className="text-base font-normal text-slate-400">
               / {formatFame(snapshot.combatSummary.gatheringFame)}
@@ -203,12 +207,13 @@ export default async function CharacterProfilePage({
         </div>
       </section>
 
+      {character.isFixture && character.guild?.name === guild && character.name === player && <BattleLog />}
       {/* Deterministic Playstyle Analysis + Missing Data Warnings */}
       <section className="grid gap-6 lg:grid-cols-3">
         <div className="panel-surface space-y-4 p-5 lg:col-span-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-base font-bold text-slate-100">
-              결정론적 플레이스타일 분석
+              플레이스타일 분석
             </h2>
             <span className="badge-slate font-mono text-[11px]">
               {analysis.analyzerVersion}
@@ -230,9 +235,9 @@ export default async function CharacterProfilePage({
                     {Math.round(mode.score * 100)}%
                   </span>
                 </div>
-                <div className="h-2 w-full overflow-hidden rounded-full bg-obsidian-800">
+                <div className="bar-track">
                   <div
-                    className="h-full rounded-full bg-amberforge-500"
+                    className="bar-fill"
                     style={{ width: `${Math.max(4, Math.round(mode.score * 100))}%` }}
                   />
                 </div>
@@ -288,10 +293,17 @@ export default async function CharacterProfilePage({
                 className="rounded-xl border border-obsidian-700/80 bg-obsidian-950/70 p-4"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <h3 className="text-sm font-bold text-slate-100">
-                    {pattern.slots.weapon}
-                  </h3>
-                  <span className="badge-amber">
+                  <div className="flex min-w-0 items-center gap-3">
+                    <ItemIcon
+                      slot="weapon"
+                      itemName={pattern.slots.weapon}
+                      size="lg"
+                    />
+                    <h3 className="text-sm font-bold text-slate-100">
+                      {pattern.slots.weapon}
+                    </h3>
+                  </div>
+                  <span className="badge-amber shrink-0">
                     점유율 {Math.round(pattern.usageShare * 100)}%
                   </span>
                 </div>
@@ -304,23 +316,21 @@ export default async function CharacterProfilePage({
                   </p>
                 )}
 
-                <dl className="mt-3 space-y-1 text-xs text-slate-300">
-                  <div>
-                    <span className="text-slate-500">보조:</span>{" "}
-                    {pattern.slots.offhand ?? "없음 (양손)"}
-                  </div>
-                  <div>
-                    <span className="text-slate-500">머리:</span>{" "}
-                    {pattern.slots.head ?? "미확인"}
-                  </div>
-                  <div>
-                    <span className="text-slate-500">갑옷:</span>{" "}
-                    {pattern.slots.chest ?? "미확인"}
-                  </div>
-                  <div>
-                    <span className="text-slate-500">신발:</span>{" "}
-                    {pattern.slots.shoes ?? "미확인"}
-                  </div>
+                <dl className="mt-3 space-y-1.5 text-xs text-slate-300">
+                  {(
+                    [
+                      ["offhand", "보조", pattern.slots.offhand, "없음 (양손)"],
+                      ["head", "머리", pattern.slots.head, "미확인"],
+                      ["chest", "갑옷", pattern.slots.chest, "미확인"],
+                      ["shoes", "신발", pattern.slots.shoes, "미확인"],
+                    ] satisfies Array<[ItemSlot, string, string | null, string]>
+                  ).map(([slot, label, itemName, emptyLabel]) => (
+                    <div key={slot} className="flex items-center gap-2">
+                      <ItemIcon slot={slot} itemName={itemName} size="sm" />
+                      <dt className="text-slate-500">{label}:</dt>
+                      <dd>{itemName ?? emptyLabel}</dd>
+                    </div>
+                  ))}
                 </dl>
 
                 <div className="mt-3 flex flex-wrap gap-1.5">
@@ -337,13 +347,13 @@ export default async function CharacterProfilePage({
       </section>
 
       {/* Evidence References */}
-      <section className="panel-surface space-y-3 p-5" data-testid="analysis-evidence">
-        <div className="flex items-center gap-2">
+      <details className="panel-surface space-y-3 p-5" data-testid="analysis-evidence">
+        <summary className="flex cursor-pointer items-center gap-2">
           <BookOpen className="h-5 w-5 text-amberforge-400" />
           <h2 className="text-base font-bold text-slate-100">
-            분석 근거 (스냅샷 필드 참조)
+            분석 근거 펼치기 / 접기
           </h2>
-        </div>
+        </summary>
 
         <ul className="grid gap-3 md:grid-cols-2">
           {analysis.evidenceRefs.map((ref) => (
@@ -366,7 +376,7 @@ export default async function CharacterProfilePage({
             </li>
           ))}
         </ul>
-      </section>
+      </details>
 
       {/* Saved Build Sheets */}
       {recentBuildSheets.length > 0 && (

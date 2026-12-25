@@ -1,3 +1,4 @@
+import { battles, guild, player } from "@/lib/albion/battles";
 import { notFound } from "next/navigation";
 import { CoachWorkspace } from "@/components/coach-workspace";
 import { syncAndGetCharacterProfile } from "@/lib/albion/character-service";
@@ -10,7 +11,9 @@ const VALID_REGIONS = new Set(["americas", "europe", "asia"]);
 
 export default async function CharacterCoachPage({
   params,
+  searchParams,
 }: {
+  searchParams: Promise<{ battle?: string }>;
   params: Promise<{ region: string; name: string }>;
 }) {
   const { region, name } = await params;
@@ -26,9 +29,21 @@ export default async function CharacterCoachPage({
     notFound();
   }
 
+  const { battle } = await searchParams;
+  const selected =
+    profile.character.isFixture &&
+    profile.character.name === player &&
+    profile.character.guild?.name === guild
+      ? battles.find((b) => b.id === battle)
+      : undefined;
   const env = getServerEnv();
 
   return (
-    <CoachWorkspace profile={profile} aiProviderMode={env.AI_COACH_PROVIDER} />
+    <CoachWorkspace
+      key={selected?.id}
+      battle={selected}
+      profile={profile}
+      aiProviderMode={env.AI_COACH_PROVIDER}
+    />
   );
 }

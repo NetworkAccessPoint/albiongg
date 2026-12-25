@@ -1,5 +1,6 @@
 "use client";
 
+import { battleGoal, matchup, type battles } from "@/lib/albion/battles";
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -17,6 +18,7 @@ import type { CharacterProfileBundle } from "@/lib/albion/character-service";
 import type { CoachTurnResponse } from "@/lib/coach/coach-service";
 
 interface CoachWorkspaceProps {
+  battle?: (typeof battles)[number];
   profile: CharacterProfileBundle;
   aiProviderMode: string;
 }
@@ -31,23 +33,28 @@ const TARGET_CONTENT_OPTIONS = [
 export function CoachWorkspace({
   profile,
   aiProviderMode,
+  battle,
 }: CoachWorkspaceProps) {
   const router = useRouter();
   const { character, analysis, snapshot, preferenceProfile } = profile;
 
   const [targetContent, setTargetContent] = useState(
-    preferenceProfile?.targetContent ?? "미스트 솔로 및 소규모 로밍 겸용",
+    battle
+      ? TARGET_CONTENT_OPTIONS[1]
+      : (preferenceProfile?.targetContent ?? "미스트 솔로 및 소규모 로밍 겸용"),
   );
   const [partyPreference, setPartyPreference] = useState<
     "solo" | "duo" | "small_scale" | "zvz" | "flexible"
   >(
-    (preferenceProfile?.partyPreference as
-      | "solo"
-      | "duo"
-      | "small_scale"
-      | "zvz"
-      | "flexible"
-      | undefined) ?? "solo",
+    battle
+      ? "small_scale"
+      : ((preferenceProfile?.partyPreference as
+          | "solo"
+          | "duo"
+          | "small_scale"
+          | "zvz"
+          | "flexible"
+          | undefined) ?? "solo"),
   );
   const [comfortLevel, setComfortLevel] = useState<
     "beginner" | "intermediate" | "advanced"
@@ -62,7 +69,9 @@ export function CoachWorkspace({
     preferenceProfile?.desiredPlaystyle ?? "지속전 안정성 + 추격 마무리",
   );
   const [message, setMessage] = useState(
-    "최근 전투도끼와 곰발바닥을 주로 썼는데, 솔로 미스트와 길드 소규모 로밍에 맞는 빌드를 난이도별로 추천해 주세요.",
+    battle
+      ? battleGoal(battle)
+      : "최근 전투도끼와 곰발바닥을 주로 썼는데, 솔로 미스트와 길드 소규모 로밍에 맞는 빌드를 난이도별로 추천해 주세요.",
   );
 
   const [conversationId, setConversationId] = useState<string | undefined>(
@@ -80,7 +89,9 @@ export function CoachWorkspace({
   } | null>(null);
 
   const [sheetTitle, setSheetTitle] = useState(
-    `${character.name} 도끼 솔로·소규모 빌드 시트`,
+    battle
+      ? `${battle.enemy}전 · ${battle.weapon} 로밍`
+      : `${character.name} 도끼 솔로·소규모 빌드 시트`,
   );
   const [submitting, setSubmitting] = useState(false);
   const [savingSheet, setSavingSheet] = useState(false);
@@ -196,10 +207,7 @@ export function CoachWorkspace({
 
         <div className="flex flex-wrap items-center gap-2">
           <span className="badge-amber">
-            AI 모드:{" "}
-            {aiProviderMode === "fake"
-              ? "Fake AI (로컬 결정론적 검증 모드)"
-              : "DeepSeek 호환"}
+            AI 모드: {aiProviderMode === "fake" ? "데모" : "DeepSeek 호환"}
           </span>
           <span className="badge-slate">
             분석 신뢰도 {analysis.confidence.toFixed(2)}
@@ -260,8 +268,24 @@ export function CoachWorkspace({
         </aside>
 
         {/* Guided Intake + Conversation */}
-        <section className="space-y-5 lg:col-span-8">
-          <form onSubmit={handleCoachSubmit} className="panel-surface space-y-4 p-5">
+        <section className="space-y-5 order-first lg:order-none lg:col-span-8">
+          {battle && (
+            <div className="panel-surface p-4 text-sm leading-6">
+              <b className="text-amberforge-400">
+                {battle.enemy}전 · 콤프 분석
+              </b>
+              <p>{matchup(battle)}</p>
+              {aiProviderMode === "fake" && (
+                <p className="text-xs text-slate-400">
+                  데모 코치는 미리 준비한 도끼 빌드를 보여줍니다.
+                </p>
+              )}
+            </div>
+          )}
+          <form
+            onSubmit={handleCoachSubmit}
+            className="panel-surface space-y-4 p-5"
+          >
             <div className="flex items-center gap-2">
               <Sparkles className="h-4 w-4 text-amberforge-400" />
               <h2 className="text-sm font-bold text-slate-100">
@@ -333,7 +357,10 @@ export function CoachWorkspace({
                   value={comfortLevel}
                   onChange={(e) =>
                     setComfortLevel(
-                      e.target.value as "beginner" | "intermediate" | "advanced",
+                      e.target.value as
+                        | "beginner"
+                        | "intermediate"
+                        | "advanced",
                     )
                   }
                   className="mt-1 w-full rounded-lg border border-obsidian-700 bg-obsidian-950 px-3 py-2 text-xs text-slate-100 focus:border-amberforge-500 focus:outline-none"
@@ -380,14 +407,13 @@ export function CoachWorkspace({
 
             <div className="flex flex-wrap items-center justify-between gap-3">
               <p className="text-[11px] text-slate-500">
-                확인된 선호 항목만 PlayerPreferenceProfile에 반영되며, 일반 채팅
-                발화는 감사 로그로만 보관됩니다.
+                선택한 조건은 다음 추천에도 사용됩니다.
               </p>
               <button
                 type="submit"
                 disabled={submitting}
                 data-testid="submit-coach-goal"
-                className="inline-flex items-center gap-2 rounded-lg bg-amberforge-500 px-4 py-2.5 text-sm font-bold text-obsidian-950 transition hover:bg-amberforge-400 disabled:opacity-60"
+                className="btn-forge px-4 py-2.5 text-sm"
               >
                 <Send className="h-4 w-4" />
                 <span>{submitting ? "추천 생성 중..." : "빌드 추천 받기"}</span>
@@ -460,7 +486,7 @@ export function CoachWorkspace({
               onClick={handleSaveBuildSheet}
               disabled={savingSheet}
               data-testid="save-build-sheet-button"
-              className="inline-flex items-center justify-center gap-2 rounded-xl bg-jade-500 px-5 py-3 text-sm font-bold text-obsidian-950 transition hover:bg-jade-400 disabled:opacity-60"
+              className="btn-jade px-5 py-3 text-sm"
             >
               <BookmarkPlus className="h-4 w-4" />
               <span>{savingSheet ? "저장 중..." : "빌드 시트로 저장"}</span>
