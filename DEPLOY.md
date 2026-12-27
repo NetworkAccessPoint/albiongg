@@ -42,14 +42,16 @@ docker compose --env-file .env.production.local -f compose.prod.yml --profile ht
 
 ## AI 빌드 코치 실제 API 연결
 
-기본값은 외부 API 키 없이 동작하는 `AI_COACH_PROVIDER=fake` 모드입니다. 실제 LLM(DeepSeek 또는 OpenAI 호환 `/chat/completions` API)을 연결하려면 서버의 `.env.production.local`에 아래 항목을 추가한 뒤 `sh deploy.sh local`(또는 `https`)을 다시 실행합니다. API 키는 절대 Git에 커밋하지 마세요.
+기본값은 외부 API 키 없이 동작하는 `AI_COACH_PROVIDER=fake` 모드입니다. 실제 LLM(OpenGateway, DeepSeek 등 OpenAI 호환 `/chat/completions` API)을 연결하려면 서버의 `.env.production.local`에 아래 항목을 추가한 뒤 `sh deploy.sh local`(또는 `https`)을 다시 실행합니다. API 키는 절대 Git에 커밋하거나 클라이언트에 노출하지 마세요.
 
 ```sh
 AI_COACH_PROVIDER=deepseek
-DEEPSEEK_API_BASE_URL=https://api.deepseek.com/v1
+DEEPSEEK_API_BASE_URL=https://apis.opengateway.ai/v1
 DEEPSEEK_API_KEY=<서버 전용 API 키>
-DEEPSEEK_MODEL=deepseek-chat
+DEEPSEEK_MODEL=openai/gpt-5-mini
 ```
 
-로그인과 사용자별 저장 데이터 격리가 아직 없으므로 민감한 개인정보를 코치 입력에 넣지 마세요.
+- OpenGateway를 사용할 때는 `DEEPSEEK_MODEL`에 `openai/gpt-5-mini`, `deepseek/deepseek-chat` 같은 제작사 접두사 포함 모델 ID를 지정하세요.
+- 로그인과 사용자별 저장 데이터 격리가 아직 없으므로 민감한 개인정보를 코치 입력에 넣지 마세요.
+
 
