@@ -111,6 +111,7 @@ export function CoachWorkspace({
         body: JSON.stringify({
           region: character.region,
           characterName: character.name,
+          source: character.isFixture ? "fixture" : "live",
           conversationId,
           message: message.trim(),
           confirmedPreferences: {

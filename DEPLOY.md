@@ -40,4 +40,16 @@ sh deploy.sh https
 docker compose --env-file .env.production.local -f compose.prod.yml --profile https ps
 ```
 
-빌드 코치는 데모 모드입니다. 로그인과 사용자별 저장 데이터 격리가 없으므로 민감한 데이터를 입력하지 마세요.
+## AI 빌드 코치 실제 API 연결
+
+기본값은 외부 API 키 없이 동작하는 `AI_COACH_PROVIDER=fake` 모드입니다. 실제 LLM(DeepSeek 또는 OpenAI 호환 `/chat/completions` API)을 연결하려면 서버의 `.env.production.local`에 아래 항목을 추가한 뒤 `sh deploy.sh local`(또는 `https`)을 다시 실행합니다. API 키는 절대 Git에 커밋하지 마세요.
+
+```sh
+AI_COACH_PROVIDER=deepseek
+DEEPSEEK_API_BASE_URL=https://api.deepseek.com/v1
+DEEPSEEK_API_KEY=<서버 전용 API 키>
+DEEPSEEK_MODEL=deepseek-chat
+```
+
+로그인과 사용자별 저장 데이터 격리가 아직 없으므로 민감한 개인정보를 코치 입력에 넣지 마세요.
+

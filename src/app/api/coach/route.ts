@@ -12,6 +12,7 @@ import {
 
 export async function POST(request: NextRequest) {
   const clientIp =
+    request.headers.get("cf-connecting-ip")?.trim() ||
     request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
     "local-client";
 

@@ -63,20 +63,50 @@ async function request<T>(
   return schema.parse(await res.json());
 }
 
-export async function findPlayer(region: AlbionRegion, name: string) {
+function parseEventsResilient(raw: unknown): KillEvent[] {
+  if (!Array.isArray(raw)) return [];
+  const valid: KillEvent[] = [];
+  for (const item of raw) {
+    const parsed = event.safeParse(item);
+    if (parsed.success) valid.push(parsed.data);
+  }
+  return valid;
+}
+
+export async function searchPlayers(
+  region: AlbionRegion,
+  name: string,
+): Promise<{ exact: Fighter | null; candidates: Fighter[] }> {
   const { players } = await request(
     region,
     "search?q=" + encodeURIComponent(name),
-    z.object({ players: z.array(player) }),
+    z.object({ players: z.array(z.unknown()) }),
   );
-  return players.find((p) => p.Name.toLowerCase() === name.toLowerCase());
+  const valid: Fighter[] = [];
+  for (const raw of players) {
+    const parsed = player.safeParse(raw);
+    if (parsed.success) valid.push(parsed.data);
+  }
+  const lowered = name.toLowerCase();
+  const exact = valid.find((p) => p.Name.toLowerCase() === lowered) ?? null;
+  const candidates = valid
+    .filter((p) => p.Name.toLowerCase() !== lowered)
+    .slice(0, 8);
+  return { exact, candidates };
+}
+
+export async function findPlayer(region: AlbionRegion, name: string) {
+  const { exact } = await searchPlayers(region, name);
+  return exact ?? undefined;
 }
 
 export async function history(region: AlbionRegion, person: Fighter) {
   const base = "players/" + id.parse(person.Id);
   const [kills, deaths] = await Promise.allSettled(
     ["kills", "deaths"].map((kind) =>
-      request(region, base + "/" + kind + "?limit=20&offset=0", z.array(event)),
+      request(region, base + "/" + kind + "?limit=20&offset=0", z.unknown()).then(
+        parseEventsResilient,
+      ),
     ),
   );
   const all = [kills, deaths].flatMap((r) =>
@@ -128,24 +158,55 @@ export async function battleEvents(
   totalKills?: number,
 ) {
   const collected = new Map<number, KillEvent>();
-  // Bound large battles and retain successful pages on partial failures.
-  for (let offset = 0; offset < 500; offset += 50) {
-    const page = await request(
-      region,
-      `events/battle/${battleId}?limit=50&offset=${offset}`,
-      z.array(event),
-    ).catch(() => null);
-    if (!page) break;
-    const before = collected.size;
-    for (const item of page)
-      if (item.BattleId === battleId) collected.set(item.EventId, item);
-    if (
-      page.length < 50 ||
-      before === collected.size ||
-      collected.size === totalKills
-    )
-      break;
+  const maxEvents = Math.min(500, totalKills ? Math.max(50, totalKills) : 500);
+  const pageSize = 50;
+  const batchSize = 3;
+  const deadline = Date.now() + 12_000;
+
+  // Fetch pages in small parallel batches bounded by time budget and retain successful pages on partial failures.
+  for (let offset = 0; offset < maxEvents; offset += pageSize * batchSize) {
+    if (Date.now() > deadline) break;
+
+    const offsets: number[] = [];
+    for (let i = 0; i < batchSize; i++) {
+      const nextOffset = offset + i * pageSize;
+      if (nextOffset < maxEvents) offsets.push(nextOffset);
+    }
+
+    const pages = await Promise.all(
+      offsets.map((pageOffset) =>
+        request(
+          region,
+          `events/battle/${battleId}?limit=${pageSize}&offset=${pageOffset}`,
+          z.unknown(),
+        )
+          .then(parseEventsResilient)
+          .catch(() => null),
+      ),
+    );
+
+    let stop = false;
+    for (const page of pages) {
+      if (!page) {
+        stop = true;
+        break;
+      }
+      const before = collected.size;
+      for (const item of page) {
+        if (item.BattleId === battleId) collected.set(item.EventId, item);
+      }
+      if (
+        page.length < pageSize ||
+        before === collected.size ||
+        (totalKills !== undefined && collected.size >= totalKills)
+      ) {
+        stop = true;
+        break;
+      }
+    }
+    if (stop) break;
   }
+
   return uniqueEvents([...collected.values()]);
 }
 

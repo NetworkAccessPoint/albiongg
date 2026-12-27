@@ -1,6 +1,7 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { analyzeCharacterSnapshot, type CharacterAnalysisResult } from "./analytics";
+import { fetchLiveCharacterSnapshot } from "./live-adapter";
 import { getAlbionDataProvider } from "./providers";
 import { GAME_KNOWLEDGE_SEED_RECORDS } from "./providers/fixture-data";
 import type {
@@ -96,11 +97,17 @@ export async function searchCharacters(
 export async function syncAndGetCharacterProfile(
   region: AlbionRegion,
   nameOrId: string,
+  options?: { allowLive?: boolean },
 ): Promise<CharacterProfileBundle | null> {
   await ensureGameKnowledgeSeeded();
 
   const provider = getAlbionDataProvider();
-  const snapshot = await provider.getCharacterSnapshot(region, nameOrId);
+  let snapshot = await provider.getCharacterSnapshot(region, nameOrId);
+  if (!snapshot && options?.allowLive) {
+    snapshot = await fetchLiveCharacterSnapshot(region, nameOrId).catch(
+      () => null,
+    );
+  }
   if (!snapshot) return null;
 
   const analysis = analyzeCharacterSnapshot(snapshot);

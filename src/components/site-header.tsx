@@ -51,7 +51,11 @@ export function SiteHeader() {
           ref={saved}
           className="panel-surface mx-auto my-auto w-[min(92%,56rem)] p-6 text-slate-100 backdrop:bg-black/75"
           onClick={(e) => {
-            if ((e.target as Element).closest("a")) saved.current?.close();
+            if (
+              e.target === saved.current ||
+              (e.target as Element).closest("a")
+            )
+              saved.current?.close();
           }}
         >
           <button

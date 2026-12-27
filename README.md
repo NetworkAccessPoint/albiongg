@@ -126,16 +126,15 @@ npm run test:e2e
 
 ## 현재 제한사항 (Known Limitations)
 
-1. **외부 알비온 API 미연동**: 현재는 `FixtureAlbionDataProvider`만 구현되어 있으며, 실제 알비온 온라인 게임정보 API 연동은 다음 단계에서 `AlbionDataProvider` 구현체로 추가할 예정입니다.
-2. **단일 가상 픽스처 캐릭터**: 로컬 검증용 가상 캐릭터 `KaelenVane`(Asia) 1종만 기본 제공됩니다.
-3. **인메모리 레이트 리미터**: `/api/coach`의 요청 제한은 단일 인스턴스 메모리 기반입니다. 멀티 인스턴스 배포 시 Redis 등 분산 스토어로 교체해야 합니다.
-4. **인증 미포함**: v1은 공개 캐릭터 조회 및 로컬 코칭 워크플로우에 집중하며 사용자 로그인/권한 관리는 포함하지 않습니다.
+1. **공개 전적 범위 제한**: 알비온 Gameinfo API는 최근 킬/데스 각 최대 20건과 전투당 최대 500건만 제공하며, 무기 전문화(스펙)·소모품 이력은 공개되지 않아 `데이터 부족` 경고와 함께 분석됩니다.
+2. **인메모리 레이트 리미터 및 길드 문장 캐시**: `/api/coach` 레이트 리밋과 `/api/guild-crest` TTL 캐시는 단일 인스턴스 메모리 기반입니다. 멀티 인스턴스 배포 시 Redis 등 분산 스토어로 교체해야 합니다.
+3. **인증 미포함**: 로그인 및 사용자별 데이터 격리는 아직 포함되지 않습니다.
 
-### 공개 전적 및 콤프 조회
+### 공개 전적, 콤프 조회 및 AI 코치 연결
 
-홈에서 정확한 캐릭터 이름을 입력하거나 `/live?q=캐릭터명&region=all`을 사용합니다. 서버별로 `asia`, `americas`, `europe`를 지정할 수 있습니다. 기존 KaelenVane과 Ironbound Vanguard 데모는 홈에서 별도로 유지됩니다. 실제 전적은 데모 코치나 DB에 저장하지 않습니다.
+홈에서 캐릭터 이름을 입력하거나 `/live?q=캐릭터명&region=all`을 사용합니다. 정확히 일치하는 캐릭터가 없으면 유사한 캐릭터 후보 목록을 표시하며, 조회된 실제 캐릭터 화면에서 바로 **분석 프로필** 및 **AI 빌드 코칭**으로 이동해 버전형 빌드 시트를 저장할 수 있습니다. 기존 `KaelenVane`과 `Ironbound Vanguard` 픽스처 데모도 로컬/테스트용으로 유지됩니다.
 
-서버에서 gameinfo-sgp.albiononline.com, gameinfo-ams.albiononline.com, gameinfo.albiononline.com에 HTTPS 접근이 필요합니다. 킬과 데스를 각각 최대 20건 가져오고, 전투를 선택하면 /battles/{id} 참가 명단에 /events/battle/{id} 기록을 50건씩 최대 500건까지 연결합니다. 명단을 불러오지 못하면 관측된 참가자만 집계합니다. 한국어 무기명은 [ao-bin-dumps](https://github.com/ao-data/ao-bin-dumps/blob/master/formatted/items.json)의 6티어 명칭을 기준으로 합니다. 역할은 마지막으로 관측한 주무기 코드에서 추정합니다. 외부 호출 없이 실행하는 단위 테스트는 모의 응답을 사용합니다.
+서버에서 `gameinfo-sgp.albiononline.com`, `gameinfo-ams.albiononline.com`, `gameinfo.albiononline.com`에 HTTPS 접근이 필요합니다. 킬과 데스를 각각 최대 20건 가져오고, 전투를 선택하면 `/battles/{id}` 참가 명단에 `/events/battle/{id}` 기록을 50건씩 병렬 배치로 최대 500건(12초 시간 예산)까지 연결합니다. 명단을 불러오지 못하면 관측된 참가자만 집계합니다. 한국어 무기명은 [ao-bin-dumps](https://github.com/ao-data/ao-bin-dumps/blob/master/formatted/items.json)의 6티어 명칭을 기준으로 합니다. 역할은 마지막으로 관측한 주무기 코드에서 추정합니다. 외부 호출 없이 실행하는 단위 테스트는 모의 응답을 사용합니다.
 
 ### 길드 맞대결
 

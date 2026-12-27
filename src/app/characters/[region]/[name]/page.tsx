@@ -43,18 +43,23 @@ function formatFame(value: number): string {
 
 export default async function CharacterProfilePage({
   params,
+  searchParams,
 }: {
   params: Promise<{ region: string; name: string }>;
+  searchParams: Promise<{ source?: string }>;
 }) {
   const { region, name } = await params;
+  const { source } = await searchParams;
   if (!VALID_REGIONS.has(region)) {
     notFound();
   }
 
   const decodedName = decodeURIComponent(name);
+  const allowLive = source === "live";
   const profile = await syncAndGetCharacterProfile(
     region as AlbionRegion,
     decodedName,
+    { allowLive },
   );
   if (!profile) {
     notFound();
@@ -66,7 +71,7 @@ export default async function CharacterProfilePage({
     className: "badge-slate",
   };
 
-  const coachHref = `/characters/${character.region}/${encodeURIComponent(character.name)}/coach`;
+  const coachHref = `/characters/${character.region}/${encodeURIComponent(character.name)}/coach${character.isFixture ? "" : "?source=live"}`;
 
   return (
     <div className="space-y-6">

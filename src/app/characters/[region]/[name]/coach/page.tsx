@@ -13,10 +13,11 @@ export default async function CharacterCoachPage({
   params,
   searchParams,
 }: {
-  searchParams: Promise<{ battle?: string }>;
+  searchParams: Promise<{ battle?: string; source?: string }>;
   params: Promise<{ region: string; name: string }>;
 }) {
   const { region, name } = await params;
+  const { battle, source } = await searchParams;
   if (!VALID_REGIONS.has(region)) {
     notFound();
   }
@@ -24,12 +25,11 @@ export default async function CharacterCoachPage({
   const profile = await syncAndGetCharacterProfile(
     region as AlbionRegion,
     decodeURIComponent(name),
+    { allowLive: source === "live" },
   );
   if (!profile) {
     notFound();
   }
-
-  const { battle } = await searchParams;
   const selected =
     profile.character.isFixture &&
     profile.character.name === player &&

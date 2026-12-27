@@ -100,6 +100,7 @@ export function CompareGuilds({
                     else {
                       setLeft(e.target.value);
                       setRight(undefined);
+                      setOnlyPair(false);
                     }
                     setFilter("");
                   }}

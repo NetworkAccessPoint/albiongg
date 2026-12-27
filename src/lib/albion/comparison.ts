@@ -42,9 +42,10 @@ export function mostEngaged(teams: Team[], feed: Feed, left: string) {
 }
 
 export function timeBuckets(feed: Feed, guild: string) {
-  if (!feed.length) return [];
+  const valid = feed.filter((e) => Number.isFinite(e.timestamp));
+  if (!valid.length) return [];
   const minute = 60000;
-  const times = feed.map((e) => Math.floor(e.timestamp / minute));
+  const times = valid.map((e) => Math.floor(e.timestamp / minute));
   const start = Math.min(...times);
   const duration = Math.max(...times) - start + 1;
   const step = Math.ceil(duration / 24);
@@ -55,9 +56,10 @@ export function timeBuckets(feed: Feed, guild: string) {
     deaths: 0,
     events: [] as Feed,
   }));
-  feed.forEach((e, i) => {
+  valid.forEach((e, i) => {
     if (e.from !== guild && e.to !== guild) return;
     const bin = bins[Math.floor((times[i] - start) / step)];
+    if (!bin) return;
     if (e.from === guild) bin.kills++;
     if (e.to === guild) bin.deaths++;
     bin.events.push(e);

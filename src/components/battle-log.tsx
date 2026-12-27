@@ -112,9 +112,9 @@ export function BattleLog() {
                   </span>
                 </h3>
                 <ol className="divide-y divide-obsidian-800 text-xs">
-                  {b.events.map(([time, killer, victim, fame]) => (
+                  {b.events.map(([time, killer, victim, fame], idx) => (
                     <li
-                      key={time}
+                      key={`${time}-${killer}-${victim}-${idx}`}
                       className="flex items-center gap-2 py-3 tabular-nums"
                     >
                       <time className="text-slate-400">{time}</time>

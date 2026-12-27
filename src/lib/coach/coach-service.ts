@@ -32,6 +32,7 @@ export const confirmedPreferenceUpdateSchema = z
 export const coachTurnRequestSchema = z.object({
   region: z.enum(["americas", "europe", "asia"]),
   characterName: z.string().trim().min(1).max(64),
+  source: z.enum(["fixture", "live"]).default("fixture"),
   conversationId: z.string().trim().min(1).max(64).optional(),
   message: z.string().trim().min(2).max(1500),
   confirmedPreferences: confirmedPreferenceUpdateSchema,
@@ -65,6 +66,7 @@ export async function runCoachingTurn(
   const profile = await syncAndGetCharacterProfile(
     input.region as AlbionRegion,
     input.characterName,
+    { allowLive: input.source === "live" },
   );
   if (!profile) {
     throw new Error(`CHARACTER_NOT_FOUND:${input.region}:${input.characterName}`);

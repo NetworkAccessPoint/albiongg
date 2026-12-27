@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
 import { BattleLog } from "./battle-log";
 import { Bookmarks } from "./bookmarks";
 import Link from "next/link";
@@ -21,6 +22,7 @@ interface CharacterSearchPanelProps {
 export function CharacterSearchPanel({
   initialFixtures,
 }: CharacterSearchPanelProps) {
+  const router = useRouter();
   const [query, setQuery] = useState("");
   const [region, setRegion] = useState("asia");
   const [results, setResults] = useState<CharacterSearchHit[]>(initialFixtures);
@@ -35,19 +37,16 @@ export function CharacterSearchPanel({
       setError("캐릭터 이름을 입력해 주세요.");
       return;
     }
-    if (
-      name &&
-      !initialFixtures.some(
-        (hit) =>
-          (region === "all" || region === hit.region) &&
-          [hit.name, hit.guildName].some(
-            (value) => value?.toLowerCase() === name.toLowerCase(),
-          ),
-      )
-    ) {
-      window.location.assign(
-        "/live?" + new URLSearchParams({ q: name, region }),
-      );
+    const lowered = name.toLowerCase();
+    const matchesFixture = initialFixtures.some(
+      (hit) =>
+        (region === "all" || region === hit.region) &&
+        [hit.name, hit.guildName].some((value) =>
+          value?.toLowerCase().includes(lowered),
+        ),
+    );
+    if (!matchesFixture) {
+      router.push("/live?" + new URLSearchParams({ q: name, region }));
       return;
     }
     setLoading(true);
