@@ -1,5 +1,7 @@
 # AlbionGG
 
+[운영 배포 및 접속 확인](DEPLOY.md)
+
 **AlbionGG**는 알비온 온라인(Albion Online) **캐릭터 인텔리전스 및 근거 기반 AI 빌드 코칭** 서비스입니다.
 
 공개 캐릭터 스냅샷을 정규화하고, AI 호출 전에 **결정론적 규칙 기반 플레이스타일 분석**을 수행한 뒤, 실제 분석 결과·게임 지식 레코드(`GameKnowledgeRecord`)·확인된 사용자 선호(`PlayerPreferenceProfile`)를 바탕으로 스키마 검증된 빌드 추천과 **버전형 빌드 시트(`BuildSheet`)**를 생성합니다.
