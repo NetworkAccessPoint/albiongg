@@ -1,3 +1,4 @@
+import { sanitizeCoachText } from "./guardrails";
 import type { CoachGenerationContext } from "./types";
 
 export const SYSTEM_COACH_INSTRUCTIONS = `You are AlbionGG's Albion Online build coach.
@@ -103,8 +104,7 @@ export function buildCoachDataPayload(context: CoachGenerationContext): string {
         intendedContent: r.intendedContent,
         details: r.detailsJson,
       })),
-      recent_conversation_data: context.conversationHistory.slice(-6),
-      current_user_goal_data: context.userMessage,
+      current_user_goal_data: sanitizeCoachText(context.userMessage, 400),
     },
     null,
     2,

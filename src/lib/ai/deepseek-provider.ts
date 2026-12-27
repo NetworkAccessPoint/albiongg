@@ -92,6 +92,7 @@ export class DeepSeekCompatibleCoachProvider implements AiCoachProvider {
           body: JSON.stringify({
             model: this.config.model,
             temperature: 0.2,
+            max_tokens: 1600,
             response_format: { type: "json_object" },
             messages,
           }),

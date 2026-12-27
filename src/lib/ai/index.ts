@@ -32,6 +32,7 @@ export function getAiCoachProvider(): AiCoachProvider {
 }
 
 export * from "./errors";
+export * from "./guardrails";
 export * from "./schemas";
 export * from "./types";
 export * from "./orchestrator";

@@ -3,6 +3,7 @@ import { z } from "zod";
 import {
   generateValidatedRecommendation,
   getAiCoachProvider,
+  validateCoachInputGuard,
   type AiBuildRecommendation,
   type AiCoachProvider,
   type ConfirmedPlayerPreferences,
@@ -34,7 +35,7 @@ export const coachTurnRequestSchema = z.object({
   characterName: z.string().trim().min(1).max(64),
   source: z.enum(["fixture", "live"]).default("fixture"),
   conversationId: z.string().trim().min(1).max(64).optional(),
-  message: z.string().trim().min(2).max(1500),
+  message: z.string().trim().min(2).max(400),
   confirmedPreferences: confirmedPreferenceUpdateSchema,
 });
 
@@ -61,6 +62,14 @@ export async function runCoachingTurn(
   input: CoachTurnRequest,
   providerOverride?: AiCoachProvider,
 ): Promise<CoachTurnResponse> {
+  // Block prompt injection and off-topic general-purpose LLM abuse before touching DB or AI provider
+  validateCoachInputGuard({
+    message: input.message,
+    targetContent: input.confirmedPreferences?.targetContent,
+    desiredPlaystyle: input.confirmedPreferences?.desiredPlaystyle,
+    constraints: input.confirmedPreferences?.constraints,
+  });
+
   await ensureGameKnowledgeSeeded();
 
   const profile = await syncAndGetCharacterProfile(

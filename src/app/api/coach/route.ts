@@ -1,5 +1,5 @@
 import { NextRequest } from "next/server";
-import { AiProviderError } from "@/lib/ai";
+import { AiProviderError, CoachGuardrailError } from "@/lib/ai";
 import { jsonError, jsonSuccess } from "@/lib/api-envelope";
 import {
   coachTurnRequestSchema,
@@ -10,7 +10,36 @@ import {
   checkRequestBodySize,
 } from "@/lib/coach/rate-limit";
 
+function isAllowedOrigin(request: NextRequest): boolean {
+  const origin = request.headers.get("origin");
+  if (!origin) return true;
+  const host =
+    request.headers.get("x-forwarded-host")?.split(",")[0]?.trim() ||
+    request.headers.get("host");
+  if (!host) return true;
+  try {
+    return new URL(origin).host === host;
+  } catch {
+    return false;
+  }
+}
+
 export async function POST(request: NextRequest) {
+  if (!isAllowedOrigin(request)) {
+    return jsonError("FORBIDDEN_ORIGIN", "허용되지 않은 출처의 요청입니다.", {
+      status: 403,
+    });
+  }
+
+  const contentType = request.headers.get("content-type") ?? "";
+  if (!contentType.toLowerCase().includes("application/json")) {
+    return jsonError(
+      "UNSUPPORTED_MEDIA_TYPE",
+      "application/json 형식의 요청만 허용됩니다.",
+      { status: 415 },
+    );
+  }
+
   const clientIp =
     request.headers.get("cf-connecting-ip")?.trim() ||
     request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
@@ -69,6 +98,11 @@ export async function POST(request: NextRequest) {
       },
     });
   } catch (err) {
+    if (err instanceof CoachGuardrailError) {
+      return jsonError(err.code, err.message, {
+        status: err.statusCode,
+      });
+    }
     if (err instanceof AiProviderError) {
       return jsonError(err.code, err.message, {
         status: err.statusCode,

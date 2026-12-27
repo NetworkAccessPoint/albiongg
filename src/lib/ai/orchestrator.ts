@@ -1,4 +1,5 @@
 import { AiProviderError } from "./errors";
+import { validateCoachOutputGuard } from "./guardrails";
 import {
   type AiBuildRecommendation,
   type AllowedEvidenceRegistry,
@@ -82,14 +83,19 @@ export async function generateValidatedRecommendation(
   if (firstParsed.ok) {
     const validated = validateRecommendationPayload(firstParsed.value, registry);
     if (validated.ok && validated.data) {
-      return {
-        recommendation: validated.data,
-        providerName: firstAttempt.providerName,
-        modelName: firstAttempt.modelName,
-        repaired: false,
-      };
+      const outputIssues = validateCoachOutputGuard(validated.data);
+      if (outputIssues.length === 0) {
+        return {
+          recommendation: validated.data,
+          providerName: firstAttempt.providerName,
+          modelName: firstAttempt.modelName,
+          repaired: false,
+        };
+      }
+      firstIssues = outputIssues;
+    } else {
+      firstIssues = validated.issues;
     }
-    firstIssues = validated.issues;
   } else {
     firstIssues = [firstParsed.issue];
   }
@@ -129,6 +135,21 @@ export async function generateValidatedRecommendation(
         details: {
           initialIssues: firstIssues,
           repairIssues: repairValidated.issues,
+        },
+      },
+    );
+  }
+
+  const repairOutputIssues = validateCoachOutputGuard(repairValidated.data);
+  if (repairOutputIssues.length > 0) {
+    throw new AiProviderError(
+      "REPAIR_FAILED",
+      "AI 추천 응답이 출력 안전 정책 검증에 실패했습니다.",
+      {
+        statusCode: 502,
+        details: {
+          initialIssues: firstIssues,
+          repairIssues: repairOutputIssues,
         },
       },
     );
