@@ -22,9 +22,18 @@ import {
   ZoomOut,
 } from "lucide-react";
 import avalonMapsData from "@/lib/albion/avalon-maps.json";
+import worldZonesData from "@/lib/albion/world-zones.json";
 import type { AvalonZone } from "./avalon-map-explorer";
 
+interface WorldZone {
+  id: string;
+  name: string;
+  kind: "royal" | "black" | "brecilien";
+  region: string;
+}
+
 const ALL_ZONES: AvalonZone[] = avalonMapsData as AvalonZone[];
+const WORLD_ZONES: WorldZone[] = worldZonesData as WorldZone[];
 
 export type NodeKind = "avalon" | "royal" | "black" | "brecilien";
 
@@ -338,33 +347,59 @@ export function AvalonPortalWorkspace({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [externalAddZone]);
 
-  // Search suggestions for adding/connecting nodes
+  // Search suggestions for adding/connecting nodes (400 Avalon + 413 Royal/Outlands/Brecilien)
   const targetMatches = useMemo(() => {
     const q = targetQuery.trim().toLowerCase();
-    const exits = EXIT_PRESETS.filter(
-      (e) => !q || e.label.toLowerCase().includes(q),
-    ).map((e) => ({
-      label: e.label,
-      kind: e.kind,
-      tier: undefined as number | undefined,
-      isHo: false,
-    }));
-
     const tokens = q.split(/[\s-]+/).filter(Boolean);
+
     const roads = ALL_ZONES.filter((z) => {
       if (tokens.length === 0) return false;
       const low = z.name.toLowerCase();
       return tokens.every((t) => low.includes(t));
     })
-      .slice(0, 8)
+      .slice(0, 7)
       .map((z) => ({
         label: z.name,
         kind: "avalon" as NodeKind,
         tier: z.tier,
         isHo: z.isHo,
+        subLabel: `아발론 T${z.tier}${z.isHo ? " · HO" : ""}`,
       }));
 
-    return [...roads, ...exits].slice(0, 10);
+    const worldMatches = WORLD_ZONES.filter((w) => {
+      if (tokens.length === 0) return false;
+      const hay = `${w.name} ${w.region}`.toLowerCase();
+      return tokens.every((t) => hay.includes(t));
+    })
+      .slice(0, 8)
+      .map((w) => ({
+        label: w.name,
+        kind: w.kind as NodeKind,
+        tier: undefined as number | undefined,
+        isHo: false,
+        subLabel: w.region,
+      }));
+
+    const exits =
+      tokens.length === 0
+        ? EXIT_PRESETS.map((e) => ({
+            label: e.label,
+            kind: e.kind,
+            tier: undefined as number | undefined,
+            isHo: false,
+            subLabel: "빠른 출구",
+          }))
+        : EXIT_PRESETS.filter((e) => e.label.toLowerCase().includes(q)).map(
+            (e) => ({
+              label: e.label,
+              kind: e.kind,
+              tier: undefined as number | undefined,
+              isHo: false,
+              subLabel: "빠른 출구",
+            }),
+          );
+
+    return [...roads, ...worldMatches, ...exits].slice(0, 14);
   }, [targetQuery]);
 
   function addOrConnectTarget(target: {
@@ -770,24 +805,25 @@ export function AvalonPortalWorkspace({
                 type="search"
                 value={targetQuery}
                 onChange={(e) => setTargetQuery(e.target.value)}
-                placeholder="연결할 아발론 구역 또는 왕실/블랙존 출구 검색"
+                placeholder="아발론(400) · 로얄(127) · 아웃랜드(284) 구역명 검색 (예: Battlebrae, Arthur, ce av)"
                 className="w-full rounded-lg border border-obsidian-700 bg-obsidian-950 px-3 py-2 text-xs text-slate-100 placeholder:text-slate-500 focus:border-amberforge-400 focus:outline-none"
               />
               {targetQuery.trim() && targetMatches.length > 0 && (
-                <div className="absolute z-30 mt-1 max-h-60 w-full overflow-y-auto rounded-lg border border-obsidian-700 bg-obsidian-950 shadow-xl">
+                <div className="absolute z-30 mt-1 max-h-64 w-full overflow-y-auto rounded-lg border border-obsidian-700 bg-obsidian-950 shadow-xl">
                   {targetMatches.map((m) => (
                     <button
-                      key={m.label}
+                      key={`${m.kind}-${m.label}`}
                       type="button"
                       onClick={() => addOrConnectTarget(m)}
-                      className="flex w-full items-center justify-between px-3 py-2 text-left text-xs text-slate-200 hover:bg-obsidian-800"
+                      className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-xs text-slate-200 hover:bg-obsidian-800"
                     >
-                      <span className="font-semibold">
+                      <span className="truncate font-semibold">
                         {m.tier ? `T${m.tier} ` : ""}
                         {m.label}
                       </span>
-                      <span className="text-[10px] text-amberforge-400">
-                        + 연결
+                      <span className="shrink-0 text-[10px] text-slate-400">
+                        {m.subLabel} ·{" "}
+                        <b className="text-amberforge-400">+ 연결</b>
                       </span>
                     </button>
                   ))}

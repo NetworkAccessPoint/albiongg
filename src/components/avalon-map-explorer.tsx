@@ -67,213 +67,8 @@ function formatCountdown(expiresAtMs: number, nowMs: number): string {
   return `${m}분 남음`;
 }
 
-/** Deterministic pseudo-random helper per zone ID so each zone has a consistent schematic layout */
-function seededRand(seed: number): () => number {
-  let s = seed % 2147483647;
-  if (s <= 0) s += 2147483646;
-  return () => {
-    s = (s * 16807) % 2147483647;
-    return (s - 1) / 2147483646;
-  };
-}
-
-function AvalonZoneSchematic({
-  zone,
-  large = false,
-}: {
-  zone: AvalonZone;
-  large?: boolean;
-}) {
-  const rand = seededRand(zone.id * 97 + zone.tier * 13);
-  const tierColor =
-    zone.tier === 8 ? "#e2e8f0" : zone.tier === 6 ? "#f59e0b" : "#38bdf8";
-
-  // Build POI markers for chests, dungeons, and gathering spots
-  const pois: Array<{
-    key: string;
-    label: string;
-    color: string;
-    bg: string;
-    x: number;
-    y: number;
-  }> = [];
-
-  const rawPois: Array<{ label: string; color: string; bg: string }> = [];
-  if (zone.largeGold > 0)
-    rawPois.push({ label: `황금(대)×${zone.largeGold}`, color: "#fef08a", bg: "#854d0e" });
-  if (zone.smallGold > 0)
-    rawPois.push({ label: `황금(소)×${zone.smallGold}`, color: "#fcd34d", bg: "#78350f" });
-  if (zone.rare > 0)
-    rawPois.push({ label: `파랑×${zone.rare}`, color: "#7dd3fc", bg: "#0c4a6e" });
-  if (zone.common > 0)
-    rawPois.push({ label: `초록×${zone.common}`, color: "#6ee7b7", bg: "#064e3b" });
-  if (zone.dungeons > 0)
-    rawPois.push({ label: `던전×${zone.dungeons}`, color: "#d8b4fe", bg: "#4c1d95" });
-  if (zone.hide > 0)
-    rawPois.push({ label: `가죽×${zone.hide}`, color: "#fdba74", bg: "#7c2d12" });
-  if (zone.ore > 0)
-    rawPois.push({ label: `광석×${zone.ore}`, color: "#cbd5e1", bg: "#334155" });
-  if (zone.fiber > 0)
-    rawPois.push({ label: `섬유×${zone.fiber}`, color: "#86efac", bg: "#14532d" });
-  if (zone.wood > 0)
-    rawPois.push({ label: `목재×${zone.wood}`, color: "#fde68a", bg: "#713f12" });
-  if (zone.stone > 0)
-    rawPois.push({ label: `암석×${zone.stone}`, color: "#e2e8f0", bg: "#475569" });
-
-  // Place POIs neatly in an elliptical ring around center
-  const count = rawPois.length;
-  for (let i = 0; i < count; i++) {
-    const angle = (i / Math.max(1, count)) * Math.PI * 2 - Math.PI / 2 + (rand() - 0.5) * 0.25;
-    const rx = 104 + (rand() - 0.5) * 16;
-    const ry = 54 + (rand() - 0.5) * 12;
-    pois.push({
-      key: `${zone.id}-${i}`,
-      ...rawPois[i],
-      x: Math.round(160 + Math.cos(angle) * rx),
-      y: Math.round(92 + Math.sin(angle) * ry),
-    });
-  }
-
-  // Portal gate positions on outer perimeter
-  const gates = [
-    { x: 160, y: 14 },
-    { x: 304, y: 92 },
-    { x: 160, y: 170 },
-    { x: 16, y: 92 },
-  ];
-
-  return (
-    <svg
-      viewBox="0 0 320 184"
-      className={`w-full rounded-lg border border-obsidian-800 bg-[#0b0f19] ${
-        large ? "h-[360px]" : "h-36"
-      }`}
-      role="img"
-      aria-label={`${zone.name} 전술 구역 지도`}
-    >
-      <defs>
-        <radialGradient id={`bg-${zone.id}`} cx="50%" cy="50%" r="60%">
-          <stop offset="0%" stopColor={tierColor} stopOpacity="0.16" />
-          <stop offset="100%" stopColor="#0b0f19" stopOpacity="0" />
-        </radialGradient>
-      </defs>
-
-      {/* Subtle Avalon grid & aura */}
-      <rect width="320" height="184" fill={`url(#bg-${zone.id})`} />
-      <ellipse
-        cx="160"
-        cy="92"
-        rx="126"
-        ry="68"
-        fill="none"
-        stroke={tierColor}
-        strokeOpacity="0.18"
-        strokeDasharray="4 4"
-      />
-      <ellipse
-        cx="160"
-        cy="92"
-        rx="74"
-        ry="40"
-        fill="none"
-        stroke={tierColor}
-        strokeOpacity="0.14"
-      />
-
-      {/* Ancient stone roads connecting gates to center */}
-      <path
-        d="M 16 92 Q 90 78 160 92 T 304 92 M 160 14 Q 174 52 160 92 T 160 170"
-        fill="none"
-        stroke={tierColor}
-        strokeOpacity="0.35"
-        strokeWidth="2.2"
-        strokeLinecap="round"
-      />
-
-      {/* Portal gate rings */}
-      {gates.map((g, idx) => (
-        <g key={idx}>
-          <circle
-            cx={g.x}
-            cy={g.y}
-            r="6"
-            fill="#0b0f19"
-            stroke="#38bdf8"
-            strokeWidth="1.8"
-          />
-          <circle cx={g.x} cy={g.y} r="2.2" fill="#7dd3fc" />
-        </g>
-      ))}
-
-      {/* Center Hub / HO Sanctuary */}
-      <circle
-        cx="160"
-        cy="92"
-        r={zone.isHo ? 22 : 16}
-        fill={zone.isHo ? "#064e3b" : "#111827"}
-        stroke={zone.isHo ? "#34d399" : tierColor}
-        strokeWidth="1.8"
-      />
-      <text
-        x="160"
-        y={zone.isHo ? "89" : "95"}
-        textAnchor="middle"
-        fontSize="10"
-        fontWeight="800"
-        fill={zone.isHo ? "#6ee7b7" : tierColor}
-      >
-        {zone.isHo ? "HO" : `T${zone.tier}`}
-      </text>
-      {zone.isHo && (
-        <text
-          x="160"
-          y="101"
-          textAnchor="middle"
-          fontSize="7.5"
-          fontWeight="700"
-          fill="#a7f3d0"
-        >
-          은신처
-        </text>
-      )}
-
-      {/* POI badges */}
-      {pois.map((p) => (
-        <g key={p.key}>
-          <line
-            x1="160"
-            y1="92"
-            x2={p.x}
-            y2={p.y}
-            stroke={p.color}
-            strokeOpacity="0.22"
-            strokeWidth="1"
-          />
-          <rect
-            x={p.x - 28}
-            y={p.y - 9}
-            width="56"
-            height="18"
-            rx="5"
-            fill={p.bg}
-            stroke={p.color}
-            strokeOpacity="0.65"
-            strokeWidth="1"
-          />
-          <text
-            x={p.x}
-            y={p.y + 3}
-            textAnchor="middle"
-            fontSize="8.5"
-            fontWeight="700"
-            fill={p.color}
-          >
-            {p.label}
-          </text>
-        </g>
-      ))}
-    </svg>
-  );
+function mapImageUrl(zoneName: string): string {
+  return `https://www.albionmaps.com.br/mapsImg/${encodeURIComponent(zoneName)}.webp`;
 }
 
 export function AvalonMapExplorer({
@@ -874,14 +669,20 @@ export function AvalonMapExplorer({
                     </button>
                   </div>
 
-                  {/* Inline Watermark-Free Zone Map Preview */}
+                  {/* Inline Real Terrain Map Preview */}
                   <button
                     type="button"
                     onClick={() => openZoneModal(z)}
-                    className="block w-full transition hover:opacity-95"
+                    className="block w-full overflow-hidden rounded-lg border border-obsidian-800 bg-obsidian-950 transition hover:border-amberforge-400/70"
                     title="클릭하여 크게 보기"
                   >
-                    <AvalonZoneSchematic zone={z} />
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={mapImageUrl(z.name)}
+                      alt={`${z.name} 아발론 지형 지도`}
+                      loading="lazy"
+                      className="h-44 w-full object-contain"
+                    />
                   </button>
 
                   {/* Chests & Dungeons */}
@@ -1031,9 +832,14 @@ export function AvalonMapExplorer({
               </div>
             </div>
 
-            {/* Watermark-free Tactical Map */}
+            {/* Enlarged Real Terrain Map */}
             <div className="overflow-hidden rounded-xl border border-obsidian-700 bg-obsidian-950 p-2">
-              <AvalonZoneSchematic zone={selectedZone} large />
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={mapImageUrl(selectedZone.name)}
+                alt={`${selectedZone.name} 아발론 지형 지도`}
+                className="max-h-[500px] w-full object-contain"
+              />
             </div>
 
             {/* Zone Details Summary */}
