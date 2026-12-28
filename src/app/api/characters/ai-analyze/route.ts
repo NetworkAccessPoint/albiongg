@@ -228,7 +228,7 @@ export async function POST(request: Request) {
         model: env.DEEPSEEK_MODEL,
         reasoning_effort: "low",
         temperature: 0.25,
-        max_tokens: 2400,
+        max_tokens: 4096,
         response_format: { type: "json_object" },
         messages: [
           { role: "system", content: systemPrompt },
@@ -238,7 +238,7 @@ export async function POST(request: Request) {
           },
         ],
       }),
-      signal: AbortSignal.timeout(45000),
+      signal: AbortSignal.timeout(55000),
     });
 
     if (!res.ok) {
@@ -265,7 +265,8 @@ export async function POST(request: Request) {
         cached: false,
       },
     });
-  } catch {
+  } catch (err) {
+    console.error("[ai-analyze] DeepSeek call failed:", err);
     const fallback = buildFallbackReport(
       profile.character.name,
       lifetime.pveTotal ?? profile.snapshot.combatSummary.pveFame,
