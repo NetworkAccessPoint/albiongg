@@ -8,6 +8,7 @@ const querySchema = z.object({
   region: z.enum(["asia", "europe", "americas"]).default("asia"),
   scale: z.enum(["all", "solo", "small_scale", "zvz"]).default("all"),
   mode: z.enum(["weapon", "full_build"]).default("weapon"),
+  ip: z.enum(["all", "low", "mid", "high"]).default("all"),
 });
 
 export async function GET(request: Request) {
@@ -16,6 +17,7 @@ export async function GET(request: Request) {
     region: searchParams.get("region") ?? undefined,
     scale: searchParams.get("scale") ?? undefined,
     mode: searchParams.get("mode") ?? undefined,
+    ip: searchParams.get("ip") ?? undefined,
   });
 
   if (!parsed.success) {
@@ -30,6 +32,7 @@ export async function GET(request: Request) {
       parsed.data.region,
       parsed.data.scale,
       parsed.data.mode,
+      parsed.data.ip,
     );
     return NextResponse.json({ ok: true, data });
   } catch (err) {

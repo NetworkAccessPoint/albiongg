@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BookOpen, Search, Swords, Star, X } from "lucide-react";
+import { BookOpen, Coins, Search, Swords, Star, Wrench, X } from "lucide-react";
 import { useRef } from "react";
 import { Bookmarks } from "./bookmarks";
 
@@ -23,11 +23,13 @@ export function SiteHeader() {
             Albion<span>GG</span>
           </span>
         </Link>
-        <nav className="flex items-stretch gap-5 sm:gap-9">
+        <nav className="flex items-stretch gap-4 sm:gap-7">
           <Link
             href="/"
             aria-current={
-              path !== "/battles" && !path.startsWith("/builds")
+              path === "/" ||
+              path.startsWith("/live") ||
+              path.startsWith("/characters")
                 ? "page"
                 : undefined
             }
@@ -43,11 +45,25 @@ export function SiteHeader() {
             빌드 추천
           </Link>
           <Link
+            href="/market"
+            aria-current={path.startsWith("/market") ? "page" : undefined}
+          >
+            <Coins size={16} />
+            시세·계산기
+          </Link>
+          <Link
             href="/battles"
-            aria-current={path === "/battles" ? "page" : undefined}
+            aria-current={path.startsWith("/battles") ? "page" : undefined}
           >
             <Swords size={17} />
             길드 전투
+          </Link>
+          <Link
+            href="/builder"
+            aria-current={path.startsWith("/builder") ? "page" : undefined}
+          >
+            <Wrench size={16} />
+            빌드 빌더
           </Link>
         </nav>
         <button

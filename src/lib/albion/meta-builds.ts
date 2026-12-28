@@ -1,57 +1,15 @@
-import { z } from "zod";
+import { prisma } from "@/lib/db";
 import gearKo from "./gear-ko.json";
 import { weaponLabel } from "./gameinfo";
+import { collectKillboardEvents, getLastCollectedAt } from "./killboard-collector";
+import { estimateItemPrices } from "./market";
 import type { AlbionRegion } from "./types";
 
 const GEAR_KO: Record<string, string> = gearKo;
 
-const HOSTS: Record<AlbionRegion, string> = {
-  asia: "gameinfo-sgp",
-  europe: "gameinfo-ams",
-  americas: "gameinfo",
-};
-
-const itemSchema = z
-  .object({
-    Type: z.string(),
-    Quality: z.number().nullish(),
-  })
-  .nullish();
-
-const equipmentSchema = z
-  .object({
-    MainHand: itemSchema,
-    OffHand: itemSchema,
-    Head: itemSchema,
-    Armor: itemSchema,
-    Shoes: itemSchema,
-    Cape: itemSchema,
-  })
-  .nullish();
-
-const fighterSchema = z.object({
-  Id: z.string(),
-  Name: z.string(),
-  AverageItemPower: z.number().nullish(),
-  Equipment: equipmentSchema,
-});
-
-const rawEventSchema = z.object({
-  EventId: z.number().int().positive(),
-  TimeStamp: z.string(),
-  TotalVictimKillFame: z.number().nullish(),
-  numberOfParticipants: z.number().int().nullish(),
-  groupMemberCount: z.number().int().nullish(),
-  Participants: z.array(z.unknown()).nullish(),
-  GroupMembers: z.array(z.unknown()).nullish(),
-  Killer: fighterSchema,
-  Victim: fighterSchema,
-});
-
-type RawEvent = z.infer<typeof rawEventSchema>;
-
 export type MetaScale = "all" | "solo" | "small_scale" | "zvz";
 export type MetaViewMode = "weapon" | "full_build";
+export type MetaIpBracket = "all" | "low" | "mid" | "high";
 export type MetaSortKey = "score" | "matches" | "winRate" | "avgIp" | "avgFame";
 
 export interface MetaEquipmentSummary {
@@ -61,6 +19,16 @@ export interface MetaEquipmentSummary {
   armor: { code: string; iconCode: string; label: string } | null;
   shoes: { code: string; iconCode: string; label: string } | null;
   cape: { code: string; iconCode: string; label: string } | null;
+}
+
+export interface WeaponMatchupStat {
+  opponentWeaponCode: string;
+  opponentWeaponName: string;
+  opponentIconCode: string;
+  wins: number;
+  losses: number;
+  matches: number;
+  winRate: number;
 }
 
 export interface MetaBuildStat {
@@ -76,7 +44,10 @@ export interface MetaBuildStat {
   avgIp: number | null;
   avgKillFame: number;
   metaScore: number;
+  estimatedSilver: number | null;
   equipment: MetaEquipmentSummary;
+  bestMatchups: WeaponMatchupStat[];
+  worstMatchups: WeaponMatchupStat[];
   lastSeenAt: string;
 }
 
@@ -84,7 +55,9 @@ export interface MetaBuildsPayload {
   region: AlbionRegion;
   scale: MetaScale;
   mode: MetaViewMode;
+  ipBracket: MetaIpBracket;
   fetchedAt: string;
+  windowLabel: string;
   sampledEvents: number;
   sampledLoadouts: number;
   scaleCounts: Record<MetaScale, number>;
@@ -92,23 +65,14 @@ export interface MetaBuildsPayload {
   items: MetaBuildStat[];
 }
 
-function stripTierEnchant(code: string | null | undefined): string | null {
-  if (!code) return null;
-  const base = code.split("@")[0].replace(/^T\d+_/, "");
-  return base || null;
-}
-
-function toIconCode(rawCode: string | null | undefined): string | null {
-  if (!rawCode) return null;
-  // Normalize to clean T6_ icon if valid, or keep observed tier without weird chars
-  const cleaned = rawCode.split("@")[0];
-  if (!/^[a-zA-Z0-9_-]+$/.test(cleaned)) return null;
-  return cleaned;
-}
-
 function labelGear(stripped: string): string {
   if (Object.hasOwn(GEAR_KO, stripped)) return GEAR_KO[stripped];
   return weaponLabel(stripped);
+}
+
+function toDefaultIconCode(stripped: string): string {
+  if (/^T\d+_/.test(stripped)) return stripped;
+  return `T6_${stripped}`;
 }
 
 function inferWeaponLine(code: string): string {
@@ -127,106 +91,43 @@ function inferWeaponLine(code: string): string {
   if (/ARCANE|ENIGMATIC/.test(id)) return "비전 지팡이";
   if (/MACE|FLAIL|ROCKMACE/.test(id)) return "메이스";
   if (/HAMMER|RAM_KEEPER/.test(id)) return "해머";
-  if (/QUARTERSTAFF|COMBATSTAFF|DOUBLEBLADED|IRONCLAD|TWINSCYTHE|ROCKSTAFF/.test(id))
+  if (
+    /QUARTERSTAFF|COMBATSTAFF|DOUBLEBLADED|IRONCLAD|TWINSCYTHE|ROCKSTAFF/.test(
+      id,
+    )
+  )
     return "쿼터스태프";
   if (/KNUCKLES|IRONGAUNTLETS/.test(id)) return "전투 장갑";
   if (/SHAPESHIFTER/.test(id)) return "변신 지팡이";
   return "기타";
 }
 
-function classifyScale(e: RawEvent): Exclude<MetaScale, "all"> {
-  const participants = Math.max(
-    e.numberOfParticipants ?? 0,
-    e.Participants?.length ?? 0,
-    e.groupMemberCount ?? 0,
-    e.GroupMembers?.length ?? 0,
-    1,
-  );
-  if (participants <= 1) return "solo";
-  if (participants <= 7) return "small_scale";
-  return "zvz";
-}
-
-interface CacheEntry {
-  fetchedAt: number;
-  events: RawEvent[];
-}
-
-const CACHE_TTL_MS = 10 * 60 * 1000; // 10 minutes
-const regionCache = new Map<AlbionRegion, CacheEntry>();
-
-async function fetchEventsPage(
-  region: AlbionRegion,
-  offset: number,
-): Promise<RawEvent[]> {
-  const url = `https://${HOSTS[region]}.albiononline.com/api/gameinfo/events?limit=51&offset=${offset}`;
-  const res = await fetch(url, {
-    signal: AbortSignal.timeout(8000),
-    redirect: "error",
-    cache: "no-store",
-  });
-  if (!res.ok) throw new Error(`Gameinfo events HTTP ${res.status}`);
-  const raw = (await res.json()) as unknown;
-  if (!Array.isArray(raw)) return [];
-  const parsed: RawEvent[] = [];
-  for (const item of raw) {
-    const ok = rawEventSchema.safeParse(item);
-    if (ok.success) parsed.push(ok.data);
-  }
-  return parsed;
-}
-
-async function getRecentEvents(region: AlbionRegion): Promise<CacheEntry> {
-  const cached = regionCache.get(region);
-  const now = Date.now();
-  if (cached && now - cached.fetchedAt < CACHE_TTL_MS && cached.events.length > 0) {
-    return cached;
-  }
-
-  // Fetch 6 pages (~306 recent PvP events, ~600 player loadouts) in parallel
-  const offsets = [0, 51, 102, 153, 204, 255];
-  const results = await Promise.allSettled(
-    offsets.map((offset) => fetchEventsPage(region, offset)),
-  );
-
-  const byId = new Map<number, RawEvent>();
-  for (const r of results) {
-    if (r.status !== "fulfilled") continue;
-    for (const ev of r.value) {
-      byId.set(ev.EventId, ev);
-    }
-  }
-
-  const events = [...byId.values()].sort(
-    (a, b) => Date.parse(b.TimeStamp) - Date.parse(a.TimeStamp),
-  );
-
-  if (events.length === 0 && cached) {
-    return cached;
-  }
-
-  const entry: CacheEntry = { fetchedAt: now, events };
-  regionCache.set(region, entry);
-  return entry;
+function matchesIpBracket(
+  ip: number | null,
+  bracket: MetaIpBracket,
+): boolean {
+  if (bracket === "all") return true;
+  if (ip === null) return false;
+  if (bracket === "low") return ip < 1100;
+  if (bracket === "mid") return ip >= 1100 && ip < 1300;
+  return ip >= 1300;
 }
 
 function topSlot(
-  counts: Map<string, { count: number; iconCode: string }>,
+  counts: Map<string, number>,
 ): { code: string; iconCode: string; label: string } | null {
   let bestCode: string | null = null;
   let bestCount = 0;
-  let bestIcon = "";
-  for (const [code, info] of counts) {
-    if (info.count > bestCount) {
-      bestCount = info.count;
+  for (const [code, count] of counts) {
+    if (count > bestCount) {
+      bestCount = count;
       bestCode = code;
-      bestIcon = info.iconCode;
     }
   }
   if (!bestCode) return null;
   return {
     code: bestCode,
-    iconCode: bestIcon,
+    iconCode: toDefaultIconCode(bestCode),
     label: labelGear(bestCode),
   };
 }
@@ -235,8 +136,22 @@ export async function getLiveMetaBuilds(
   region: AlbionRegion,
   scale: MetaScale = "all",
   mode: MetaViewMode = "weapon",
+  ipBracket: MetaIpBracket = "all",
 ): Promise<MetaBuildsPayload> {
-  const { fetchedAt, events } = await getRecentEvents(region);
+  // Ensure fresh events are ingested into Postgres (throttled to 5 min/region)
+  await collectKillboardEvents(region).catch(() => 0);
+
+  const cutoff = new Date(Date.now() - 14 * 24 * 60 * 60 * 1000);
+  const events = await prisma.killboardEvent
+    .findMany({
+      where: {
+        region,
+        timestamp: { gte: cutoff },
+      },
+      orderBy: { timestamp: "desc" },
+      take: 8000,
+    })
+    .catch(() => []);
 
   const scaleCounts: Record<MetaScale, number> = {
     all: events.length,
@@ -245,11 +160,16 @@ export async function getLiveMetaBuilds(
     zvz: 0,
   };
 
-  const filteredEvents: RawEvent[] = [];
+  const filteredEvents = [];
   for (const ev of events) {
-    const evScale = classifyScale(ev);
-    scaleCounts[evScale]++;
-    if (scale === "all" || scale === evScale) {
+    if (
+      ev.scale === "solo" ||
+      ev.scale === "small_scale" ||
+      ev.scale === "zvz"
+    ) {
+      scaleCounts[ev.scale]++;
+    }
+    if (scale === "all" || ev.scale === scale) {
       filteredEvents.push(ev);
     }
   }
@@ -264,64 +184,110 @@ export async function getLiveMetaBuilds(
     ipCount: number;
     fameSum: number;
     fameCount: number;
-    offHands: Map<string, { count: number; iconCode: string }>;
-    heads: Map<string, { count: number; iconCode: string }>;
-    armors: Map<string, { count: number; iconCode: string }>;
-    shoes: Map<string, { count: number; iconCode: string }>;
-    capes: Map<string, { count: number; iconCode: string }>;
+    offHands: Map<string, number>;
+    heads: Map<string, number>;
+    armors: Map<string, number>;
+    shoes: Map<string, number>;
+    capes: Map<string, number>;
     lastSeenAt: string;
+  }
+
+  // Matchup map: weaponCode -> opponentWeaponCode -> { wins, losses }
+  const matchupMap = new Map<
+    string,
+    Map<string, { wins: number; losses: number }>
+  >();
+
+  function recordMatchup(winnerW: string | null, loserW: string | null) {
+    if (
+      !winnerW ||
+      !loserW ||
+      winnerW === loserW ||
+      winnerW.includes("_TOOL_") ||
+      loserW.includes("_TOOL_")
+    ) {
+      return;
+    }
+    let wMap = matchupMap.get(winnerW);
+    if (!wMap) {
+      wMap = new Map();
+      matchupMap.set(winnerW, wMap);
+    }
+    const wEntry = wMap.get(loserW) ?? { wins: 0, losses: 0 };
+    wEntry.wins++;
+    wMap.set(loserW, wEntry);
+
+    let lMap = matchupMap.get(loserW);
+    if (!lMap) {
+      lMap = new Map();
+      matchupMap.set(loserW, lMap);
+    }
+    const lEntry = lMap.get(winnerW) ?? { wins: 0, losses: 0 };
+    lEntry.losses++;
+    lMap.set(winnerW, lEntry);
   }
 
   const buckets = new Map<string, Bucket>();
   let totalLoadouts = 0;
 
-  function recordSlot(
-    map: Map<string, { count: number; iconCode: string }>,
-    rawType: string | null | undefined,
-  ) {
-    const stripped = stripTierEnchant(rawType);
-    const icon = toIconCode(rawType);
-    if (!stripped || !icon) return;
-    const prev = map.get(stripped);
-    if (prev) {
-      prev.count++;
-    } else {
-      map.set(stripped, { count: 1, iconCode: icon });
-    }
+  function inc(map: Map<string, number>, code: string | null) {
+    if (!code) return;
+    map.set(code, (map.get(code) ?? 0) + 1);
   }
 
   for (const ev of filteredEvents) {
-    const participants: Array<{ fighter: RawEvent["Killer"]; isKill: boolean }> = [
-      { fighter: ev.Killer, isKill: true },
-      { fighter: ev.Victim, isKill: false },
+    // Record weapon vs weapon matchup
+    recordMatchup(ev.killerWeapon, ev.victimWeapon);
+
+    const sides = [
+      {
+        isKill: true,
+        weapon: ev.killerWeapon,
+        offhand: ev.killerOffhand,
+        head: ev.killerHead,
+        armor: ev.killerArmor,
+        shoes: ev.killerShoes,
+        cape: ev.killerCape,
+        icon: ev.killerIcon,
+        ip: ev.killerIp,
+      },
+      {
+        isKill: false,
+        weapon: ev.victimWeapon,
+        offhand: ev.victimOffhand,
+        head: ev.victimHead,
+        armor: ev.victimArmor,
+        shoes: ev.victimShoes,
+        cape: ev.victimCape,
+        icon: ev.victimIcon,
+        ip: ev.victimIp,
+      },
     ];
 
-    for (const { fighter, isKill } of participants) {
-      const eq = fighter.Equipment;
-      const mainRaw = eq?.MainHand?.Type;
-      const weaponCode = stripTierEnchant(mainRaw);
-      const weaponIcon = toIconCode(mainRaw);
-      if (!weaponCode || !weaponIcon) continue;
-      // Skip gathering tools from PvP combat build recommendations
-      if (weaponCode.includes("_TOOL_")) continue;
+    const tsIso = ev.timestamp.toISOString();
 
-      const offCode = stripTierEnchant(eq?.OffHand?.Type) ?? "";
-      const headCode = stripTierEnchant(eq?.Head?.Type) ?? "";
-      const armorCode = stripTierEnchant(eq?.Armor?.Type) ?? "";
-      const shoesCode = stripTierEnchant(eq?.Shoes?.Type) ?? "";
+    for (const s of sides) {
+      if (!s.weapon || s.weapon.includes("_TOOL_")) continue;
+      if (!matchesIpBracket(s.ip, ipBracket)) continue;
 
       const key =
         mode === "weapon"
-          ? weaponCode
-          : [weaponCode, offCode, headCode, armorCode, shoesCode].join("|");
+          ? s.weapon
+          : [
+              s.weapon,
+              s.offhand ?? "",
+              s.head ?? "",
+              s.armor ?? "",
+              s.shoes ?? "",
+            ].join("|");
 
       totalLoadouts++;
       let bucket = buckets.get(key);
       if (!bucket) {
         bucket = {
           id: key,
-          weaponCode,
-          weaponIcon,
+          weaponCode: s.weapon,
+          weaponIcon: s.icon ?? toDefaultIconCode(s.weapon),
           kills: 0,
           deaths: 0,
           ipSum: 0,
@@ -333,38 +299,34 @@ export async function getLiveMetaBuilds(
           armors: new Map(),
           shoes: new Map(),
           capes: new Map(),
-          lastSeenAt: ev.TimeStamp,
+          lastSeenAt: tsIso,
         };
         buckets.set(key, bucket);
       }
 
-      if (isKill) {
+      if (s.isKill) {
         bucket.kills++;
-        if (typeof ev.TotalVictimKillFame === "number" && ev.TotalVictimKillFame > 0) {
-          bucket.fameSum += ev.TotalVictimKillFame;
+        if (ev.totalKillFame > 0) {
+          bucket.fameSum += ev.totalKillFame;
           bucket.fameCount++;
         }
       } else {
         bucket.deaths++;
       }
 
-      if (
-        typeof fighter.AverageItemPower === "number" &&
-        Number.isFinite(fighter.AverageItemPower) &&
-        fighter.AverageItemPower > 300
-      ) {
-        bucket.ipSum += fighter.AverageItemPower;
+      if (s.ip && s.ip > 300) {
+        bucket.ipSum += s.ip;
         bucket.ipCount++;
       }
 
-      recordSlot(bucket.offHands, eq?.OffHand?.Type);
-      recordSlot(bucket.heads, eq?.Head?.Type);
-      recordSlot(bucket.armors, eq?.Armor?.Type);
-      recordSlot(bucket.shoes, eq?.Shoes?.Type);
-      recordSlot(bucket.capes, eq?.Cape?.Type);
+      inc(bucket.offHands, s.offhand);
+      inc(bucket.heads, s.head);
+      inc(bucket.armors, s.armor);
+      inc(bucket.shoes, s.shoes);
+      inc(bucket.capes, s.cape);
 
-      if (ev.TimeStamp > bucket.lastSeenAt) {
-        bucket.lastSeenAt = ev.TimeStamp;
+      if (tsIso > bucket.lastSeenAt) {
+        bucket.lastSeenAt = tsIso;
       }
     }
   }
@@ -372,7 +334,7 @@ export async function getLiveMetaBuilds(
   const minMatches = mode === "weapon" ? 2 : 1;
   const lineSet = new Set<string>();
 
-  const items: MetaBuildStat[] = [...buckets.values()]
+  const ranked = [...buckets.values()]
     .filter((b) => b.kills + b.deaths >= minMatches)
     .map((b) => {
       const matches = b.kills + b.deaths;
@@ -381,11 +343,53 @@ export async function getLiveMetaBuilds(
         totalLoadouts > 0
           ? Math.round((matches / totalLoadouts) * 1000) / 10
           : 0;
-      // Bayesian smoothed win rate * log2(matches + 1) to rank reliable meta builds above 1-game flukes
       const bayesianWr = (b.kills + 2.5) / (matches + 5);
-      const metaScore = Math.round(bayesianWr * Math.log2(matches + 1) * 1000) / 10;
+      const metaScore =
+        Math.round(bayesianWr * Math.log2(matches + 1) * 1000) / 10;
       const weaponLine = inferWeaponLine(b.weaponCode);
       lineSet.add(weaponLine);
+
+      // Compute best/worst matchups for this weapon
+      const oppMap = matchupMap.get(b.weaponCode);
+      const allMatchups: WeaponMatchupStat[] = oppMap
+        ? [...oppMap.entries()]
+            .filter(([, v]) => v.wins + v.losses >= 2)
+            .map(([oppCode, v]) => {
+              const m = v.wins + v.losses;
+              return {
+                opponentWeaponCode: oppCode,
+                opponentWeaponName: weaponLabel(oppCode),
+                opponentIconCode: toDefaultIconCode(oppCode),
+                wins: v.wins,
+                losses: v.losses,
+                matches: m,
+                winRate: Math.round((v.wins / m) * 1000) / 10,
+              };
+            })
+        : [];
+
+      const bestMatchups = [...allMatchups]
+        .filter((m) => m.winRate >= 55)
+        .sort((a, b2) => b2.winRate - a.winRate || b2.matches - a.matches)
+        .slice(0, 4);
+
+      const worstMatchups = [...allMatchups]
+        .filter((m) => m.winRate <= 45)
+        .sort((a, b2) => a.winRate - b2.winRate || b2.matches - a.matches)
+        .slice(0, 4);
+
+      const equipment: MetaEquipmentSummary = {
+        mainHand: {
+          code: b.weaponCode,
+          iconCode: b.weaponIcon,
+          label: weaponLabel(b.weaponCode),
+        },
+        offHand: topSlot(b.offHands),
+        head: topSlot(b.heads),
+        armor: topSlot(b.armors),
+        shoes: topSlot(b.shoes),
+        cape: topSlot(b.capes),
+      };
 
       return {
         id: b.id,
@@ -401,33 +405,77 @@ export async function getLiveMetaBuilds(
         avgKillFame:
           b.fameCount > 0 ? Math.round(b.fameSum / b.fameCount) : 0,
         metaScore,
-        equipment: {
-          mainHand: {
-            code: b.weaponCode,
-            iconCode: b.weaponIcon,
-            label: weaponLabel(b.weaponCode),
-          },
-          offHand: topSlot(b.offHands),
-          head: topSlot(b.heads),
-          armor: topSlot(b.armors),
-          shoes: topSlot(b.shoes),
-          cape: topSlot(b.capes),
-        },
+        estimatedSilver: null as number | null,
+        equipment,
+        bestMatchups,
+        worstMatchups,
         lastSeenAt: b.lastSeenAt,
       };
     })
     .sort((a, b) => b.metaScore - a.metaScore || b.matches - a.matches)
     .slice(0, 60);
 
+  // Batch estimate T6 set silver cost for top 25 builds via AODP (cached 10m)
+  const priceTargets = new Set<string>();
+  for (const item of ranked.slice(0, 25)) {
+    const eq = item.equipment;
+    for (const slot of [
+      eq.mainHand,
+      eq.offHand,
+      eq.head,
+      eq.armor,
+      eq.shoes,
+      eq.cape,
+    ]) {
+      if (slot) priceTargets.add(toDefaultIconCode(slot.code));
+    }
+  }
+  const priceMap = await estimateItemPrices(region, [...priceTargets]);
+  for (const item of ranked.slice(0, 25)) {
+    const eq = item.equipment;
+    let sum = 0;
+    let hits = 0;
+    for (const slot of [
+      eq.mainHand,
+      eq.offHand,
+      eq.head,
+      eq.armor,
+      eq.shoes,
+      eq.cape,
+    ]) {
+      if (!slot) continue;
+      const p = priceMap.get(toDefaultIconCode(slot.code));
+      if (p && p > 0) {
+        sum += p;
+        hits++;
+      }
+    }
+    if (hits >= 3) {
+      item.estimatedSilver = sum;
+    }
+  }
+
+  const lastTs = getLastCollectedAt(region) || Date.now();
+  const oldest = events[events.length - 1]?.timestamp;
+  const spanHours = oldest
+    ? Math.max(1, Math.round((Date.now() - oldest.getTime()) / 3_600_000))
+    : 1;
+  const windowLabel =
+    spanHours >= 24
+      ? `최근 ${Math.round(spanHours / 24)}일 누적`
+      : `최근 ${spanHours}시간 누적`;
+
   return {
     region,
     scale,
     mode,
-    fetchedAt: new Date(fetchedAt).toISOString(),
+    ipBracket,
+    fetchedAt: new Date(lastTs).toISOString(),
+    windowLabel,
     sampledEvents: filteredEvents.length,
     sampledLoadouts: totalLoadouts,
     scaleCounts,
     weaponLines: [...lineSet].sort((a, b) => a.localeCompare(b, "ko")),
-    items,
+    items: ranked,
   };
 }

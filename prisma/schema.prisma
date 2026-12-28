@@ -223,3 +223,36 @@ model BuildSheetFeedback {
 
   @@index([buildSheetId, createdAt(sort: Desc)])
 }
+
+model KillboardEvent {
+  id             String   @id @default(cuid())
+  region         String
+  eventId        Int
+  timestamp      DateTime
+  scale          String // solo | small_scale | zvz
+  participants   Int      @default(1)
+  totalKillFame  Int      @default(0)
+  killerWeapon   String?
+  killerOffhand  String?
+  killerHead     String?
+  killerArmor    String?
+  killerShoes    String?
+  killerCape     String?
+  killerIcon     String?
+  killerIp       Int?
+  victimWeapon   String?
+  victimOffhand  String?
+  victimHead     String?
+  victimArmor    String?
+  victimShoes    String?
+  victimCape     String?
+  victimIcon     String?
+  victimIp       Int?
+  createdAt      DateTime @default(now())
+
+  @@unique([region, eventId])
+  @@index([region, timestamp(sort: Desc)])
+  @@index([region, scale, timestamp(sort: Desc)])
+  @@index([region, killerWeapon])
+  @@index([region, victimWeapon])
+}

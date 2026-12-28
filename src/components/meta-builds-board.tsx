@@ -1,22 +1,29 @@
 "use client";
 
 import Image from "next/image";
+import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   BarChart3,
+  ChevronDown,
+  Coins,
   Globe2,
   RefreshCw,
   Search,
   Shield,
   SlidersHorizontal,
+  Swords,
   Trophy,
+  Wrench,
 } from "lucide-react";
 import type {
   MetaBuildsPayload,
   MetaBuildStat,
+  MetaIpBracket,
   MetaScale,
   MetaSortKey,
   MetaViewMode,
+  WeaponMatchupStat,
 } from "@/lib/albion/meta-builds";
 import type { AlbionRegion } from "@/lib/albion/types";
 
@@ -33,6 +40,13 @@ const SCALE_OPTIONS: Array<{ id: MetaScale; label: string; hint: string }> = [
   { id: "zvz", label: "대규모 ZvZ (8인+)", hint: "길드전·영토전·대규모 한타" },
 ];
 
+const IP_OPTIONS: Array<{ id: MetaIpBracket; label: string }> = [
+  { id: "all", label: "전체 IP" },
+  { id: "low", label: "저티어 (<1100)" },
+  { id: "mid", label: "중티어 (1100~1300)" },
+  { id: "high", label: "고티어 (1300+)" },
+];
+
 const SORT_OPTIONS: Array<{ id: MetaSortKey; label: string }> = [
   { id: "score", label: "추천순 (승률+표본)" },
   { id: "matches", label: "표본 많은 순" },
@@ -41,10 +55,10 @@ const SORT_OPTIONS: Array<{ id: MetaSortKey; label: string }> = [
   { id: "avgFame", label: "평균 킬 명성 순" },
 ];
 
-function formatFame(fame: number): string {
-  if (fame >= 1_000_000) return `${(fame / 1_000_000).toFixed(1)}M`;
-  if (fame >= 1_000) return `${(fame / 1_000).toFixed(1)}K`;
-  return String(fame);
+function formatCompact(n: number): string {
+  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(2)}M`;
+  if (n >= 1_000) return `${(n / 1_000).toFixed(1)}K`;
+  return String(n);
 }
 
 function SlotIcon({
@@ -88,7 +102,89 @@ function SlotIcon({
   );
 }
 
-function MetaRow({ item, rank }: { item: MetaBuildStat; rank: number }) {
+function MatchupList({
+  title,
+  tone,
+  items,
+}: {
+  title: string;
+  tone: "good" | "bad";
+  items: WeaponMatchupStat[];
+}) {
+  return (
+    <div className="rounded-lg border border-obsidian-800 bg-obsidian-950/70 p-3">
+      <p
+        className={`mb-2 text-xs font-bold ${
+          tone === "good" ? "text-jade-400" : "text-crimson-400"
+        }`}
+      >
+        {title}
+      </p>
+      {items.length === 0 ? (
+        <p className="text-[11px] text-slate-500">
+          충분한 상성 표본(2전 이상)이 아직 쌓이지 않았습니다.
+        </p>
+      ) : (
+        <div className="space-y-1.5">
+          {items.map((m) => (
+            <div
+              key={m.opponentWeaponCode}
+              className="flex items-center justify-between gap-2 text-xs"
+            >
+              <span className="flex items-center gap-2 truncate text-slate-200">
+                <Image
+                  unoptimized
+                  src={`https://render.albiononline.com/v1/item/${m.opponentIconCode}.png?size=48`}
+                  alt={m.opponentWeaponName}
+                  width={22}
+                  height={22}
+                  className="rounded border border-obsidian-700 bg-obsidian-900"
+                />
+                <span className="truncate">vs {m.opponentWeaponName}</span>
+              </span>
+              <span className="shrink-0 tabular-nums">
+                <b
+                  className={
+                    tone === "good" ? "text-jade-400" : "text-crimson-400"
+                  }
+                >
+                  {m.winRate.toFixed(0)}%
+                </b>{" "}
+                <span className="text-[11px] text-slate-400">
+                  ({m.wins}승 {m.losses}패)
+                </span>
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function buildBuilderHref(item: MetaBuildStat, region: AlbionRegion): string {
+  const params = new URLSearchParams({ region });
+  params.set("w", item.equipment.mainHand.code);
+  if (item.equipment.offHand) params.set("o", item.equipment.offHand.code);
+  if (item.equipment.head) params.set("h", item.equipment.head.code);
+  if (item.equipment.armor) params.set("a", item.equipment.armor.code);
+  if (item.equipment.shoes) params.set("s", item.equipment.shoes.code);
+  if (item.equipment.cape) params.set("c", item.equipment.cape.code);
+  params.set("title", `${item.weaponName} 메타 세팅`);
+  return `/builder?${params.toString()}`;
+}
+
+function MetaRow({
+  item,
+  rank,
+  region,
+}: {
+  item: MetaBuildStat;
+  rank: number;
+  region: AlbionRegion;
+}) {
+  const [open, setOpen] = useState(false);
+
   const wrColor =
     item.winRate >= 60
       ? "text-jade-400"
@@ -111,99 +207,179 @@ function MetaRow({ item, rank }: { item: MetaBuildStat; rank: number }) {
   ].filter(Boolean);
 
   return (
-    <article className="grid items-center gap-4 border-t border-obsidian-800 px-4 py-3.5 transition hover:bg-obsidian-900/60 md:grid-cols-[44px_minmax(0,1.4fr)_140px_110px_96px_96px]">
-      {/* Rank */}
-      <div className="flex items-center gap-2 md:justify-center">
-        <span
-          className={`inline-flex size-7 items-center justify-center rounded-md text-xs font-extrabold tabular-nums ${
-            rank <= 3
-              ? "bg-amberforge-500/20 text-amberforge-300 border border-amberforge-500/40"
-              : "bg-obsidian-900 text-slate-400"
-          }`}
-        >
-          {rank}
-        </span>
-        <span className="text-xs font-semibold text-slate-400 md:hidden">
-          {item.weaponLine}
-        </span>
-      </div>
-
-      {/* Equipment Icons + Names */}
-      <div className="min-w-0 space-y-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <h3 className="text-sm font-bold text-slate-50">{item.weaponName}</h3>
-          <span className="badge-slate hidden text-[10px] md:inline-flex">
+    <article className="border-t border-obsidian-800">
+      <div
+        onClick={() => setOpen((v) => !v)}
+        role="button"
+        tabIndex={0}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            setOpen((v) => !v);
+          }
+        }}
+        className="grid cursor-pointer items-center gap-4 px-4 py-3.5 transition hover:bg-obsidian-900/60 md:grid-cols-[44px_minmax(0,1.4fr)_136px_102px_88px_92px_24px]"
+      >
+        {/* Rank */}
+        <div className="flex items-center gap-2 md:justify-center">
+          <span
+            className={`inline-flex size-7 items-center justify-center rounded-md text-xs font-extrabold tabular-nums ${
+              rank <= 3
+                ? "border border-amberforge-500/40 bg-amberforge-500/20 text-amberforge-300"
+                : "bg-obsidian-900 text-slate-400"
+            }`}
+          >
+            {rank}
+          </span>
+          <span className="text-xs font-semibold text-slate-400 md:hidden">
             {item.weaponLine}
           </span>
         </div>
-        <div className="flex flex-wrap items-center gap-1.5">
-          <SlotIcon slot="주무기" item={item.equipment.mainHand} />
-          <SlotIcon slot="보조무기" item={item.equipment.offHand} />
-          <SlotIcon slot="머리" item={item.equipment.head} />
-          <SlotIcon slot="갑옷" item={item.equipment.armor} />
-          <SlotIcon slot="신발" item={item.equipment.shoes} />
-          <SlotIcon slot="망토" item={item.equipment.cape} />
-        </div>
-        {gearList.length > 0 && (
-          <p className="truncate text-[11px] text-slate-400" title={gearList.join(" · ")}>
-            {gearList.join(" · ")}
-          </p>
-        )}
-      </div>
 
-      {/* Win Rate */}
-      <div className="space-y-1">
-        <div className="flex items-baseline justify-between gap-2 md:justify-start">
-          <span className="text-[11px] text-slate-400 md:hidden">승률</span>
-          <span className={`text-base font-extrabold tabular-nums ${wrColor}`}>
-            {item.winRate.toFixed(1)}%
-          </span>
-          <span className="text-[11px] text-slate-400 tabular-nums">
-            {item.kills}승 {item.deaths}패
-          </span>
+        {/* Equipment Icons + Names */}
+        <div className="min-w-0 space-y-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <h3 className="text-sm font-bold text-slate-50">
+              {item.weaponName}
+            </h3>
+            <span className="badge-slate hidden text-[10px] md:inline-flex">
+              {item.weaponLine}
+            </span>
+            {item.estimatedSilver && (
+              <span
+                title="T6 기준 왕실 도시 최저가 합산 추정치 (AODP)"
+                className="inline-flex items-center gap-1 rounded bg-obsidian-900 px-2 py-0.5 text-[10px] font-semibold text-amberforge-300 tabular-nums"
+              >
+                <Coins className="h-3 w-3" />약{" "}
+                {formatCompact(item.estimatedSilver)} 실버
+              </span>
+            )}
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <SlotIcon slot="주무기" item={item.equipment.mainHand} />
+            <SlotIcon slot="보조무기" item={item.equipment.offHand} />
+            <SlotIcon slot="머리" item={item.equipment.head} />
+            <SlotIcon slot="갑옷" item={item.equipment.armor} />
+            <SlotIcon slot="신발" item={item.equipment.shoes} />
+            <SlotIcon slot="망토" item={item.equipment.cape} />
+          </div>
+          {gearList.length > 0 && (
+            <p
+              className="truncate text-[11px] text-slate-400"
+              title={gearList.join(" · ")}
+            >
+              {gearList.join(" · ")}
+            </p>
+          )}
         </div>
-        <div className="h-1.5 w-full overflow-hidden rounded-full bg-obsidian-800">
-          <div
-            className={`h-full rounded-full ${barColor}`}
-            style={{ width: `${Math.min(100, Math.max(4, item.winRate))}%` }}
+
+        {/* Win Rate */}
+        <div className="space-y-1">
+          <div className="flex items-baseline justify-between gap-2 md:justify-start">
+            <span className="text-[11px] text-slate-400 md:hidden">승률</span>
+            <span className={`text-base font-extrabold tabular-nums ${wrColor}`}>
+              {item.winRate.toFixed(1)}%
+            </span>
+            <span className="text-[11px] text-slate-400 tabular-nums">
+              {item.kills}승 {item.deaths}패
+            </span>
+          </div>
+          <div className="h-1.5 w-full overflow-hidden rounded-full bg-obsidian-800">
+            <div
+              className={`h-full rounded-full ${barColor}`}
+              style={{ width: `${Math.min(100, Math.max(4, item.winRate))}%` }}
+            />
+          </div>
+        </div>
+
+        {/* Matches / Pick Rate */}
+        <div className="flex items-baseline justify-between md:block md:text-right">
+          <span className="text-[11px] text-slate-400 md:hidden">
+            표본 / 픽률
+          </span>
+          <div>
+            <p className="text-sm font-bold text-slate-100 tabular-nums">
+              {item.matches}건
+            </p>
+            <p className="text-[11px] text-slate-400 tabular-nums">
+              픽률 {item.pickRate.toFixed(1)}%
+            </p>
+          </div>
+        </div>
+
+        {/* Avg IP */}
+        <div className="flex items-baseline justify-between md:block md:text-right">
+          <span className="text-[11px] text-slate-400 md:hidden">평균 IP</span>
+          <div>
+            <p className="text-sm font-bold text-amberforge-300 tabular-nums">
+              {item.avgIp ? item.avgIp.toLocaleString("ko-KR") : "—"}
+            </p>
+            <p className="text-[11px] text-slate-500">평균 IP</p>
+          </div>
+        </div>
+
+        {/* Avg Kill Fame */}
+        <div className="flex items-baseline justify-between md:block md:text-right">
+          <span className="text-[11px] text-slate-400 md:hidden">
+            평균 킬 명성
+          </span>
+          <div>
+            <p className="text-sm font-semibold text-slate-200 tabular-nums">
+              {item.avgKillFame > 0 ? `+${formatCompact(item.avgKillFame)}` : "—"}
+            </p>
+            <p className="text-[11px] text-slate-500">킬 명성</p>
+          </div>
+        </div>
+
+        {/* Expand Arrow */}
+        <div className="hidden justify-center md:flex">
+          <ChevronDown
+            className={`h-4 w-4 text-slate-400 transition ${
+              open ? "rotate-180 text-amberforge-400" : ""
+            }`}
           />
         </div>
       </div>
 
-      {/* Matches / Pick Rate */}
-      <div className="flex items-baseline justify-between md:block md:text-right">
-        <span className="text-[11px] text-slate-400 md:hidden">표본 / 픽률</span>
-        <div>
-          <p className="text-sm font-bold text-slate-100 tabular-nums">
-            {item.matches}건
-          </p>
-          <p className="text-[11px] text-slate-400 tabular-nums">
-            픽률 {item.pickRate.toFixed(1)}%
-          </p>
+      {/* Expanded Matchups + Actions */}
+      {open && (
+        <div className="space-y-3 border-t border-obsidian-800/70 bg-obsidian-950/60 px-4 py-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-200">
+              <Swords className="h-3.5 w-3.5 text-amberforge-400" />
+              {item.weaponName} 실전 무기 상성표
+            </span>
+            <div className="flex flex-wrap items-center gap-2">
+              <Link
+                href={buildBuilderHref(item, region)}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-amberforge-500/40 bg-amberforge-500/10 px-3 py-1.5 text-xs font-semibold text-amberforge-300 hover:bg-amberforge-500/20"
+              >
+                <Wrench className="h-3.5 w-3.5" />
+                빌드 빌더에서 커스텀 · 공유
+              </Link>
+              <Link
+                href={`/market?region=${region}&item=T6_${item.weaponCode}`}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-obsidian-700 bg-obsidian-900 px-3 py-1.5 text-xs font-medium text-slate-200 hover:border-amberforge-400"
+              >
+                <Coins className="h-3.5 w-3.5 text-amberforge-400" />
+                도시별 시세 보기
+              </Link>
+            </div>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <MatchupList
+              title="유리한 상성 (승률 55%+)"
+              tone="good"
+              items={item.bestMatchups}
+            />
+            <MatchupList
+              title="주의할 카운터 (승률 45% 이하)"
+              tone="bad"
+              items={item.worstMatchups}
+            />
+          </div>
         </div>
-      </div>
-
-      {/* Avg IP */}
-      <div className="flex items-baseline justify-between md:block md:text-right">
-        <span className="text-[11px] text-slate-400 md:hidden">평균 IP</span>
-        <div>
-          <p className="text-sm font-bold text-amberforge-300 tabular-nums">
-            {item.avgIp ? item.avgIp.toLocaleString("ko-KR") : "—"}
-          </p>
-          <p className="text-[11px] text-slate-500">평균 IP</p>
-        </div>
-      </div>
-
-      {/* Avg Kill Fame */}
-      <div className="flex items-baseline justify-between md:block md:text-right">
-        <span className="text-[11px] text-slate-400 md:hidden">평균 킬 명성</span>
-        <div>
-          <p className="text-sm font-semibold text-slate-200 tabular-nums">
-            {item.avgKillFame > 0 ? `+${formatFame(item.avgKillFame)}` : "—"}
-          </p>
-          <p className="text-[11px] text-slate-500">킬 명성</p>
-        </div>
-      </div>
+      )}
     </article>
   );
 }
@@ -220,6 +396,9 @@ export function MetaBuildsBoard({
   const [mode, setMode] = useState<MetaViewMode>(
     initialData?.mode ?? "weapon",
   );
+  const [ipBracket, setIpBracket] = useState<MetaIpBracket>(
+    initialData?.ipBracket ?? "all",
+  );
   const [data, setData] = useState<MetaBuildsPayload | null>(initialData);
   const [loading, setLoading] = useState(!initialData);
   const [error, setError] = useState<string | null>(null);
@@ -229,12 +408,17 @@ export function MetaBuildsBoard({
   const [query, setQuery] = useState("");
 
   const fetchStats = useCallback(
-    async (r: AlbionRegion, s: MetaScale, m: MetaViewMode) => {
+    async (
+      r: AlbionRegion,
+      s: MetaScale,
+      m: MetaViewMode,
+      ip: MetaIpBracket,
+    ) => {
       setLoading(true);
       setError(null);
       try {
         const res = await fetch(
-          `/api/meta-builds?region=${r}&scale=${s}&mode=${m}`,
+          `/api/meta-builds?region=${r}&scale=${s}&mode=${m}&ip=${ip}`,
           { cache: "no-store" },
         );
         const json = (await res.json()) as {
@@ -259,18 +443,18 @@ export function MetaBuildsBoard({
     [],
   );
 
-  // Trigger fetch only when user changes region/scale/mode away from initialData
   useEffect(() => {
     if (
       data &&
       data.region === region &&
       data.scale === scale &&
-      data.mode === mode
+      data.mode === mode &&
+      data.ipBracket === ipBracket
     ) {
       return;
     }
-    void fetchStats(region, scale, mode);
-  }, [region, scale, mode, data, fetchStats]);
+    void fetchStats(region, scale, mode, ipBracket);
+  }, [region, scale, mode, ipBracket, data, fetchStats]);
 
   const filteredItems = useMemo(() => {
     if (!data) return [];
@@ -315,7 +499,7 @@ export function MetaBuildsBoard({
 
   return (
     <div className="space-y-5">
-      {/* Top Controls: Region + Scale + Mode */}
+      {/* Top Controls */}
       <section className="panel-surface space-y-4 p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2">
@@ -367,11 +551,13 @@ export function MetaBuildsBoard({
 
             <button
               type="button"
-              onClick={() => void fetchStats(region, scale, mode)}
+              onClick={() => void fetchStats(region, scale, mode, ipBracket)}
               disabled={loading}
               className="inline-flex items-center gap-1.5 rounded-lg border border-obsidian-700 bg-obsidian-950 px-3 py-1.5 text-xs font-medium text-slate-300 hover:border-amberforge-400 hover:text-amberforge-300 disabled:opacity-50"
             >
-              <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
+              <RefreshCw
+                className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`}
+              />
               새로고침
             </button>
           </div>
@@ -396,7 +582,7 @@ export function MetaBuildsBoard({
                 {opt.label}
                 {typeof count === "number" && (
                   <span className="ml-1.5 text-[11px] opacity-75 tabular-nums">
-                    {count}
+                    {count.toLocaleString("ko-KR")}
                   </span>
                 )}
               </button>
@@ -405,9 +591,22 @@ export function MetaBuildsBoard({
         </div>
 
         {/* Filter & Sort Row */}
-        <div className="flex flex-wrap items-center gap-3 border-t border-obsidian-800 pt-3.5">
-          <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2.5 border-t border-obsidian-800 pt-3.5">
+          <div className="flex flex-wrap items-center gap-2">
             <SlidersHorizontal className="h-3.5 w-3.5 text-slate-400" />
+            <select
+              aria-label="IP 구간 필터"
+              value={ipBracket}
+              onChange={(e) => setIpBracket(e.target.value as MetaIpBracket)}
+              className="rounded-lg border border-obsidian-700 bg-obsidian-950 px-3 py-1.5 text-xs text-slate-100 focus:border-amberforge-400 focus:outline-none"
+            >
+              {IP_OPTIONS.map((opt) => (
+                <option key={opt.id} value={opt.id}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+
             <select
               aria-label="무기 계열 필터"
               value={weaponLine}
@@ -453,24 +652,24 @@ export function MetaBuildsBoard({
         <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
           <span className="inline-flex items-center gap-1.5">
             <BarChart3 className="h-3.5 w-3.5 text-amberforge-400" />
-            {activeScaleInfo.hint} · 최근 공식 킬보드 교전{" "}
+            {data?.windowLabel ?? "DB 누적"} · {activeScaleInfo.hint} · 교전{" "}
             <strong className="text-slate-200 tabular-nums">
               {data?.sampledEvents.toLocaleString("ko-KR") ?? 0}건
             </strong>{" "}
-            (장비 표본{" "}
+            (표본{" "}
             <strong className="text-slate-200 tabular-nums">
               {data?.sampledLoadouts.toLocaleString("ko-KR") ?? 0}건
             </strong>
-            ) 기준
+            ) · 각 행을 클릭하면 상성표가 열립니다
           </span>
           {data?.fetchedAt && (
             <span className="tabular-nums">
-              집계 시각:{" "}
+              최근 수집:{" "}
               {new Date(data.fetchedAt).toLocaleTimeString("ko-KR", {
                 timeZone: "Asia/Seoul",
                 hour12: false,
               })}{" "}
-              KST (10분 캐시)
+              KST
             </span>
           )}
         </div>
@@ -487,17 +686,18 @@ export function MetaBuildsBoard({
 
       {/* Results Table */}
       <section className="panel-surface overflow-hidden">
-        <div className="hidden items-center gap-4 bg-obsidian-950/90 px-4 py-3 text-[11px] font-semibold text-slate-400 md:grid md:grid-cols-[44px_minmax(0,1.4fr)_140px_110px_96px_96px]">
+        <div className="hidden items-center gap-4 bg-obsidian-950/90 px-4 py-3 text-[11px] font-semibold text-slate-400 md:grid md:grid-cols-[44px_minmax(0,1.4fr)_136px_102px_88px_92px_24px]">
           <span className="text-center">순위</span>
           <span>
             {mode === "weapon"
-              ? "무기 · 최다 채용 장비 조합"
-              : "실전 풀세트 장비 조합"}
+              ? "무기 · 최다 채용 장비 조합 · 추정가"
+              : "실전 풀세트 장비 조합 · 추정가"}
           </span>
           <span>승률 (킬/데스)</span>
           <span className="text-right">표본 · 픽률</span>
           <span className="text-right">평균 IP</span>
           <span className="text-right">평균 킬 명성</span>
+          <span />
         </div>
 
         {loading && !data ? (
@@ -506,13 +706,18 @@ export function MetaBuildsBoard({
           </div>
         ) : filteredItems.length === 0 ? (
           <div className="p-10 text-center text-sm text-slate-400">
-            선택한 조건에 해당하는 킬보드 통계가 없습니다. 교전 규모를
-            &lsquo;전체 교전&rsquo;으로 바꾸거나 다른 서버를 선택해 보세요.
+            선택한 조건에 해당하는 킬보드 통계가 없습니다. 필터를 넓히거나 다른
+            서버를 선택해 보세요.
           </div>
         ) : (
           <div className={loading ? "opacity-60 transition" : ""}>
             {filteredItems.map((item, idx) => (
-              <MetaRow key={item.id} item={item} rank={idx + 1} />
+              <MetaRow
+                key={item.id}
+                item={item}
+                rank={idx + 1}
+                region={region}
+              />
             ))}
           </div>
         )}
@@ -520,9 +725,8 @@ export function MetaBuildsBoard({
 
       <p className="flex items-center gap-1.5 text-xs text-slate-500">
         <Trophy className="h-3.5 w-3.5 text-amberforge-400/70" />
-        추천순은 표본 1~2건짜리 100% 승률 왜곡을 줄이기 위해 베이지안 보정 승률과
-        표본 수를 함께 반영해 산출합니다. 스태틱 던전 등 PvE 빌드는 상단
-        &lsquo;콘텐츠별 가이드 빌드&rsquo; 탭에서 확인하세요.
+        추천순은 베이지안 보정 승률과 표본 수를 함께 반영하며, 킬보드 데이터는
+        DB에 지속적으로 누적됩니다.
       </p>
     </div>
   );

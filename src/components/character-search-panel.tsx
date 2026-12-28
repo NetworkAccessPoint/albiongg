@@ -2,7 +2,6 @@
 
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { BattleLog } from "./battle-log";
 import { Bookmarks } from "./bookmarks";
 import Link from "next/link";
 import {
@@ -157,9 +156,8 @@ export function CharacterSearchPanel({
       <div className="mt-8">
         <Bookmarks />
       </div>
-      <div className={hasSearched ? "ledger" : "ledger ledger-single"}>
-        <BattleLog />
-        {hasSearched && (
+      {hasSearched && (
+        <div className="ledger ledger-single">
           <aside id="profiles">
             <h2 className="flex items-center gap-2 text-xl font-bold">
               <ScrollText className="text-amberforge-400" size={21} />
@@ -215,8 +213,8 @@ export function CharacterSearchPanel({
               );
             })}
           </aside>
-        )}
-      </div>
+        </div>
+      )}
     </>
   );
 }
