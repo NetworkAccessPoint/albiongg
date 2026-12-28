@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import {
   ArrowRight,
+  BarChart3,
   BookOpen,
   Coins,
   Search,
@@ -22,6 +23,8 @@ import {
   type BuildRole,
   type CuratedBuild,
 } from "@/lib/albion/build-catalog";
+import type { MetaBuildsPayload } from "@/lib/albion/meta-builds";
+import { MetaBuildsBoard } from "./meta-builds-board";
 
 const DIFFICULTY_BADGE: Record<BuildDifficulty, string> = {
   입문: "badge-jade",
@@ -54,7 +57,10 @@ function BuildGearThumb({ item }: { item: BuildGearSlot }) {
       </div>
       <div className="min-w-0">
         <p className="text-[11px] text-slate-400">{item.slot}</p>
-        <p className="truncate text-xs font-semibold text-slate-100" title={item.name}>
+        <p
+          className="truncate text-xs font-semibold text-slate-100"
+          title={item.name}
+        >
           {item.name}
         </p>
       </div>
@@ -88,7 +94,9 @@ function BuildCard({ build }: { build: CuratedBuild }) {
           </span>
         </div>
 
-        <p className="text-xs leading-relaxed text-slate-300">{build.summary}</p>
+        <p className="text-xs leading-relaxed text-slate-300">
+          {build.summary}
+        </p>
 
         <p className="rounded-lg border border-obsidian-800 bg-obsidian-950/60 px-3 py-2 text-[11px] text-slate-300">
           <strong className="text-amberforge-400">권장 티어:</strong>{" "}
@@ -183,7 +191,12 @@ function BuildCard({ build }: { build: CuratedBuild }) {
   );
 }
 
-export function BuildsExplorer() {
+export function BuildsExplorer({
+  initialMeta,
+}: {
+  initialMeta: MetaBuildsPayload | null;
+}) {
+  const [view, setView] = useState<"meta" | "guides">("meta");
   const [content, setContent] = useState<"all" | BuildContentCategory>("all");
   const [role, setRole] = useState<"all" | BuildRole>("all");
   const [query, setQuery] = useState("");
@@ -224,15 +237,15 @@ export function BuildsExplorer() {
       {/* Hero */}
       <section className="frontier battle-hero">
         <p className="text-xs tracking-[.22em] text-amberforge-400">
-          ALBION · BUILD GUIDE
+          ALBION · META &amp; BUILD GUIDE
         </p>
         <h1 className="my-3 text-3xl font-extrabold text-slate-50">
-          콘텐츠별 추천 빌드
+          빌드 추천 · 실시간 메타 통계
         </h1>
         <p className="max-w-2xl text-sm leading-relaxed text-slate-200">
-          스태틱 던전, 미스트, 오염된 던전, 아발론 로드, 소규모 로밍, ZvZ까지
-          알비온 온라인 핵심 콘텐츠별 검증된 장비 세팅과 스킬 구성을 한눈에
-          확인하세요.
+          알비온 공식 킬보드 데이터를 집계한 실시간 승률·픽률·평균 IP 기반 PvP
+          메타 통계와, 스태틱 던전·아발론 로드 등 콘텐츠별 정석 가이드 빌드를
+          함께 제공합니다.
         </p>
         <div className="mt-5 flex flex-wrap items-center gap-3">
           <Link
@@ -246,91 +259,131 @@ export function BuildsExplorer() {
         </div>
       </section>
 
-      {/* Content Category Tabs */}
-      <section className="space-y-3">
-        <div className="flex flex-wrap gap-2">
-          {BUILD_CONTENT_TABS.map((tab) => {
-            const active = content === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setContent(tab.id)}
-                className={`rounded-lg border px-3.5 py-2 text-xs font-semibold transition ${
-                  active
-                    ? "border-amberforge-400 bg-amberforge-500/20 text-amberforge-300"
-                    : "border-obsidian-700 bg-obsidian-950/70 text-slate-300 hover:border-obsidian-500 hover:text-slate-100"
-                }`}
-              >
-                {tab.label}{" "}
-                <span className="ml-1 text-[11px] opacity-75">
-                  {counts[tab.id] ?? 0}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-        <p className="text-xs text-slate-400">
-          <BookOpen className="mr-1.5 inline h-3.5 w-3.5 text-amberforge-400" />
-          {activeTab.description}
-        </p>
-      </section>
+      {/* Primary View Switcher: Live Meta Stats vs Curated Guides */}
+      <div className="flex flex-wrap gap-2 border-b border-obsidian-800 pb-3">
+        <button
+          type="button"
+          onClick={() => setView("meta")}
+          className={`inline-flex items-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-bold transition ${
+            view === "meta"
+              ? "border-amberforge-400 bg-amberforge-500/20 text-amberforge-300"
+              : "border-obsidian-700 bg-obsidian-950/70 text-slate-300 hover:border-obsidian-500"
+          }`}
+        >
+          <BarChart3 className="h-4 w-4" />
+          실시간 킬보드 메타 통계
+          <span className="rounded bg-jade-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-jade-300">
+            LIVE
+          </span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setView("guides")}
+          className={`inline-flex items-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-bold transition ${
+            view === "guides"
+              ? "border-amberforge-400 bg-amberforge-500/20 text-amberforge-300"
+              : "border-obsidian-700 bg-obsidian-950/70 text-slate-300 hover:border-obsidian-500"
+          }`}
+        >
+          <BookOpen className="h-4 w-4" />
+          콘텐츠별 가이드 빌드 (스태틱 · PvE 포함)
+          <span className="rounded bg-obsidian-800 px-1.5 py-0.5 text-[10px] text-slate-300">
+            {CURATED_BUILDS.length}
+          </span>
+        </button>
+      </div>
 
-      {/* Role + Search Bar */}
-      <section className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-obsidian-700/80 bg-obsidian-950/60 p-3.5">
-        <div className="flex flex-wrap items-center gap-1.5">
-          {BUILD_ROLE_FILTERS.map((rf) => {
-            const active = role === rf.id;
-            return (
-              <button
-                key={rf.id}
-                type="button"
-                onClick={() => setRole(rf.id)}
-                className={`rounded-md px-3 py-1.5 text-xs font-medium transition ${
-                  active
-                    ? "bg-amberforge-500 text-obsidian-950 font-bold"
-                    : "bg-obsidian-900 text-slate-300 hover:text-slate-100"
-                }`}
-              >
-                {rf.label}
-              </button>
-            );
-          })}
-        </div>
+      {view === "meta" ? (
+        <MetaBuildsBoard initialData={initialMeta} />
+      ) : (
+        <div className="space-y-5">
+          {/* Content Category Tabs */}
+          <section className="space-y-3">
+            <div className="flex flex-wrap gap-2">
+              {BUILD_CONTENT_TABS.map((tab) => {
+                const active = content === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setContent(tab.id)}
+                    className={`rounded-lg border px-3.5 py-2 text-xs font-semibold transition ${
+                      active
+                        ? "border-amberforge-400 bg-amberforge-500/20 text-amberforge-300"
+                        : "border-obsidian-700 bg-obsidian-950/70 text-slate-300 hover:border-obsidian-500 hover:text-slate-100"
+                    }`}
+                  >
+                    {tab.label}{" "}
+                    <span className="ml-1 text-[11px] opacity-75">
+                      {counts[tab.id] ?? 0}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+            <p className="text-xs text-slate-400">
+              <BookOpen className="mr-1.5 inline h-3.5 w-3.5 text-amberforge-400" />
+              {activeTab.description}
+            </p>
+          </section>
 
-        <div className="relative w-full sm:w-64">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-          <input
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="무기·장비·콘텐츠 검색 (예: 섀도우콜러)"
-            aria-label="빌드 검색"
-            className="w-full rounded-lg border border-obsidian-700 bg-obsidian-900 py-2 pl-9 pr-3 text-xs text-slate-100 placeholder:text-slate-500 focus:border-amberforge-400 focus:outline-none"
-          />
-        </div>
-      </section>
+          {/* Role + Search Bar */}
+          <section className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-obsidian-700/80 bg-obsidian-950/60 p-3.5">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {BUILD_ROLE_FILTERS.map((rf) => {
+                const active = role === rf.id;
+                return (
+                  <button
+                    key={rf.id}
+                    type="button"
+                    onClick={() => setRole(rf.id)}
+                    className={`rounded-md px-3 py-1.5 text-xs font-medium transition ${
+                      active
+                        ? "bg-amberforge-500 font-bold text-obsidian-950"
+                        : "bg-obsidian-900 text-slate-300 hover:text-slate-100"
+                    }`}
+                  >
+                    {rf.label}
+                  </button>
+                );
+              })}
+            </div>
 
-      {/* Build Cards */}
-      <section className="space-y-3">
-        <div className="flex items-center gap-2 text-sm font-bold text-slate-200">
-          <Swords className="h-4 w-4 text-amberforge-400" />
-          <span>추천 빌드 {filtered.length}개</span>
-        </div>
+            <div className="relative w-full sm:w-64">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <input
+                type="search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="무기·장비·콘텐츠 검색 (예: 섀도우콜러)"
+                aria-label="빌드 검색"
+                className="w-full rounded-lg border border-obsidian-700 bg-obsidian-900 py-2 pl-9 pr-3 text-xs text-slate-100 placeholder:text-slate-500 focus:border-amberforge-400 focus:outline-none"
+              />
+            </div>
+          </section>
 
-        {filtered.length === 0 ? (
-          <div className="panel-surface p-8 text-center text-sm text-slate-400">
-            선택한 조건에 맞는 빌드가 없습니다. 필터를 초기화하거나 다른
-            키워드로 검색해 보세요.
-          </div>
-        ) : (
-          <div className="grid gap-5 lg:grid-cols-2">
-            {filtered.map((build) => (
-              <BuildCard key={build.id} build={build} />
-            ))}
-          </div>
-        )}
-      </section>
+          {/* Build Cards */}
+          <section className="space-y-3">
+            <div className="flex items-center gap-2 text-sm font-bold text-slate-200">
+              <Swords className="h-4 w-4 text-amberforge-400" />
+              <span>가이드 빌드 {filtered.length}개</span>
+            </div>
+
+            {filtered.length === 0 ? (
+              <div className="panel-surface p-8 text-center text-sm text-slate-400">
+                선택한 조건에 맞는 빌드가 없습니다. 필터를 초기화하거나 다른
+                키워드로 검색해 보세요.
+              </div>
+            ) : (
+              <div className="grid gap-5 lg:grid-cols-2">
+                {filtered.map((build) => (
+                  <BuildCard key={build.id} build={build} />
+                ))}
+              </div>
+            )}
+          </section>
+        </div>
+      )}
     </div>
   );
 }

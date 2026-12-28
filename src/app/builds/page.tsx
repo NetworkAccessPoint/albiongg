@@ -1,12 +1,18 @@
 import type { Metadata } from "next";
 import { BuildsExplorer } from "@/components/builds-explorer";
+import { getLiveMetaBuilds } from "@/lib/albion/meta-builds";
+
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "콘텐츠별 추천 빌드 · AlbionGG",
+  title: "빌드 추천 · 실시간 메타 통계 · AlbionGG",
   description:
-    "스태틱 던전, 미스트, 오염된 던전, 아발론 로드, 소규모 로밍, ZvZ 등 알비온 온라인 콘텐츠별 추천 빌드 모음",
+    "알비온 공식 킬보드 기반 실시간 승률·픽률·평균 IP 메타 빌드 통계와 스태틱 던전·미스트·ZvZ 콘텐츠별 가이드 빌드",
 };
 
-export default function BuildsPage() {
-  return <BuildsExplorer />;
+export default async function BuildsPage() {
+  const initialMeta = await getLiveMetaBuilds("asia", "all", "weapon").catch(
+    () => null,
+  );
+  return <BuildsExplorer initialMeta={initialMeta} />;
 }
