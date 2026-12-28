@@ -16,8 +16,10 @@ import {
   Swords,
   Users,
 } from "lucide-react";
+import type { AiCharacterReport } from "@/app/api/characters/ai-analyze/route";
 import { syncAndGetCharacterProfile } from "@/lib/albion/character-service";
 import type { AlbionRegion } from "@/lib/albion/types";
+import { getDbCache } from "@/lib/db-cache";
 
 export const dynamic = "force-dynamic";
 
@@ -72,6 +74,11 @@ export default async function CharacterProfilePage({
   }
 
   const { character, snapshot, analysis, recentBuildSheets } = profile;
+  const cachedAi = !character.isFixture
+    ? await getDbCache<{ report: AiCharacterReport; model: string }>(
+        `ai_report:${character.region}:${character.name.toLowerCase()}`,
+      )
+    : null;
   const freshness = FRESHNESS_BADGE[snapshot.freshnessState] ?? {
     label: snapshot.freshnessState,
     className: "badge-slate",
@@ -254,6 +261,8 @@ export default async function CharacterProfilePage({
               ?.topDiedToWeapons as Array<{ weapon: string; count: number }>) ??
             []
           }
+          initialReport={cachedAi?.payload.report ?? null}
+          initialModel={cachedAi?.payload.model ?? null}
         />
       )}
       {/* Deterministic Playstyle Analysis + Missing Data Warnings */}

@@ -256,3 +256,15 @@ model KillboardEvent {
   @@index([region, killerWeapon])
   @@index([region, victimWeapon])
 }
+
+model ApiCache {
+  key       String   @id
+  category  String
+  payload   Json
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([category])
+  @@index([expiresAt])
+}

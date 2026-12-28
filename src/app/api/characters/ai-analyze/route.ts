@@ -3,6 +3,7 @@ import { z } from "zod";
 import { syncAndGetCharacterProfile } from "@/lib/albion/character-service";
 import type { AlbionRegion } from "@/lib/albion/types";
 import { checkCoachRateLimit } from "@/lib/coach/rate-limit";
+import { getDbCache, setDbCache } from "@/lib/db-cache";
 import { getServerEnv } from "@/lib/env";
 
 export const dynamic = "force-dynamic";
@@ -51,11 +52,7 @@ const aiReportSchema = z.object({
 
 export type AiCharacterReport = z.infer<typeof aiReportSchema>;
 
-const reportCache = new Map<
-  string,
-  { createdAt: number; report: AiCharacterReport; model: string }
->();
-const CACHE_TTL_MS = 15 * 60 * 1000;
+const AI_REPORT_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours in PostgreSQL
 
 function extractJson(text: string): unknown {
   const trimmed = text.trim();
@@ -161,17 +158,23 @@ export async function POST(request: Request) {
   }
 
   const { region, name, force } = parsed.data;
-  const cacheKey = `${region}:${name.toLowerCase()}`;
-  const cached = reportCache.get(cacheKey);
-  if (!force && cached && Date.now() - cached.createdAt < CACHE_TTL_MS) {
-    return NextResponse.json({
-      ok: true,
-      data: {
-        report: cached.report,
-        model: cached.model,
-        cached: true,
-      },
-    });
+  const cacheKey = `ai_report:${region}:${name.toLowerCase()}`;
+  if (!force) {
+    const dbCached = await getDbCache<{
+      report: AiCharacterReport;
+      model: string;
+    }>(cacheKey);
+    if (dbCached?.payload?.report) {
+      return NextResponse.json({
+        ok: true,
+        data: {
+          report: dbCached.payload.report,
+          model: dbCached.payload.model,
+          cached: true,
+          cachedAt: dbCached.updatedAt.toISOString(),
+        },
+      });
+    }
   }
 
   const profile = await syncAndGetCharacterProfile(
@@ -292,11 +295,12 @@ export async function POST(request: Request) {
       throw lastErr ?? new Error("Failed to parse AI report");
     }
 
-    reportCache.set(cacheKey, {
-      createdAt: Date.now(),
-      report: parsedReport,
-      model: env.DEEPSEEK_MODEL,
-    });
+    await setDbCache(
+      cacheKey,
+      "ai_report",
+      { report: parsedReport, model: env.DEEPSEEK_MODEL },
+      AI_REPORT_TTL_MS,
+    );
 
     return NextResponse.json({
       ok: true,
@@ -304,6 +308,7 @@ export async function POST(request: Request) {
         report: parsedReport,
         model: env.DEEPSEEK_MODEL,
         cached: false,
+        cachedAt: new Date().toISOString(),
       },
     });
   } catch (err) {

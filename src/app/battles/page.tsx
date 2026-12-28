@@ -9,7 +9,9 @@ import {
   battleEvents,
   observedTeams,
   regions,
+  type KillEvent,
 } from "@/lib/albion/gameinfo";
+import { getDbCache, setDbCache } from "@/lib/db-cache";
 import {
   getRecentTopBattles,
   searchGuildRecentBattles,
@@ -107,8 +109,37 @@ export default async function Battles({
     ? parsed.data
     : { region: "asia" as const, id: undefined, guild: undefined };
 
-  const [summary, guildResult, topBattles] = await Promise.all([
-    id ? battleSummary(region, id).catch(() => null) : Promise.resolve(null),
+  type CachedBattle = {
+    summary: Awaited<ReturnType<typeof battleSummary>>;
+    events: KillEvent[];
+  };
+
+  async function loadBattleWithDbCache(
+    r: "asia" | "europe" | "americas",
+    battleId: number,
+  ): Promise<CachedBattle | null> {
+    const cacheKey = `battle:${r}:${battleId}`;
+    const hit = await getDbCache<CachedBattle>(cacheKey);
+    if (hit?.payload?.summary) return hit.payload;
+
+    const fetchedSummary = await battleSummary(r, battleId).catch(() => null);
+    if (!fetchedSummary) return null;
+    const fetchedEvents = await battleEvents(
+      r,
+      fetchedSummary.id,
+      fetchedSummary.totalKills,
+    );
+    const bundle: CachedBattle = {
+      summary: fetchedSummary,
+      events: fetchedEvents,
+    };
+    // Cache completed battle data in PostgreSQL for 7 days
+    await setDbCache(cacheKey, "battle", bundle, 7 * 24 * 60 * 60 * 1000);
+    return bundle;
+  }
+
+  const [battleBundle, guildResult, topBattles] = await Promise.all([
+    id ? loadBattleWithDbCache(region, id) : Promise.resolve(null),
     !id && guild
       ? searchGuildRecentBattles(region, guild).catch(() => ({
           guild: null,
@@ -120,9 +151,8 @@ export default async function Battles({
       : Promise.resolve([]),
   ]);
 
-  const events = summary
-    ? await battleEvents(region, summary.id, summary.totalKills)
-    : [];
+  const summary = battleBundle?.summary ?? null;
+  const events = battleBundle?.events ?? [];
   const teams = observedTeams(events, summary?.roster);
 
   return (

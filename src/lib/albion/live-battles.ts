@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { getDbCache, setDbCache } from "@/lib/db-cache";
 import type { AlbionRegion } from "./types";
 
 const HOSTS: Record<AlbionRegion, string> = {
@@ -85,10 +86,16 @@ export async function getRecentTopBattles(
   region: AlbionRegion = "asia",
   limit = 10,
 ): Promise<LiveBattleItem[]> {
-  const key = `${region}:top:${limit}`;
+  const key = `top_battles:${region}:${limit}`;
   const cached = battleCache.get(key);
   if (cached && Date.now() - cached.fetchedAt < CACHE_TTL_MS) {
     return cached.items;
+  }
+
+  const dbHit = await getDbCache<LiveBattleItem[]>(key);
+  if (dbHit && Array.isArray(dbHit.payload) && dbHit.payload.length > 0) {
+    battleCache.set(key, { fetchedAt: Date.now(), items: dbHit.payload });
+    return dbHit.payload;
   }
 
   const url = `https://${HOSTS[region]}.albiononline.com/api/gameinfo/battles?range=day&limit=${limit}&sort=totalfame`;
@@ -100,6 +107,9 @@ export async function getRecentTopBattles(
   if (!res.ok) return cached?.items ?? [];
   const items = normalizeBattles(region, await res.json());
   battleCache.set(key, { fetchedAt: Date.now(), items });
+  if (items.length > 0) {
+    await setDbCache(key, "top_battles", items, 10 * 60 * 1000);
+  }
   return items;
 }
 

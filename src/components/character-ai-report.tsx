@@ -55,6 +55,8 @@ export function CharacterAiReport({
   lifetime,
   topKilledWeapons,
   topDiedToWeapons,
+  initialReport = null,
+  initialModel = null,
 }: {
   region: AlbionRegion;
   name: string;
@@ -64,9 +66,11 @@ export function CharacterAiReport({
   lifetime: LifetimeBreakdown;
   topKilledWeapons: WeaponCount[];
   topDiedToWeapons: WeaponCount[];
+  initialReport?: AiCharacterReport | null;
+  initialModel?: string | null;
 }) {
-  const [report, setReport] = useState<AiCharacterReport | null>(null);
-  const [model, setModel] = useState<string | null>(null);
+  const [report, setReport] = useState<AiCharacterReport | null>(initialReport);
+  const [model, setModel] = useState<string | null>(initialModel);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
