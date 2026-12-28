@@ -3,10 +3,19 @@ export type BuildContentCategory =
   | "mists"
   | "corrupted"
   | "avalon"
+  | "avalon_raid"
   | "small_scale"
   | "zvz"
+  | "faction"
+  | "ganking"
   | "openworld"
-  | "hellgate";
+  | "solo_dungeon"
+  | "tracking"
+  | "hellgate"
+  | "crystal_arena"
+  | "hce"
+  | "gathering"
+  | "transport";
 
 export type BuildRole = "melee" | "ranged" | "tank" | "healer" | "solo_pve";
 
@@ -89,6 +98,51 @@ export const BUILD_CONTENT_TABS: Array<{
     id: "hellgate",
     label: "헬게이트",
     description: "2v2 / 5v5 집중 교전용 검증 세팅",
+  },
+  {
+    id: "crystal_arena",
+    label: "수정 아레나 (5v5)",
+    description: "5v5 점령전 · 랭크 수정 아레나 정석 세팅",
+  },
+  {
+    id: "ganking",
+    label: "갱킹 · 탈것 사냥",
+    description: "기동성·CC·탈것 격추 특화 갱킹 세팅",
+  },
+  {
+    id: "faction",
+    label: "세력전 · 도적 습격",
+    description: "레드/옐로존 팩션전 · 도적 습격 가성비 한타",
+  },
+  {
+    id: "avalon_raid",
+    label: "아발론 엘리트 레이드",
+    description: "20인 아발론 던전 고티어 레이드 핵심 역할",
+  },
+  {
+    id: "hce",
+    label: "HCE (하드코어 원정)",
+    description: "사망 손실 없는 8.3~8.4 고수익 5인 원정",
+  },
+  {
+    id: "tracking",
+    label: "추적 사냥",
+    description: "1~4인 블랙존/레드존 추적 보스·아티팩트 파밍",
+  },
+  {
+    id: "solo_dungeon",
+    label: "솔로 던전",
+    description: "초고속 솔로 무작위 던전 클리어 세팅",
+  },
+  {
+    id: "gathering",
+    label: "채집 · 탈출",
+    description: "블랙존/아발론 안전 채집 및 갱커 회피 세팅",
+  },
+  {
+    id: "transport",
+    label: "운송 · 암시장 밀수",
+    description: "칼레온 암시장·레드존 고가 물품 안전 운송",
   },
 ];
 
@@ -811,6 +865,408 @@ export const CURATED_BUILDS: CuratedBuild[] = [
     alternatives: [
       "갑옷: 가성비 세팅 시 성직자 로브",
       "머리: 상대 버프 해제 필요 시 악령 두건",
+    ],
+  },
+
+  // ================= 갱킹 · 탈것 사냥 =================
+  {
+    id: "ganking-doublebladed",
+    title: "더블 블레이드 스태프 추격 갱커",
+    subtitle: "알비온 최상위 기동성과 무한 슬로우·기절로 탈것을 잡아내는 갱킹 핵심",
+    content: "ganking",
+    contentLabel: "갱킹 · 탈것 사냥",
+    role: "melee",
+    roleLabel: "근접 딜러",
+    difficulty: "입문",
+    budget: "저예산 (4.1~5.1)",
+    tierGuide: "블랙존/레드존 갱킹 4.1~6.1 가성비 세팅",
+    summary:
+      "긴 사거리의 W(기절 돌진)와 E(도약)로 도주하는 대상의 앞을 끊고, 악령 두건 퍼지와 사냥꾼 신발 CC 연장 효과를 결합해 확실하게 탈것에서 떨어뜨립니다.",
+    gear: [
+      { slot: "주무기", name: "더블 블레이드 스태프", itemCode: "T6_2H_DOUBLEBLADEDSTAFF" },
+      { slot: "머리", name: "악령 두건", itemCode: "T6_HEAD_CLOTH_HELL" },
+      { slot: "갑옷", name: "암살자 재킷", itemCode: "T6_ARMOR_LEATHER_SET3" },
+      { slot: "신발", name: "헌터 신발", itemCode: "T6_SHOES_LEATHER_SET2" },
+      { slot: "망토", name: "언데드 망토", itemCode: "T6_CAPEITEM_UNDEAD" },
+      { slot: "음식", name: "구운 뱀장어 (쿨감)", itemCode: "T7_MEAL_OMELETTE" },
+      { slot: "포션", name: "독 포션", itemCode: "T6_POTION_COOLDOWN" },
+    ],
+    skills: {
+      q: "수레바퀴 (이속·슬로우)",
+      w: "기절 돌진 (W - 긴 사거리 추격)",
+      e: "도약 강타 (장거리 점프 + 감속)",
+      passive: "기절·CC 지속시간 증가",
+      armor: "악령 두건(상대 신발 버프 제거) · 암살자 재킷(매복) · 헌터 신발(CC 연장)",
+    },
+    tips: [
+      "상대가 탈것에서 내린 직후 신발 질주를 켤 때까지 악령 두건을 아껴두었다가 즉시 지워주세요.",
+      "단독 딜보다는 파티 갱킹에서 발목을 묶는 캐치 역할로 최고의 효율을 발휘합니다.",
+    ],
+    alternatives: [
+      "갑옷: 갱킹 딜 보강 시 추적자 재킷 또는 묘지기 갑옷(끌어오기)",
+      "신발: 빠른 합류·추격 우선 시 병사 부츠",
+    ],
+  },
+  {
+    id: "ganking-claws",
+    title: "클로 (Claws) 1인·소규모 속박 갱커",
+    subtitle: "강력한 제압 속박(E)과 출혈로 탈것을 순식간에 터뜨리는 전통 갱커",
+    content: "ganking",
+    contentLabel: "갱킹 · 탈것 사냥",
+    role: "melee",
+    roleLabel: "근접 딜러",
+    difficulty: "입문",
+    budget: "저예산 (4.1~5.1)",
+    tierGuide: "4.1~6.1 저예산 갱킹 파티 핵심 픽",
+    summary:
+      "E(내장 파열)의 긴 채널링 속박으로 상대 발을 완전히 묶고, 묘지기 갑옷 사슬로 다시 끌어와 탈출을 원천 봉쇄하는 갱킹 특화 빌드입니다.",
+    gear: [
+      { slot: "주무기", name: "클로", itemCode: "T6_2H_CLAWPAIR" },
+      { slot: "머리", name: "악령 두건", itemCode: "T6_HEAD_CLOTH_HELL" },
+      { slot: "갑옷", name: "묘지기 갑옷", itemCode: "T6_ARMOR_PLATE_UNDEAD" },
+      { slot: "신발", name: "헌터 신발", itemCode: "T6_SHOES_LEATHER_SET2" },
+      { slot: "망토", name: "데몬 망토", itemCode: "T6_CAPEITEM_DEMON" },
+      { slot: "음식", name: "소고기 스튜", itemCode: "T8_MEAL_STEW" },
+      { slot: "포션", name: "독 포션", itemCode: "T6_POTION_COOLDOWN" },
+    ],
+    skills: {
+      q: "치명적 일격 (Q2 - 추격 대시)",
+      w: "그림자 검기 (순간 이동 속박)",
+      e: "내장 파열 (강력한 채널링 속박 + 지속 피해)",
+      passive: "깊은 상처",
+      armor: "악령 두건(퍼지) · 묘지기 갑옷(사슬 끌어오기) · 헌터 신발",
+    },
+    tips: [
+      "E 시전 직전에 데몬 망토가 터지면 속박된 대상 발밑에 용암 장판이 풀히트합니다.",
+      "상대가 도주기를 쓰면 묘지기 갑옷 사슬로 끌어당겨 아군 갱커들이 합류할 시간을 벌어주세요.",
+    ],
+    alternatives: [
+      "갑옷: 은신 매복 선호 시 암살자 재킷",
+      "망토: 가성비 세팅 시 테트포드 망토",
+    ],
+  },
+
+  // ================= 수정 아레나 (5v5) =================
+  {
+    id: "arena-cursed-dps",
+    title: "저주 지팡이 5v5 수정 아레나 압박 딜러",
+    subtitle: "거점 싸움에서 4스택 폭딜과 방깎으로 적 힐러를 말려 죽이는 정석",
+    content: "crystal_arena",
+    contentLabel: "수정 아레나 (5v5)",
+    role: "ranged",
+    roleLabel: "원거리 딜러",
+    difficulty: "입문",
+    budget: "저예산 (4.1~5.1)",
+    tierGuide: "아레나 IP 보정 적용 — 4.1~6.1 세팅으로 충분",
+    summary:
+      "거점 교전이 잦은 5v5 수정 아레나에서 방어구 관통(W)과 저주 4스택 E(죽음의 저주)로 적 탱커·근딜을 녹이며 힐러의 정화 쿨타임을 강제로 빼내는 빌드입니다.",
+    gear: [
+      { slot: "주무기", name: "저주 지팡이", itemCode: "T6_MAIN_CURSEDSTAFF" },
+      { slot: "보조무기", name: "미스트콜러", itemCode: "T6_OFF_HORN_KEEPER" },
+      { slot: "머리", name: "가디언 헬멧", itemCode: "T6_HEAD_PLATE_SET3" },
+      { slot: "갑옷", name: "성직자 로브", itemCode: "T6_ARMOR_CLOTH_SET2" },
+      { slot: "신발", name: "성직자 샌들", itemCode: "T6_SHOES_CLOTH_SET2" },
+      { slot: "망토", name: "림허스트 망토", itemCode: "T6_CAPEITEM_FW_LYMHURST" },
+      { slot: "음식", name: "돼지고기 오믈렛", itemCode: "T7_MEAL_OMELETTE" },
+      { slot: "포션", name: "대형 거대화 포션", itemCode: "T7_POTION_REVIVE" },
+    ],
+    skills: {
+      q: "사악한 낫 (Q3 - 광역 스택)",
+      w: "방어구 관통 (광역 방깎 장판)",
+      e: "죽음의 저주 (4스택 시 폭발적인 단일 딜)",
+      passive: "광란",
+      armor: "가디언 헬멧(아군 보호막+도트 해제) · 성직자 로브 · 성직자 샌들",
+    },
+    tips: [
+      "아군 딜러와 타겟을 맞춰 방어구 관통(W) 위에 E를 터뜨리면 적 힐러가 케어하기 어렵습니다.",
+      "가디언 헬멧은 본인뿐 아니라 주변 아군의 출혈·저주 도트도 지워주므로 5v5에서 매우 강력합니다.",
+    ],
+    alternatives: [
+      "주무기: 광역 압박 극대화 시 데모닉 스태프 (치유 감소)",
+      "보조무기: 생존 중시 시 방패",
+    ],
+  },
+
+  // ================= 세력전 · 도적 습격 =================
+  {
+    id: "faction-longbow-bandit",
+    title: "롱보우 세력전 · 도적 습격 가성비 폭딜",
+    subtitle: "저예산으로 대량의 세력 포인트와 킬 어시스트를 쓸어 담는 장거리 화력",
+    content: "faction",
+    contentLabel: "세력전 · 도적 습격",
+    role: "ranged",
+    roleLabel: "원거리 딜러",
+    difficulty: "입문",
+    budget: "저예산 (4.1~5.1)",
+    tierGuide: "레드존 도적 습격 4.1~5.1 / 옐로존 6.1~8.1",
+    summary:
+      "짧은 쿨다운의 광역 화살비(E)로 전초기지 공성 및 대규모 팩션 교전에서 안전하게 최상위 딜량과 세력 포인트를 챙기는 국민 팩션전 빌드입니다.",
+    gear: [
+      { slot: "주무기", name: "롱보우", itemCode: "T6_2H_LONGBOW" },
+      { slot: "머리", name: "기사 헬멧", itemCode: "T6_HEAD_PLATE_SET2" },
+      { slot: "갑옷", name: "성직자 로브", itemCode: "T6_ARMOR_CLOTH_SET2" },
+      { slot: "신발", name: "학자 샌들", itemCode: "T6_SHOES_CLOTH_SET1" },
+      { slot: "망토", name: "포트 스털링 망토", itemCode: "T6_CAPEITEM_FW_FORTSTERLING" },
+      { slot: "음식", name: "소고기 스튜", itemCode: "T8_MEAL_STEW" },
+      { slot: "포션", name: "대형 저항 포션", itemCode: "T7_POTION_STONESKIN" },
+    ],
+    skills: {
+      q: "다중 사격 (Q2)",
+      w: "폭발 화살 (W - 광역 추가딜)",
+      e: "화살비 (짧은 쿨다운 광역 폭딜)",
+      passive: "관통 화살",
+      armor: "기사 헬멧(넉백 면역) · 성직자 로브(무적+딜증) · 학자 샌들(마나·CC면역)",
+    },
+    tips: [
+      "성직자 로브가 발동된 직후 W(폭발 화살) → E(화살비)를 적 본대 클럼프에 꽂으면 딜량이 폭발합니다.",
+      "레드존 도적 습격에서는 4.1~5.1 저예산으로 부담 없이 참여해도 세력 포인트 효율이 매우 높습니다.",
+    ],
+    alternatives: [
+      "갑옷: 극딜 세팅 시 드루이드 로브 또는 왕실 로브",
+      "주무기: 기동성·단기 폭딜 선호 시 배드온 활 또는 스파이크 건틀릿",
+    ],
+  },
+
+  // ================= 아발론 엘리트 레이드 =================
+  {
+    id: "ava-raid-great-arcane",
+    title: "그레이트 아케인 20인 아발론 레이드 서포터",
+    subtitle: "시간 정지(E)로 보스 즉사 패턴을 무력화하는 20인 레이드 필수 역할",
+    content: "avalon_raid",
+    contentLabel: "아발론 엘리트 레이드",
+    role: "tank",
+    roleLabel: "탱커",
+    difficulty: "상급",
+    budget: "고투자 (8.1+)",
+    tierGuide: "T6~T8 아발론 엘리트 던전 7.1~8.3 권장",
+    summary:
+      "그레이트 아케인의 E(시간 정지)로 보스의 위험한 광역 패턴을 끊고 아군을 보호하며, 암살자 후드로 쿨타임을 돌려 레이드 안정성을 책임지는 핵심 서포터입니다.",
+    gear: [
+      { slot: "주무기", name: "그레이트 아케인 스태프", itemCode: "T8_2H_ARCANESTAFF" },
+      { slot: "머리", name: "암살자 후드", itemCode: "T8_HEAD_LEATHER_SET3" },
+      { slot: "갑옷", name: "가디언 아머", itemCode: "T8_ARMOR_PLATE_SET3" },
+      { slot: "신발", name: "끈기의 신발", itemCode: "T8_SHOES_LEATHER_AVALON" },
+      { slot: "망토", name: "마트록 망토", itemCode: "T8_CAPEITEM_FW_MARTLOCK" },
+      { slot: "음식", name: "돼지고기 오믈렛", itemCode: "T7_MEAL_OMELETTE" },
+      { slot: "포션", name: "진정 포션", itemCode: "T5_POTION_MOB_RESET" },
+    ],
+    skills: {
+      q: "마력 보호막 (탱커 보호)",
+      w: "수수께끼의 광선 또는 정화 구체",
+      e: "시간 정지 (보스/적 패턴 정지 및 버프 해제)",
+      passive: "시전 속도 증가",
+      armor: "암살자 후드(쿨감 명상) · 가디언 아머(피해 감소 오라) · 끈기의 신발",
+    },
+    tips: [
+      "레이드 리더의 콜에 맞춰 보스 광역기 직전에 E(시간 정지)를 정확히 깔아야 파티 전멸을 막을 수 있습니다.",
+      "스킬 사용 후에는 즉시 암살자 후드(명상)로 E 쿨타임을 줄여 다음 패턴을 대비하세요.",
+    ],
+    alternatives: [
+      "갑옷: 공격 버프 지원 시 왕실 재킷 (파티 쿨감 오라)",
+      "신발: 마나 관리 시 학자 샌들",
+    ],
+  },
+
+  // ================= HCE (하드코어 원정) =================
+  {
+    id: "hce-light-crossbow",
+    title: "라이트 크로스보우 HCE 메인 딜러",
+    subtitle: "사망 손실 없는 고단계 HCE에서 최상위 단일·광역 DPS를 뽑는 정석",
+    content: "hce",
+    contentLabel: "HCE (하드코어 원정)",
+    role: "ranged",
+    roleLabel: "원거리 딜러",
+    difficulty: "중급",
+    budget: "고투자 (8.1+)",
+    tierGuide: "HCE 10~18단계 8.3~8.4 걸작(MP) 권장",
+    summary:
+      "폭발 볼트(E)와 패시브(Q 쿨타임 초기화) 연계, 왕실 재킷·크립트캔들의 압도적 딜 증폭으로 HCE 고단계 타임어택을 책임지는 대표 메인 딜러입니다.",
+    gear: [
+      { slot: "주무기", name: "라이트 크로스보우", itemCode: "T8_MAIN_1HCROSSBOW" },
+      { slot: "보조무기", name: "크립트캔들", itemCode: "T8_OFF_LAMP_UNDEAD" },
+      { slot: "머리", name: "왕실 두건", itemCode: "T8_HEAD_CLOTH_ROYAL" },
+      { slot: "갑옷", name: "드루이드 로브", itemCode: "T8_ARMOR_CLOTH_KEEPER" },
+      { slot: "신발", name: "왕실 신발", itemCode: "T8_SHOES_LEATHER_ROYAL" },
+      { slot: "망토", name: "카엘레온 망토", itemCode: "T8_CAPEITEM_FW_CAERLEON" },
+      { slot: "음식", name: "돼지고기 오믈렛", itemCode: "T7_MEAL_OMELETTE" },
+      { slot: "포션", name: "독 포션", itemCode: "T8_POTION_COOLDOWN" },
+    ],
+    skills: {
+      q: "폭발 볼트 (Q2 - 광역)",
+      w: "쇠뇌 사격 (방어력 감소)",
+      e: "폭발 사격 (지연 광역 폭딜)",
+      passive: "숙련된 사수 (스킬 4회마다 Q 즉시 초기화)",
+      armor: "왕실 두건(무한 마나) · 드루이드 로브(스택 딜증) · 왕실 신발(회피 무적)",
+    },
+    tips: [
+      "드루이드 로브 스택을 쌓으면서 카엘레온 망토 Q 2연타 + 패시브 Q 초기화를 돌리면 폭발적인 DPS가 유지됩니다.",
+      "HCE는 장비 파손 위험이 없지만 수리비가 크므로 왕실 신발 무적 구르기로 보스 즉사기를 반드시 회피하세요.",
+    ],
+    alternatives: [
+      "주무기: 광역 폭딜 특화 시 볼트캐스터 또는 섀도우콜러(방깎)",
+      "갑옷: 파티 쿨감 지원 시 왕실 재킷",
+    ],
+  },
+
+  // ================= 추적 사냥 =================
+  {
+    id: "tracking-battleaxe-duo",
+    title: "배틀액스 추적 사냥 솔로·소규모 세팅",
+    subtitle: "빠른 보스 처치와 블랙존 PvP 대응력을 동시에 챙긴 추적 정석",
+    content: "tracking",
+    contentLabel: "추적 사냥",
+    role: "melee",
+    roleLabel: "근접 딜러",
+    difficulty: "입문",
+    budget: "표준 (6.1~7.1)",
+    tierGuide: "1~4인 블랙존/레드존 추적 5.1~7.1 권장",
+    summary:
+      "추적 보스(표범·늑대인간·골렘 등)를 빠르게 잡으면서도, 추적 도중 마주치는 적 플레이어와의 1v1·소규모 교전까지 밀리지 않는 만능 추적 세팅입니다.",
+    gear: [
+      { slot: "주무기", name: "배틀액스", itemCode: "T6_MAIN_AXE" },
+      { slot: "보조무기", name: "미스트콜러", itemCode: "T6_OFF_HORN_KEEPER" },
+      { slot: "머리", name: "가디언 헬멧", itemCode: "T6_HEAD_PLATE_SET3" },
+      { slot: "갑옷", name: "용병 재킷", itemCode: "T6_ARMOR_LEATHER_SET1" },
+      { slot: "신발", name: "병사 부츠", itemCode: "T6_SHOES_PLATE_SET1" },
+      { slot: "망토", name: "테트포드 망토", itemCode: "T6_CAPEITEM_FW_THETFORD" },
+      { slot: "음식", name: "구운 돼지고기", itemCode: "T7_MEAL_ROAST" },
+      { slot: "포션", name: "독 포션", itemCode: "T6_POTION_COOLDOWN" },
+    ],
+    skills: {
+      q: "분쇄 강타 (Q3)",
+      w: "아드레날린 증폭",
+      e: "피의 산적 (출혈 회복 + 추격)",
+      passive: "깊은 상처",
+      armor: "가디언 헬멧(도트 해제·즉시 탑승 보호막) · 용병 재킷 · 병사 부츠",
+    },
+    tips: [
+      "가디언 헬멧 보호막을 켜면 몹이나 적의 출혈 도트를 지우고 즉시 탈것에 탑승해 도주할 수 있습니다.",
+      "추적 보스 체력이 절반 이하로 내려갈 때 적 갱커가 난입하는 경우가 많으니 항상 탈출 각을 확인하세요.",
+    ],
+    alternatives: [
+      "주무기: 솔로 보스 안정성 최우선 시 드루이드 스태프",
+      "보조무기: 가성비 세팅 시 횃불",
+    ],
+  },
+
+  // ================= 솔로 던전 =================
+  {
+    id: "solo-dungeon-greataxe",
+    title: "그레이트 액스 초고속 솔로 던전",
+    subtitle: "회오리(E) 한 바퀴로 던전 방을 쓸어버리는 초보자 최강 클리어 속도",
+    content: "solo_dungeon",
+    contentLabel: "솔로 던전",
+    role: "solo_pve",
+    roleLabel: "솔로 PvE",
+    difficulty: "입문",
+    budget: "저예산 (4.1~5.1)",
+    tierGuide: "T5~T8 솔로 던전 4.2~6.1 권장",
+    summary:
+      "그레이트 액스의 이동형 광역 회오리(E)와 추적자 재킷의 광역 번개로 솔로 던전 일반 몹을 최단 시간 내에 정리하는 초보자 친화 파밍 빌드입니다.",
+    gear: [
+      { slot: "주무기", name: "그레이트 액스", itemCode: "T6_2H_AXE" },
+      { slot: "머리", name: "학자 두건", itemCode: "T6_HEAD_CLOTH_SET1" },
+      { slot: "갑옷", name: "추적자 재킷", itemCode: "T6_ARMOR_LEATHER_MORGANA" },
+      { slot: "신발", name: "병사 부츠", itemCode: "T6_SHOES_PLATE_SET1" },
+      { slot: "망토", name: "테트포드 망토", itemCode: "T6_CAPEITEM_FW_THETFORD" },
+      { slot: "음식", name: "양배추 수프", itemCode: "T5_MEAL_SOUP" },
+      { slot: "포션", name: "독 포션", itemCode: "T6_POTION_COOLDOWN" },
+    ],
+    skills: {
+      q: "분쇄 강타 (Q3)",
+      w: "아드레날린 증폭",
+      e: "회오리바람 (이동형 광역 연타)",
+      passive: "깊은 상처",
+      armor: "학자 두건(마나 수급) · 추적자 재킷(광역 번개) · 병사 부츠",
+    },
+    tips: [
+      "추적자 재킷을 켠 상태에서 E(회오리바람)를 돌면 일반 몹 무리가 3초 안에 정리됩니다.",
+      "비전투 시 체력 회복을 위해 양배추 수프나 생선 음식을 먹으면 물약 없이도 연속 클리어가 가능합니다.",
+    ],
+    alternatives: [
+      "갑옷: 보스전 유지력이 부족하면 용병 재킷",
+      "주무기: 단일 보스전 속도 중시 시 볼트캐스터 또는 배틀액스",
+    ],
+  },
+
+  // ================= 채집 · 탈출 =================
+  {
+    id: "gathering-bloodletter-escape",
+    title: "블러드레터 채집 · 생존 탈출 세팅",
+    subtitle: "갱커의 추격을 따돌리고 고티어 자원을 안전하게 귀환시키는 표준 세팅",
+    content: "gathering",
+    contentLabel: "채집 · 탈출",
+    role: "solo_pve",
+    roleLabel: "솔로 PvE",
+    difficulty: "입문",
+    budget: "표준 (6.1~7.1)",
+    tierGuide: "T6~T8 해당 자원 채집 장비 + 4.1~6.1 블러드레터",
+    summary:
+      "블러드레터의 Q·W·E 3중 이동기와 포트 스털링 망토(CC 자동 해제), 채집 장비의 은신·보호막 스킬을 조합해 블랙존·아발론 갱커로부터 살아남는 필수 채집 세팅입니다.",
+    gear: [
+      { slot: "주무기", name: "블러드레터", itemCode: "T6_MAIN_RAPIER_MORGANA" },
+      { slot: "보조무기", name: "미스트콜러", itemCode: "T6_OFF_HORN_KEEPER" },
+      { slot: "머리", name: "채집 모자 (또는 가디언 헬멧)", itemCode: "T6_HEAD_PLATE_SET3" },
+      { slot: "갑옷", name: "채집 작업복 (매복 은신)", itemCode: "T6_ARMOR_LEATHER_SET3" },
+      { slot: "신발", name: "광부 작업화 (도주 가속)", itemCode: "T6_SHOES_LEATHER_SET1" },
+      { slot: "망토", name: "포트 스털링 망토", itemCode: "T6_CAPEITEM_FW_FORTSTERLING" },
+      { slot: "음식", name: "돼지고기 파이 (채집량+무게)", itemCode: "T7_MEAL_PIE" },
+      { slot: "포션", name: "투명 포션", itemCode: "T8_POTION_CLEANSE" },
+    ],
+    skills: {
+      q: "치명적 일격 (Q2 - 짧은 대시)",
+      w: "돌진 베기 (W - 장거리 이동)",
+      e: "폐 찌르기 (장거리 탈출 대시)",
+      passive: "이동 속도 또는 쿨타임 감소",
+      armor: "채집 작업복(매복) · 광부 작업화(120% 고속 도주) · 포트 스털링 망토(CC 해제)",
+    },
+    tips: [
+      "광부 작업화 도주를 켠 직후 투명 포션을 마시면 갱커의 퍼지를 피하고 화면 밖으로 안전하게 이탈할 수 있습니다.",
+      "탈것에서 내릴 때 항상 탈것 바로 옆에 서서 적이 화면 끝에 보이자마자 탑승하는 습관이 가장 중요합니다.",
+    ],
+    alternatives: [
+      "주무기: 초저예산 탈출용으로 더블 블레이드 스태프",
+      "망토: 탈것에서 떨어진 뒤 생존 우선 시 언데드 망토",
+    ],
+  },
+
+  // ================= 운송 · 암시장 밀수 =================
+  {
+    id: "transport-carleon-safe",
+    title: "칼레온 암시장 · 레드존 안전 운송 세팅",
+    subtitle: "강력한 방어력·CC 면역·도트 해제로 갱킹을 뚫고 통과하는 운송 정석",
+    content: "transport",
+    contentLabel: "운송 · 암시장 밀수",
+    role: "tank",
+    roleLabel: "탱커",
+    difficulty: "입문",
+    budget: "표준 (6.1~7.1)",
+    tierGuide: "장비 방어력이 탈것 방어력에 합산 — 6.1~8.1 판금+포트 스털링 망토",
+    summary:
+      "알비온에서는 착용한 장비의 방어력과 최대 체력이 탈것에도 일부 적용됩니다. 판금 방어력 + 포트 스털링 망토 + 투명 포션으로 레드존 갱커를 뚫고 칼레온까지 안전하게 운송합니다.",
+    gear: [
+      { slot: "주무기", name: "더블 블레이드 스태프", itemCode: "T6_2H_DOUBLEBLADEDSTAFF" },
+      { slot: "머리", name: "가디언 헬멧", itemCode: "T6_HEAD_PLATE_SET3" },
+      { slot: "갑옷", name: "기사 갑옷 (바람의 벽)", itemCode: "T6_ARMOR_PLATE_SET2" },
+      { slot: "신발", name: "광부 작업화 (또는 병사 부츠)", itemCode: "T6_SHOES_PLATE_SET1" },
+      { slot: "망토", name: "포트 스털링 망토", itemCode: "T6_CAPEITEM_FW_FORTSTERLING" },
+      { slot: "음식", name: "돼지고기 파이 (최대 무게 증가)", itemCode: "T7_MEAL_PIE" },
+      { slot: "포션", name: "투명 포션 (또는 거대화 포션)", itemCode: "T7_POTION_REVIVE" },
+    ],
+    skills: {
+      q: "수레바퀴",
+      w: "기절 돌진 (이탈 이동)",
+      e: "도약 강타 (장거리 점프)",
+      passive: "방어력 증가 (판금 패시브)",
+      armor: "가디언 헬멧(보호막) · 기사 갑옷(바람의 벽으로 갱커 차단) · 포트 스털링 망토",
+    },
+    tips: [
+      "반드시 과적(100% 초과)이 되지 않도록 돼지고기 파이를 먹고, 가방 무게에 여유를 두세요 (탈것에서 떨어졌을 때 움직일 수 있어야 함).",
+      "도적 습격(Bandit Assault) 타이밍에 아군 팩션 대열과 함께 레드존을 통과하면 암시장 운송 생존율이 극대화됩니다.",
+    ],
+    alternatives: [
+      "주무기: 블러드레터 + 미스트콜러 (탈것 격추 시 3중 이동기 이탈)",
+      "신발: 광부 작업화 + 투명 포션 콤보",
     ],
   },
 ];
