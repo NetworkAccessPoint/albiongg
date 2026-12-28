@@ -5,6 +5,7 @@ import "@fontsource/noto-serif-kr/700.css";
 import "@fontsource/noto-serif-kr/900.css";
 import "./globals.css";
 import { SiteHeader } from "@/components/site-header";
+import { VisitorCounter } from "@/components/visitor-counter";
 
 export const metadata: Metadata = {
   title: "AlbionGG — 알비온 온라인 캐릭터 인텔리전스 & AI 빌드 코치",
@@ -23,8 +24,9 @@ export default function RootLayout({
         <SiteHeader />
         <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6">{children}</main>
         <footer className="mt-16 border-t border-obsidian-800 bg-obsidian-950/80 py-6 text-center text-xs text-slate-500">
-          <div className="mx-auto max-w-6xl px-4">
-            AlbionGG — 캐릭터 · 길드 전투 · 빌드 코칭
+          <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-center gap-3 px-4 sm:justify-between">
+            <span>AlbionGG — 캐릭터 · 길드 전투 · 빌드 코칭 · 시세</span>
+            <VisitorCounter passive />
           </div>
         </footer>
       </body>

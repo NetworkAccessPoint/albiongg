@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 import { BookOpen, Coins, Search, Swords, Star, Wrench, X } from "lucide-react";
 import { useRef } from "react";
 import { Bookmarks } from "./bookmarks";
+import { VisitorCounter } from "./visitor-counter";
 
 export function SiteHeader() {
   const path = usePathname();
@@ -66,14 +67,17 @@ export function SiteHeader() {
             빌드 빌더
           </Link>
         </nav>
-        <button
-          className="saved-button ml-auto"
-          aria-label="저장한 기록"
-          onClick={() => saved.current?.showModal()}
-        >
-          <Star size={16} />
-          <span className="hidden sm:inline">저장한 기록</span>
-        </button>
+        <div className="ml-auto flex items-center gap-2.5">
+          <VisitorCounter className="hidden lg:inline-flex" />
+          <button
+            className="saved-button"
+            aria-label="저장한 기록"
+            onClick={() => saved.current?.showModal()}
+          >
+            <Star size={16} />
+            <span className="hidden sm:inline">저장한 기록</span>
+          </button>
+        </div>
         <dialog
           ref={saved}
           className="panel-surface mx-auto my-auto w-[min(92%,56rem)] p-6 text-slate-100 backdrop:bg-black/75"
