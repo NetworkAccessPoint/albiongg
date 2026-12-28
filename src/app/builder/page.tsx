@@ -4,17 +4,14 @@ import {
   type BuildBuilderInitial,
   type EquippedSlotState,
 } from "@/components/build-builder";
-import type { AlbionRegion } from "@/lib/albion/types";
 
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "비주얼 빌드 빌더 · 세팅 공유 · AlbionGG",
   description:
-    "알비온 온라인 아이콘 검색·드래그 앤 드롭 빌드 빌더, 부위별 티어/인챈트 믹스 및 실시간 예상 실버 계산",
+    "알비온 온라인 아이콘 검색·드래그 앤 드롭 빌드 빌더, 부위별 티어/인챈트 믹스 및 링크 공유",
 };
-
-const VALID_REGIONS = new Set<AlbionRegion>(["asia", "europe", "americas"]);
 
 function parseSlotParam(
   raw: string | undefined,
@@ -52,18 +49,12 @@ export default async function BuilderPage({
   const pick = (k: string) =>
     typeof sp[k] === "string" && sp[k].trim() ? sp[k].trim() : undefined;
 
-  const regionRaw = pick("region") ?? "asia";
-  const region: AlbionRegion = VALID_REGIONS.has(regionRaw as AlbionRegion)
-    ? (regionRaw as AlbionRegion)
-    : "asia";
-
   const tierNum = Number(pick("tier") ?? "6");
   const enchantNum = Number(pick("enchant") ?? "1");
   const defaultTier = [4, 5, 6, 7, 8].includes(tierNum) ? tierNum : 6;
   const defaultEnchant = [0, 1, 2, 3, 4].includes(enchantNum) ? enchantNum : 1;
 
   const initial: BuildBuilderInitial = {
-    region,
     title: pick("title") ?? "배틀액스 만능 세팅",
     note: pick("note") ?? "",
     slots: {

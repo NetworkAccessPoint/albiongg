@@ -1,20 +1,17 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import {
   Check,
-  Coins,
   Copy,
   GripVertical,
-  RefreshCw,
   Search,
   Shield,
   Trash2,
 } from "lucide-react";
 import gearKo from "@/lib/albion/gear-ko.json";
 import weaponsKo from "@/lib/albion/weapons-ko.json";
-import type { AlbionRegion } from "@/lib/albion/types";
 
 export type SlotKey = "w" | "o" | "h" | "a" | "s" | "c" | "f" | "p";
 
@@ -25,7 +22,6 @@ export interface EquippedSlotState {
 }
 
 export interface BuildBuilderInitial {
-  region: AlbionRegion;
   title: string;
   note: string;
   slots: Record<SlotKey, EquippedSlotState>;
@@ -197,7 +193,6 @@ function previewIconId(opt: CatalogOption): string {
 }
 
 export function BuildBuilder({ initial }: { initial: BuildBuilderInitial }) {
-  const [region, setRegion] = useState<AlbionRegion>(initial.region);
   const [title, setTitle] = useState(initial.title);
   const [note, setNote] = useState(initial.note);
   const [slots, setSlots] = useState<Record<SlotKey, EquippedSlotState>>(
@@ -213,9 +208,6 @@ export function BuildBuilder({ initial }: { initial: BuildBuilderInitial }) {
     code: string;
   } | null>(null);
   const [dragOverSlot, setDragOverSlot] = useState<SlotKey | null>(null);
-
-  const [prices, setPrices] = useState<Record<string, number>>({});
-  const [loadingPrices, setLoadingPrices] = useState(false);
   const [copied, setCopied] = useState(false);
 
   const isTwoHanded = slots.w.code.startsWith("2H_");
@@ -237,36 +229,6 @@ export function BuildBuilder({ initial }: { initial: BuildBuilderInitial }) {
     }
     return out;
   }, [slots, isTwoHanded]);
-
-  useEffect(() => {
-    const ids = Object.values(resolvedIds).filter(Boolean);
-    if (ids.length === 0) return;
-    let cancelled = false;
-    setLoadingPrices(true);
-    fetch(
-      `/api/market/prices?region=${region}&items=${encodeURIComponent(ids.join(","))}`,
-      { cache: "no-store" },
-    )
-      .then((r) => r.json())
-      .then((json: { ok: boolean; data?: Record<string, number> }) => {
-        if (!cancelled && json.ok && json.data) setPrices(json.data);
-      })
-      .catch(() => {})
-      .finally(() => {
-        if (!cancelled) setLoadingPrices(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [region, resolvedIds]);
-
-  const totalSilver = useMemo(() => {
-    let sum = 0;
-    for (const id of Object.values(resolvedIds)) {
-      if (id && prices[id]) sum += prices[id];
-    }
-    return sum;
-  }, [resolvedIds, prices]);
 
   // Sub-groups available for current activeSlot
   const subGroups = useMemo(() => {
@@ -350,7 +312,7 @@ export function BuildBuilder({ initial }: { initial: BuildBuilderInitial }) {
   }
 
   async function handleCopyLink() {
-    const params = new URLSearchParams({ region });
+    const params = new URLSearchParams();
     if (title.trim()) params.set("title", title.trim());
     if (note.trim()) params.set("note", note.trim());
     for (const k of SLOT_ORDER) {
@@ -394,28 +356,9 @@ export function BuildBuilder({ initial }: { initial: BuildBuilderInitial }) {
         <section className="space-y-5 lg:col-span-5">
           <div className="panel-surface space-y-4 p-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5">
-                {(
-                  [
-                    ["asia", "아시아"],
-                    ["europe", "유럽"],
-                    ["americas", "아메리카"],
-                  ] as const
-                ).map(([id, label]) => (
-                  <button
-                    key={id}
-                    type="button"
-                    onClick={() => setRegion(id)}
-                    className={`rounded-md border px-2.5 py-1 text-xs font-semibold ${
-                      region === id
-                        ? "border-amberforge-400 bg-amberforge-500/20 text-amberforge-300"
-                        : "border-obsidian-700 bg-obsidian-950 text-slate-400"
-                    }`}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
+              <h2 className="text-base font-extrabold text-slate-100">
+                {title.trim() || "커스텀 장비 세팅"}
+              </h2>
               <button
                 type="button"
                 onClick={handleCopyLink}
@@ -631,53 +574,32 @@ export function BuildBuilder({ initial }: { initial: BuildBuilderInitial }) {
               </div>
             </div>
 
-            {/* Price Breakdown & Total */}
-            <div className="space-y-1.5 border-t border-obsidian-800 pt-3">
+            {/* Equipped Summary List */}
+            <div className="space-y-1 border-t border-obsidian-800 pt-3">
               {SLOT_ORDER.map((k) => {
                 const fullId = resolvedIds[k];
                 if (!fullId) return null;
                 const opt = ALL_OPTIONS_MAP.get(`${k}:${slots[k].code}`);
-                const price = prices[fullId];
                 return (
                   <div
                     key={k}
                     onClick={() => setActiveSlot(k)}
                     className="flex cursor-pointer items-center justify-between gap-2 rounded px-2 py-1 text-xs hover:bg-obsidian-900"
                   >
-                    <span className="truncate text-slate-300">
-                      <span className="mr-1.5 text-[11px] text-slate-500">
-                        {SLOT_META[k].label}
-                      </span>
+                    <span className="text-[11px] text-slate-500">
+                      {SLOT_META[k].label}
+                    </span>
+                    <span className="truncate font-semibold text-slate-200">
                       {!SLOT_META[k].fixedTier && (
-                        <span className="mr-1 font-mono text-[11px] text-amberforge-400">
-                          {slots[k].tier}.{slots[k].enchant}
+                        <span className="mr-1.5 font-mono text-[11px] text-amberforge-400">
+                          T{slots[k].tier}.{slots[k].enchant}
                         </span>
                       )}
                       {opt?.label ?? fullId}
                     </span>
-                    <span className="shrink-0 font-semibold text-amberforge-300 tabular-nums">
-                      {price ? price.toLocaleString("ko-KR") : "—"}
-                    </span>
                   </div>
                 );
               })}
-            </div>
-
-            <div className="rounded-xl border border-amberforge-500/30 bg-amberforge-500/10 p-3.5">
-              <div className="flex items-center justify-between">
-                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-amberforge-300">
-                  <Coins className="h-4 w-4" />
-                  믹스 세팅 예상 총 비용 (왕실 최저가)
-                </span>
-                {loadingPrices && (
-                  <RefreshCw className="h-3.5 w-3.5 animate-spin text-amberforge-400" />
-                )}
-              </div>
-              <p className="mt-1 text-2xl font-extrabold text-slate-50 tabular-nums">
-                {totalSilver > 0
-                  ? `${totalSilver.toLocaleString("ko-KR")} 실버`
-                  : "시세 집계 중..."}
-              </p>
             </div>
 
             {/* Title & Note */}
