@@ -226,7 +226,9 @@ export async function POST(request: Request) {
       },
       body: JSON.stringify({
         model: env.DEEPSEEK_MODEL,
-        temperature: 0.35,
+        temperature: 0.25,
+        max_tokens: 2400,
+        response_format: { type: "json_object" },
         messages: [
           { role: "system", content: systemPrompt },
           {
@@ -235,7 +237,7 @@ export async function POST(request: Request) {
           },
         ],
       }),
-      signal: AbortSignal.timeout(Math.max(env.AI_REQUEST_TIMEOUT_MS, 25000)),
+      signal: AbortSignal.timeout(45000),
     });
 
     if (!res.ok) {
