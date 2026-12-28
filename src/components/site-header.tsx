@@ -50,7 +50,7 @@ export function SiteHeader() {
             aria-current={path.startsWith("/market") ? "page" : undefined}
           >
             <Coins size={16} />
-            시세·계산기
+            경제·계산기
           </Link>
           <Link
             href="/battles"

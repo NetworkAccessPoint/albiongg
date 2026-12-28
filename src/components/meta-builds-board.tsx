@@ -6,7 +6,6 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   BarChart3,
   ChevronDown,
-  Coins,
   Globe2,
   RefreshCw,
   Search,
@@ -245,15 +244,6 @@ function MetaRow({
             <span className="badge-slate hidden text-[10px] md:inline-flex">
               {item.weaponLine}
             </span>
-            {item.estimatedSilver && (
-              <span
-                title="T6 기준 왕실 도시 최저가 합산 추정치 (AODP)"
-                className="inline-flex items-center gap-1 rounded bg-obsidian-900 px-2 py-0.5 text-[10px] font-semibold text-amberforge-300 tabular-nums"
-              >
-                <Coins className="h-3 w-3" />약{" "}
-                {formatCompact(item.estimatedSilver)} 실버
-              </span>
-            )}
           </div>
           <div className="flex flex-wrap items-center gap-1.5">
             <SlotIcon slot="주무기" item={item.equipment.mainHand} />
@@ -356,13 +346,6 @@ function MetaRow({
               >
                 <Wrench className="h-3.5 w-3.5" />
                 빌드 빌더에서 커스텀 · 공유
-              </Link>
-              <Link
-                href={`/market?region=${region}&item=T6_${item.weaponCode}`}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-obsidian-700 bg-obsidian-900 px-3 py-1.5 text-xs font-medium text-slate-200 hover:border-amberforge-400"
-              >
-                <Coins className="h-3.5 w-3.5 text-amberforge-400" />
-                도시별 시세 보기
               </Link>
             </div>
           </div>
@@ -690,8 +673,8 @@ export function MetaBuildsBoard({
           <span className="text-center">순위</span>
           <span>
             {mode === "weapon"
-              ? "무기 · 최다 채용 장비 조합 · 추정가"
-              : "실전 풀세트 장비 조합 · 추정가"}
+              ? "무기 · 최다 채용 장비 조합"
+              : "실전 풀세트 장비 조합"}
           </span>
           <span>승률 (킬/데스)</span>
           <span className="text-right">표본 · 픽률</span>

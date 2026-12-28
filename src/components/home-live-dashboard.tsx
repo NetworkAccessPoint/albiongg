@@ -97,10 +97,10 @@ export function HomeLiveDashboard({
               </span>
               <div>
                 <p className="text-sm font-bold text-slate-100">
-                  도시별 실시간 시세 · 제작 계산기
+                  경제 · 제작 · 인챈트 · 섬 계산기
                 </p>
                 <p className="text-xs text-slate-400">
-                  암시장 차익 · 골드 시세 · RRR 제련/제작 순수익 계산
+                  제련·제련 체인·제작·인챈트 손익 · 섬 플래너 · HO RRR · 골드 포트폴리오
                 </p>
               </div>
             </div>
@@ -120,7 +120,7 @@ export function HomeLiveDashboard({
                   빌드 빌더 · 세팅 공유
                 </p>
                 <p className="text-xs text-slate-400">
-                  장비 조합 · 예상 실버 자동 계산 · 링크로 길드원 공유
+                  아이콘 드래그·드롭 세팅 · 부위별 티어/인챈트 믹스 · 링크 공유
                 </p>
               </div>
             </div>

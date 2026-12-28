@@ -2,7 +2,6 @@ import { prisma } from "@/lib/db";
 import gearKo from "./gear-ko.json";
 import { weaponLabel } from "./gameinfo";
 import { collectKillboardEvents, getLastCollectedAt } from "./killboard-collector";
-import { estimateItemPrices } from "./market";
 import type { AlbionRegion } from "./types";
 
 const GEAR_KO: Record<string, string> = gearKo;
@@ -414,46 +413,6 @@ export async function getLiveMetaBuilds(
     })
     .sort((a, b) => b.metaScore - a.metaScore || b.matches - a.matches)
     .slice(0, 60);
-
-  // Batch estimate T6 set silver cost for top 25 builds via AODP (cached 10m)
-  const priceTargets = new Set<string>();
-  for (const item of ranked.slice(0, 25)) {
-    const eq = item.equipment;
-    for (const slot of [
-      eq.mainHand,
-      eq.offHand,
-      eq.head,
-      eq.armor,
-      eq.shoes,
-      eq.cape,
-    ]) {
-      if (slot) priceTargets.add(toDefaultIconCode(slot.code));
-    }
-  }
-  const priceMap = await estimateItemPrices(region, [...priceTargets]);
-  for (const item of ranked.slice(0, 25)) {
-    const eq = item.equipment;
-    let sum = 0;
-    let hits = 0;
-    for (const slot of [
-      eq.mainHand,
-      eq.offHand,
-      eq.head,
-      eq.armor,
-      eq.shoes,
-      eq.cape,
-    ]) {
-      if (!slot) continue;
-      const p = priceMap.get(toDefaultIconCode(slot.code));
-      if (p && p > 0) {
-        sum += p;
-        hits++;
-      }
-    }
-    if (hits >= 3) {
-      item.estimatedSilver = sum;
-    }
-  }
 
   const lastTs = getLastCollectedAt(region) || Date.now();
   const oldest = events[events.length - 1]?.timestamp;

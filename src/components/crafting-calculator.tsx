@@ -3,17 +3,14 @@
 import Image from "next/image";
 import { useMemo, useState } from "react";
 import {
-  ArrowRight,
   BookOpen,
   Coins,
   Flame,
   Hammer,
-  RefreshCw,
   RotateCcw,
   Search,
   Sparkles,
 } from "lucide-react";
-import type { AlbionRegion } from "@/lib/albion/types";
 
 type CraftCategory = "all" | "weapon" | "armor" | "head" | "shoes" | "offhand" | "bag";
 type MatCode = "PLANKS" | "METALBAR" | "LEATHER" | "CLOTH";
@@ -405,13 +402,7 @@ function formatNum(n: number): string {
   return Math.round(n).toLocaleString("ko-KR");
 }
 
-export function CraftingCalculator({
-  region,
-  onCompareCityPrice,
-}: {
-  region: AlbionRegion;
-  onCompareCityPrice: (itemId: string) => void;
-}) {
+export function CraftingCalculator() {
   // ① 제작 아이템 선택
   const [category, setCategory] = useState<CraftCategory>("all");
   const [search, setSearch] = useState("");
@@ -455,10 +446,6 @@ export function CraftingCalculator({
   const [dailyBonusPct, setDailyBonusPct] = useState(0);
   const [customNoFocusRrr, setCustomNoFocusRrr] = useState("");
   const [customFocusRrr, setCustomFocusRrr] = useState("");
-
-  // AODP 시세 자동 불러오기
-  const [fetching, setFetching] = useState(false);
-  const [notice, setNotice] = useState<string | null>(null);
 
   const recipe =
     CRAFT_RECIPES.find((r) => r.id === recipeId) ?? CRAFT_RECIPES[0];
@@ -630,52 +617,6 @@ export function CraftingCalculator({
     sellUnitPrice,
   ]);
 
-  async function handleFetchLivePrices() {
-    setFetching(true);
-    setNotice(null);
-    try {
-      const matIds = recipe.materials.map((m) =>
-        makeMatItemId(tier, m.code, enchant),
-      );
-      const ids = [...matIds, outputItemId];
-      const res = await fetch(
-        `/api/market/prices?region=${region}&items=${encodeURIComponent(ids.join(","))}`,
-        { cache: "no-store" },
-      );
-      const json = (await res.json()) as {
-        ok: boolean;
-        data?: Record<string, number>;
-      };
-      if (!res.ok || !json.ok || !json.data) {
-        setNotice("AODP 시세를 불러오지 못했습니다. 직접 입력해 주세요.");
-        return;
-      }
-      let filled = 0;
-      const nextMats = { ...matPrices };
-      for (const m of recipe.materials) {
-        const id = makeMatItemId(tier, m.code, enchant);
-        if (json.data[id]) {
-          nextMats[m.code] = json.data[id];
-          filled++;
-        }
-      }
-      setMatPrices(nextMats);
-      if (json.data[outputItemId]) {
-        setSellUnitPrice(json.data[outputItemId]);
-        filled++;
-      }
-      setNotice(
-        filled > 0
-          ? `AODP 실시간 최저가 ${filled}/${ids.length}개 항목 자동 반영됨${recipe.hasArtifact ? " (아티팩트 단가는 직접 입력)" : ""}`
-          : "해당 티어/인챈트 시세 데이터가 없어 직접 입력이 필요합니다.",
-      );
-    } catch {
-      setNotice("네트워크 오류로 시세를 불러오지 못했습니다.");
-    } finally {
-      setFetching(false);
-    }
-  }
-
   const focusPct =
     availableFocus > 0
       ? Math.min(100, (calc.usedFocus / availableFocus) * 100)
@@ -688,45 +629,28 @@ export function CraftingCalculator({
         <div className="flex flex-wrap items-center gap-2 text-xs text-slate-300">
           <Sparkles className="h-4 w-4 text-amberforge-400" />
           <span>
-            제작할 장비·티어·인챈트를 고른 뒤{" "}
-            <strong className="text-amberforge-300">실시간 시세 채우기</strong>로
-            재료비와 판매가를 자동 불러오세요.
+            제작할 장비·티어·인챈트를 고르고 인게임 재료·판매 단가를 입력하면{" "}
+            <strong className="text-amberforge-300">
+              RRR · 아티팩트 · 일지 · 집중 수익
+            </strong>
+            이 즉시 계산됩니다.
           </span>
         </div>
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={handleFetchLivePrices}
-            disabled={fetching}
-            className="btn-forge inline-flex items-center gap-1.5 px-3.5 py-2 text-xs"
-          >
-            <RefreshCw
-              className={`h-3.5 w-3.5 ${fetching ? "animate-spin" : ""}`}
-            />
-            {fetching ? "시세 불러오는 중..." : "실시간 시세 채우기"}
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setInitialQty(20);
-              setArtifactPrice(0);
-              setDailyBonusPct(0);
-              setUseFocus(false);
-              setUseJournal(false);
-            }}
-            className="inline-flex items-center gap-1 rounded-lg border border-obsidian-700 bg-obsidian-900 px-3 py-2 text-xs text-slate-300 hover:border-slate-500"
-          >
-            <RotateCcw className="h-3.5 w-3.5" />
-            초기화
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={() => {
+            setInitialQty(20);
+            setArtifactPrice(0);
+            setDailyBonusPct(0);
+            setUseFocus(false);
+            setUseJournal(false);
+          }}
+          className="inline-flex items-center gap-1 rounded-lg border border-obsidian-700 bg-obsidian-900 px-3 py-2 text-xs text-slate-300 hover:border-slate-500"
+        >
+          <RotateCcw className="h-3.5 w-3.5" />
+          초기화
+        </button>
       </div>
-
-      {notice && (
-        <p className="rounded-lg border border-amberforge-500/30 bg-amberforge-500/10 px-3.5 py-2 text-xs text-amberforge-300">
-          {notice}
-        </p>
-      )}
 
       <div className="grid gap-5 lg:grid-cols-12">
         {/* LEFT COLUMN */}
@@ -1076,18 +1000,9 @@ export function CraftingCalculator({
             </section>
 
             <section className="panel-surface space-y-3 p-5">
-              <div className="flex items-center justify-between gap-2">
-                <h2 className="text-sm font-extrabold text-slate-100">
-                  ④ 판매 설정
-                </h2>
-                <button
-                  type="button"
-                  onClick={() => onCompareCityPrice(outputItemId)}
-                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-amberforge-400 hover:underline"
-                >
-                  암시장·도시별 시세 <ArrowRight className="h-3 w-3" />
-                </button>
-              </div>
+              <h2 className="text-sm font-extrabold text-slate-100">
+                ④ 판매 설정
+              </h2>
 
               <label className="block space-y-1 text-xs">
                 <span className="text-slate-400">완제품 개당 판매가</span>

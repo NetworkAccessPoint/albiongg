@@ -2,15 +2,7 @@
 
 import Image from "next/image";
 import { useMemo, useState } from "react";
-import {
-  ArrowRight,
-  Coins,
-  Flame,
-  RefreshCw,
-  RotateCcw,
-  Sparkles,
-} from "lucide-react";
-import type { AlbionRegion } from "@/lib/albion/types";
+import { Coins, Flame, RotateCcw, Sparkles } from "lucide-react";
 
 type ResourceKey = "ore" | "wood" | "fiber" | "hide" | "stone";
 
@@ -126,13 +118,7 @@ function formatNum(n: number): string {
   return Math.round(n).toLocaleString("ko-KR");
 }
 
-export function RefiningCalculator({
-  region,
-  onCompareCityPrice,
-}: {
-  region: AlbionRegion;
-  onCompareCityPrice: (itemId: string) => void;
-}) {
+export function RefiningCalculator() {
   // ① 제련 선택
   const [resourceKey, setResourceKey] = useState<ResourceKey>("ore");
   const [tier, setTier] = useState(5);
@@ -166,10 +152,6 @@ export function RefiningCalculator({
   const [dailyBonusPct, setDailyBonusPct] = useState(0);
   const [customNoFocusRrr, setCustomNoFocusRrr] = useState<string>("");
   const [customFocusRrr, setCustomFocusRrr] = useState<string>("");
-
-  // AODP 시세 자동 불러오기 상태
-  const [fetchingPrices, setFetchingPrices] = useState(false);
-  const [priceNotice, setPriceNotice] = useState<string | null>(null);
 
   const resource =
     RESOURCES.find((r) => r.key === resourceKey) ?? RESOURCES[0];
@@ -336,48 +318,6 @@ export function RefiningCalculator({
     sellUnitPrice,
   ]);
 
-  async function handleFetchLivePrices() {
-    setFetchingPrices(true);
-    setPriceNotice(null);
-    try {
-      const ids = [rawItemId, prevRefinedItemId, outputItemId];
-      const res = await fetch(
-        `/api/market/prices?region=${region}&items=${encodeURIComponent(ids.join(","))}`,
-        { cache: "no-store" },
-      );
-      const json = (await res.json()) as {
-        ok: boolean;
-        data?: Record<string, number>;
-      };
-      if (!res.ok || !json.ok || !json.data) {
-        setPriceNotice("AODP 시세를 불러오지 못했습니다. 직접 입력해 주세요.");
-        return;
-      }
-      let filled = 0;
-      if (json.data[rawItemId]) {
-        setRawUnitPrice(json.data[rawItemId]);
-        filled++;
-      }
-      if (json.data[prevRefinedItemId]) {
-        setPrevRefinedUnitPrice(json.data[prevRefinedItemId]);
-        filled++;
-      }
-      if (json.data[outputItemId]) {
-        setSellUnitPrice(json.data[outputItemId]);
-        filled++;
-      }
-      setPriceNotice(
-        filled > 0
-          ? `AODP 실시간 최저가 ${filled}/3개 항목 자동 반영됨 (미조회 항목은 직접 수정 가능)`
-          : "해당 티어/인챈트 시세 데이터가 없어 직접 입력이 필요합니다.",
-      );
-    } catch {
-      setPriceNotice("네트워크 오류로 시세를 불러오지 못했습니다.");
-    } finally {
-      setFetchingPrices(false);
-    }
-  }
-
   function handleReset() {
     setInitialQty(1000);
     setStationFeePer100(1000);
@@ -400,39 +340,22 @@ export function RefiningCalculator({
         <div className="flex flex-wrap items-center gap-2 text-xs text-slate-300">
           <Sparkles className="h-4 w-4 text-amberforge-400" />
           <span>
-            자원·티어·인챈트를 선택한 뒤{" "}
-            <strong className="text-amberforge-300">실시간 시세 채우기</strong>를
-            누르면 재료비와 판매가가 자동 입력됩니다.
+            인게임 거래소 단가를 입력하면{" "}
+            <strong className="text-amberforge-300">
+              반환율(RRR) · 재제련 · 집중 효율 · 세금
+            </strong>
+            을 반영한 정확한 순수익을 계산합니다.
           </span>
         </div>
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={handleFetchLivePrices}
-            disabled={fetchingPrices}
-            className="btn-forge inline-flex items-center gap-1.5 px-3.5 py-2 text-xs"
-          >
-            <RefreshCw
-              className={`h-3.5 w-3.5 ${fetchingPrices ? "animate-spin" : ""}`}
-            />
-            {fetchingPrices ? "시세 불러오는 중..." : "실시간 시세 채우기"}
-          </button>
-          <button
-            type="button"
-            onClick={handleReset}
-            className="inline-flex items-center gap-1 rounded-lg border border-obsidian-700 bg-obsidian-900 px-3 py-2 text-xs text-slate-300 hover:border-slate-500"
-          >
-            <RotateCcw className="h-3.5 w-3.5" />
-            초기화
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={handleReset}
+          className="inline-flex items-center gap-1 rounded-lg border border-obsidian-700 bg-obsidian-900 px-3 py-2 text-xs text-slate-300 hover:border-slate-500"
+        >
+          <RotateCcw className="h-3.5 w-3.5" />
+          초기화
+        </button>
       </div>
-
-      {priceNotice && (
-        <p className="rounded-lg border border-amberforge-500/30 bg-amberforge-500/10 px-3.5 py-2 text-xs text-amberforge-300">
-          {priceNotice}
-        </p>
-      )}
 
       {/* Two-Column Refining Workspace */}
       <div className="grid gap-5 lg:grid-cols-12">
@@ -712,18 +635,9 @@ export function RefiningCalculator({
 
             {/* ④ 판매 설정 */}
             <section className="panel-surface space-y-3 p-5">
-              <div className="flex items-center justify-between gap-2">
-                <h2 className="text-sm font-extrabold text-slate-100">
-                  ④ 판매 설정
-                </h2>
-                <button
-                  type="button"
-                  onClick={() => onCompareCityPrice(outputItemId)}
-                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-amberforge-400 hover:underline"
-                >
-                  도시별 시세 비교 <ArrowRight className="h-3 w-3" />
-                </button>
-              </div>
+              <h2 className="text-sm font-extrabold text-slate-100">
+                ④ 판매 설정
+              </h2>
 
               <label className="block space-y-1 text-xs">
                 <span className="text-slate-400">정제재료 개당 판매가</span>

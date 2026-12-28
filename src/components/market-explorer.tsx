@@ -1,85 +1,45 @@
 "use client";
 
-import Image from "next/image";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Calculator,
-  Coins,
+  Download,
   Globe2,
   Hammer,
-  RefreshCw,
-  Search,
+  Layers,
+  Plus,
+  Shield,
+  Sparkles,
+  Sprout,
+  Trash2,
   TrendingUp,
+  Upload,
+  Wallet,
 } from "lucide-react";
-import gearKo from "@/lib/albion/gear-ko.json";
-import weaponsKo from "@/lib/albion/weapons-ko.json";
-import type { GoldPricePoint, ItemMarketSnapshot } from "@/lib/albion/market";
+import type { GoldPricePoint } from "@/lib/albion/market";
 import type { AlbionRegion } from "@/lib/albion/types";
 import { CraftingCalculator } from "./crafting-calculator";
+import { EnchantCalculator } from "./enchant-calculator";
+import { HideoutBonusPanel } from "./hideout-bonus-panel";
+import { IslandPlanner } from "./island-planner";
 import { RefiningCalculator } from "./refining-calculator";
+import { RefiningChainCalculator } from "./refining-chain-calculator";
 
-interface CatalogItem {
-  baseCode: string;
-  nameKo: string;
-  fixedTier: boolean;
-}
-
-const POPULAR_ITEMS: Array<{ itemId: string; label: string }> = [
-  { itemId: "T6_MAIN_AXE", label: "6.0 배틀액스" },
-  { itemId: "T6_2H_CLEAVER_HELL", label: "6.0 카빙 소드" },
-  { itemId: "T6_2H_DUALAXE_KEEPER", label: "6.0 베어 포" },
-  { itemId: "T8_MAIN_CURSEDSTAFF_AVALON", label: "8.0 섀도우콜러" },
-  { itemId: "T6_ARMOR_LEATHER_SET1", label: "6.0 용병 재킷" },
-  { itemId: "T6_ARMOR_LEATHER_FEY", label: "6.0 미스트워커 재킷" },
-  { itemId: "T6_CAPEITEM_FW_THETFORD", label: "6.0 테트포드 망토" },
-  { itemId: "T8_MEAL_STEW", label: "8.0 소고기 스튜" },
-  { itemId: "T6_PLANKS", label: "6.0 판자 (가공 목재)" },
-  { itemId: "T6_METALBAR", label: "6.0 금속 주괴" },
-];
-
-const EXTRA_RESOURCES: CatalogItem[] = [
-  { baseCode: "WOOD", nameKo: "원목 (채집)", fixedTier: false },
-  { baseCode: "PLANKS", nameKo: "판자 (제련 목재)", fixedTier: false },
-  { baseCode: "ORE", nameKo: "광석 (채집)", fixedTier: false },
-  { baseCode: "METALBAR", nameKo: "금속 주괴 (제련 광석)", fixedTier: false },
-  { baseCode: "HIDE", nameKo: "생가죽 (채집)", fixedTier: false },
-  { baseCode: "LEATHER", nameKo: "가죽 (제련 가죽)", fixedTier: false },
-  { baseCode: "FIBER", nameKo: "섬유 (채집)", fixedTier: false },
-  { baseCode: "CLOTH", nameKo: "천 (제련 섬유)", fixedTier: false },
-  { baseCode: "ROCK", nameKo: "석재 (채집)", fixedTier: false },
-  { baseCode: "STONEBLOCK", nameKo: "석재 블록 (제련 돌)", fixedTier: false },
-];
-
-function buildItemCatalog(): CatalogItem[] {
-  const list: CatalogItem[] = [...EXTRA_RESOURCES];
-  for (const [k, v] of Object.entries(weaponsKo as Record<string, string>)) {
-    list.push({ baseCode: k, nameKo: v, fixedTier: /^T\d+_/.test(k) });
-  }
-  for (const [k, v] of Object.entries(gearKo as Record<string, string>)) {
-    if (k.endsWith("_BP")) continue;
-    list.push({ baseCode: k, nameKo: v, fixedTier: /^T\d+_/.test(k) });
-  }
-  return list;
-}
-
-const ALL_CATALOG = buildItemCatalog();
-
-function formatSilver(n: number): string {
-  if (!n || n <= 0) return "—";
-  return n.toLocaleString("ko-KR") + " 실버";
-}
-
-function formatAge(iso: string | null): string {
-  if (!iso) return "기록 없음";
-  const mins = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 60_000));
-  if (mins < 60) return `${mins}분 전`;
-  const hours = Math.round(mins / 60);
-  if (hours < 24) return `${hours}시간 전`;
-  return `${Math.round(hours / 24)}일 전`;
-}
+type EconomyTab =
+  | "refine"
+  | "chain"
+  | "craft"
+  | "enchant"
+  | "island"
+  | "hideout"
+  | "gold";
 
 interface GoldSignal {
-  verdict: "매수 유리 (저점 구간)" | "분할 매수 / 무난" | "관망 권장 (고점 구간)" | "조정 대기 (하락세)";
+  verdict:
+    | "매수 유리 (저점 구간)"
+    | "분할 매수 / 무난"
+    | "관망 권장 (고점 구간)"
+    | "조정 대기 (하락세)";
   badgeClass: string;
   boxClass: string;
   headline: string;
@@ -167,6 +127,382 @@ function analyzeGoldSignal(points: GoldPricePoint[]): GoldSignal {
     rangePos,
     momentumPct,
   };
+}
+
+interface GoldTrade {
+  id: string;
+  date: string;
+  type: "buy" | "sell";
+  amount: number;
+  unitPrice: number;
+  memo: string;
+}
+
+const PORTFOLIO_STORAGE_KEY = "albiongg_gold_portfolio_v1";
+
+function GoldPortfolio({ currentGoldPrice }: { currentGoldPrice: number }) {
+  const [trades, setTrades] = useState<GoldTrade[]>(() => {
+    if (typeof window === "undefined") return [];
+    try {
+      const raw = window.localStorage.getItem(PORTFOLIO_STORAGE_KEY);
+      if (!raw) return [];
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? (parsed as GoldTrade[]) : [];
+    } catch {
+      return [];
+    }
+  });
+
+  const [type, setType] = useState<"buy" | "sell">("buy");
+  const [amount, setAmount] = useState(1000);
+  const [unitPrice, setUnitPrice] = useState(
+    currentGoldPrice > 0 ? currentGoldPrice : 7500,
+  );
+  const [memo, setMemo] = useState("");
+  const [ioNotice, setIoNotice] = useState<string | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(
+        PORTFOLIO_STORAGE_KEY,
+        JSON.stringify(trades),
+      );
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [trades]);
+
+  const summary = useMemo(() => {
+    let heldGold = 0;
+    let totalBuyGold = 0;
+    let totalBuySilver = 0;
+    let realizedSilver = 0;
+
+    for (const t of trades) {
+      if (t.type === "buy") {
+        heldGold += t.amount;
+        totalBuyGold += t.amount;
+        totalBuySilver += t.amount * t.unitPrice;
+      } else {
+        heldGold -= t.amount;
+        realizedSilver += t.amount * t.unitPrice;
+      }
+    }
+
+    const avgBuyPrice = totalBuyGold > 0 ? totalBuySilver / totalBuyGold : 0;
+    const netHeld = Math.max(0, heldGold);
+    const currentValue = netHeld * currentGoldPrice;
+    const costBasisHeld = netHeld * avgBuyPrice;
+    const unrealizedPnl =
+      currentGoldPrice > 0 ? currentValue - costBasisHeld : 0;
+    const unrealizedPct =
+      costBasisHeld > 0 ? (unrealizedPnl / costBasisHeld) * 100 : 0;
+
+    return {
+      heldGold,
+      netHeld,
+      avgBuyPrice,
+      currentValue,
+      costBasisHeld,
+      unrealizedPnl,
+      unrealizedPct,
+      realizedSilver,
+    };
+  }, [trades, currentGoldPrice]);
+
+  function handleAddTrade(e: React.FormEvent) {
+    e.preventDefault();
+    if (amount <= 0 || unitPrice <= 0) return;
+    const next: GoldTrade = {
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      date: new Date().toISOString().slice(0, 10),
+      type,
+      amount: Math.floor(amount),
+      unitPrice: Math.floor(unitPrice),
+      memo: memo.trim(),
+    };
+    setTrades((prev) => [next, ...prev]);
+    setMemo("");
+  }
+
+  function handleExport() {
+    const blob = new Blob([JSON.stringify(trades, null, 2)], {
+      type: "application/json",
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `albiongg-gold-portfolio-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    setIoNotice("포트폴리오 JSON 파일을 내보냈습니다.");
+  }
+
+  function handleImport(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = JSON.parse(String(reader.result));
+        if (!Array.isArray(parsed)) {
+          setIoNotice("올바른 JSON 배열 형식이 아닙니다.");
+          return;
+        }
+        const valid = parsed.filter(
+          (x): x is GoldTrade =>
+            x &&
+            typeof x.id === "string" &&
+            (x.type === "buy" || x.type === "sell") &&
+            typeof x.amount === "number" &&
+            typeof x.unitPrice === "number",
+        );
+        setTrades(valid);
+        setIoNotice(`${valid.length}건의 골드 거래 기록을 불러왔습니다.`);
+      } catch {
+        setIoNotice("JSON 파일을 읽는 데 실패했습니다.");
+      }
+    };
+    reader.readAsText(file);
+    e.target.value = "";
+  }
+
+  return (
+    <section className="panel-surface space-y-5 p-5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 className="flex items-center gap-2 text-base font-extrabold text-slate-100">
+            <Wallet className="h-4 w-4 text-amberforge-400" />
+            내 골드 포트폴리오 (브라우저 자동 저장)
+          </h2>
+          <p className="mt-0.5 text-xs text-slate-400">
+            매수·매도 내역을 기록하면 실시간 골드 시세 대비 평균 매수가와 평가
+            손익을 자동으로 계산합니다.
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={handleExport}
+            disabled={trades.length === 0}
+            className="inline-flex items-center gap-1 rounded-lg border border-obsidian-700 bg-obsidian-950 px-3 py-1.5 text-xs text-slate-300 hover:border-amberforge-400 disabled:opacity-40"
+          >
+            <Download className="h-3.5 w-3.5" />
+            JSON 내보내기
+          </button>
+          <button
+            type="button"
+            onClick={() => fileRef.current?.click()}
+            className="inline-flex items-center gap-1 rounded-lg border border-obsidian-700 bg-obsidian-950 px-3 py-1.5 text-xs text-slate-300 hover:border-amberforge-400"
+          >
+            <Upload className="h-3.5 w-3.5" />
+            가져오기
+          </button>
+          <input
+            ref={fileRef}
+            type="file"
+            accept="application/json"
+            onChange={handleImport}
+            className="hidden"
+          />
+        </div>
+      </div>
+
+      {ioNotice && (
+        <p className="rounded-lg border border-amberforge-500/30 bg-amberforge-500/10 px-3 py-2 text-xs text-amberforge-300">
+          {ioNotice}
+        </p>
+      )}
+
+      {/* Portfolio Summary */}
+      <div className="grid gap-3 sm:grid-cols-4">
+        <div className="rounded-xl border border-obsidian-700 bg-obsidian-950 p-3.5">
+          <p className="text-[11px] text-slate-400">총 보유 골드</p>
+          <p className="mt-1 text-xl font-extrabold text-amberforge-300 tabular-nums">
+            {summary.heldGold.toLocaleString("ko-KR")} G
+          </p>
+        </div>
+        <div className="rounded-xl border border-obsidian-700 bg-obsidian-950 p-3.5">
+          <p className="text-[11px] text-slate-400">평균 매수 단가</p>
+          <p className="mt-1 text-xl font-extrabold text-slate-100 tabular-nums">
+            {summary.avgBuyPrice > 0
+              ? `${Math.round(summary.avgBuyPrice).toLocaleString("ko-KR")} 실버`
+              : "—"}
+          </p>
+        </div>
+        <div className="rounded-xl border border-obsidian-700 bg-obsidian-950 p-3.5">
+          <p className="text-[11px] text-slate-400">현재 평가 금액</p>
+          <p className="mt-1 text-xl font-extrabold text-slate-100 tabular-nums">
+            {summary.currentValue > 0
+              ? `${Math.round(summary.currentValue).toLocaleString("ko-KR")} 실버`
+              : "—"}
+          </p>
+        </div>
+        <div className="rounded-xl border border-obsidian-700 bg-obsidian-950 p-3.5">
+          <p className="text-[11px] text-slate-400">미실현 평가 손익</p>
+          <p
+            className={`mt-1 text-xl font-extrabold tabular-nums ${
+              summary.unrealizedPnl >= 0 ? "text-jade-400" : "text-crimson-400"
+            }`}
+          >
+            {summary.netHeld > 0
+              ? `${summary.unrealizedPnl >= 0 ? "+" : ""}${Math.round(summary.unrealizedPnl).toLocaleString("ko-KR")}`
+              : "—"}
+          </p>
+          {summary.netHeld > 0 && (
+            <p
+              className={`text-[11px] font-semibold tabular-nums ${
+                summary.unrealizedPct >= 0
+                  ? "text-jade-400"
+                  : "text-crimson-400"
+              }`}
+            >
+              {summary.unrealizedPct >= 0 ? "+" : ""}
+              {summary.unrealizedPct.toFixed(2)}%
+            </p>
+          )}
+        </div>
+      </div>
+
+      {/* Add Trade Form */}
+      <form
+        onSubmit={handleAddTrade}
+        className="grid gap-2.5 rounded-xl border border-obsidian-800 bg-obsidian-950/70 p-3.5 sm:grid-cols-12"
+      >
+        <div className="flex gap-1.5 sm:col-span-2">
+          <button
+            type="button"
+            onClick={() => setType("buy")}
+            className={`flex-1 rounded-lg border py-2 text-xs font-bold ${
+              type === "buy"
+                ? "border-jade-400 bg-jade-500/20 text-jade-300"
+                : "border-obsidian-700 bg-obsidian-900 text-slate-400"
+            }`}
+          >
+            매수
+          </button>
+          <button
+            type="button"
+            onClick={() => setType("sell")}
+            className={`flex-1 rounded-lg border py-2 text-xs font-bold ${
+              type === "sell"
+                ? "border-crimson-400 bg-crimson-500/20 text-crimson-300"
+                : "border-obsidian-700 bg-obsidian-900 text-slate-400"
+            }`}
+          >
+            매도
+          </button>
+        </div>
+
+        <input
+          type="number"
+          min={1}
+          value={amount}
+          onChange={(e) => setAmount(Math.max(1, Number(e.target.value) || 1))}
+          placeholder="골드 수량"
+          aria-label="골드 수량"
+          className="rounded-lg border border-obsidian-700 bg-obsidian-900 px-3 py-2 text-xs text-slate-100 tabular-nums sm:col-span-2"
+        />
+
+        <input
+          type="number"
+          min={1}
+          value={unitPrice}
+          onChange={(e) =>
+            setUnitPrice(Math.max(1, Number(e.target.value) || 1))
+          }
+          placeholder="1골드당 실버"
+          aria-label="1골드당 실버 단가"
+          className="rounded-lg border border-obsidian-700 bg-obsidian-900 px-3 py-2 text-xs text-slate-100 tabular-nums sm:col-span-3"
+        />
+
+        <input
+          type="text"
+          value={memo}
+          onChange={(e) => setMemo(e.target.value)}
+          placeholder="메모 (예: 프리미엄용 분할 매수)"
+          aria-label="거래 메모"
+          className="rounded-lg border border-obsidian-700 bg-obsidian-900 px-3 py-2 text-xs text-slate-100 sm:col-span-3"
+        />
+
+        <button
+          type="submit"
+          className="btn-forge inline-flex items-center justify-center gap-1 py-2 text-xs sm:col-span-2"
+        >
+          <Plus className="h-3.5 w-3.5" />
+          거래 추가
+        </button>
+      </form>
+
+      {/* Trade History */}
+      {trades.length === 0 ? (
+        <p className="py-4 text-center text-xs text-slate-500">
+          아직 등록된 골드 거래 내역이 없습니다. 위 폼에서 첫 매수 기록을 추가해
+          보세요.
+        </p>
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs">
+            <thead>
+              <tr className="border-b border-obsidian-700 text-slate-400">
+                <th className="py-2 pr-3">날짜</th>
+                <th className="py-2 pr-3">구분</th>
+                <th className="py-2 pr-3 text-right">수량</th>
+                <th className="py-2 pr-3 text-right">단가</th>
+                <th className="py-2 pr-3 text-right">총액</th>
+                <th className="py-2 pr-3">메모</th>
+                <th className="py-2 text-right">삭제</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-obsidian-800 tabular-nums">
+              {trades.map((t) => (
+                <tr key={t.id} className="hover:bg-obsidian-900/50">
+                  <td className="py-2.5 pr-3 text-slate-400">{t.date}</td>
+                  <td className="py-2.5 pr-3">
+                    <span
+                      className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
+                        t.type === "buy"
+                          ? "bg-jade-500/20 text-jade-300"
+                          : "bg-crimson-500/20 text-crimson-300"
+                      }`}
+                    >
+                      {t.type === "buy" ? "매수" : "매도"}
+                    </span>
+                  </td>
+                  <td className="py-2.5 pr-3 text-right font-bold text-slate-100">
+                    {t.amount.toLocaleString("ko-KR")} G
+                  </td>
+                  <td className="py-2.5 pr-3 text-right text-slate-200">
+                    {t.unitPrice.toLocaleString("ko-KR")}
+                  </td>
+                  <td className="py-2.5 pr-3 text-right font-semibold text-amberforge-300">
+                    {(t.amount * t.unitPrice).toLocaleString("ko-KR")} 실버
+                  </td>
+                  <td className="py-2.5 pr-3 text-slate-400">
+                    {t.memo || "—"}
+                  </td>
+                  <td className="py-2.5 text-right">
+                    <button
+                      type="button"
+                      aria-label="거래 삭제"
+                      onClick={() =>
+                        setTrades((prev) => prev.filter((x) => x.id !== t.id))
+                      }
+                      className="rounded p-1 text-slate-500 hover:bg-obsidian-800 hover:text-crimson-400"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  );
 }
 
 function GoldChart({ points }: { points: GoldPricePoint[] }) {
@@ -324,61 +660,26 @@ function GoldChart({ points }: { points: GoldPricePoint[] }) {
   );
 }
 
+const TABS: Array<{ id: EconomyTab; label: string; icon: typeof Calculator }> = [
+  { id: "refine", label: "제련 계산기", icon: Calculator },
+  { id: "chain", label: "제련 체인 (T4→T8)", icon: Layers },
+  { id: "craft", label: "제작 계산기", icon: Hammer },
+  { id: "enchant", label: "인챈트 손익", icon: Sparkles },
+  { id: "island", label: "섬 플래너", icon: Sprout },
+  { id: "hideout", label: "은신처 RRR · 도시 보너스", icon: Shield },
+  { id: "gold", label: "골드 · 포트폴리오", icon: TrendingUp },
+];
+
 export function MarketExplorer({
   initialRegion,
-  initialItem,
-  initialSnapshot,
   initialGold,
 }: {
   initialRegion: AlbionRegion;
-  initialItem: string;
-  initialSnapshot: ItemMarketSnapshot | null;
   initialGold: GoldPricePoint[];
 }) {
-  const [tab, setTab] = useState<"prices" | "gold" | "refine" | "craft">("prices");
+  const [tab, setTab] = useState<EconomyTab>("refine");
   const [region, setRegion] = useState<AlbionRegion>(initialRegion);
-  const [itemId, setItemId] = useState(initialItem);
-  const [tier, setTier] = useState(() => {
-    const m = /^T(\d+)_/.exec(initialItem);
-    return m ? Number(m[1]) : 6;
-  });
-  const [enchant, setEnchant] = useState(() => {
-    const m = /@(\d+)$/.exec(initialItem);
-    return m ? Number(m[1]) : 0;
-  });
-  const [searchQuery, setSearchQuery] = useState("");
-  const [snapshot, setSnapshot] = useState<ItemMarketSnapshot | null>(
-    initialSnapshot,
-  );
   const [gold, setGold] = useState<GoldPricePoint[]>(initialGold);
-  const [loading, setLoading] = useState(false);
-
-  const matches = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    if (!q) return [];
-    return ALL_CATALOG.filter(
-      (c) =>
-        c.nameKo.toLowerCase().includes(q) ||
-        c.baseCode.toLowerCase().includes(q),
-    ).slice(0, 10);
-  }, [searchQuery]);
-
-  const loadPrice = useCallback(async (r: AlbionRegion, id: string) => {
-    setLoading(true);
-    try {
-      const res = await fetch(
-        `/api/market/prices?region=${r}&item=${encodeURIComponent(id)}`,
-        { cache: "no-store" },
-      );
-      const json = (await res.json()) as {
-        ok: boolean;
-        data?: ItemMarketSnapshot;
-      };
-      if (json.ok && json.data) setSnapshot(json.data);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
 
   const loadGold = useCallback(async (r: AlbionRegion) => {
     const res = await fetch(`/api/market/gold?region=${r}&count=168`, {
@@ -392,373 +693,93 @@ export function MarketExplorer({
   }, []);
 
   useEffect(() => {
-    if (
-      snapshot &&
-      snapshot.region === region &&
-      snapshot.itemId === itemId
-    ) {
-      return;
-    }
-    void loadPrice(region, itemId);
-  }, [region, itemId, snapshot, loadPrice]);
-
-  useEffect(() => {
     if (tab === "gold") {
       void loadGold(region);
     }
   }, [tab, region, loadGold]);
 
-  function selectCatalogItem(item: CatalogItem) {
-    const base = item.fixedTier ? item.baseCode : `T${tier}_${item.baseCode}`;
-    const full = enchant > 0 && !item.fixedTier ? `${base}@${enchant}` : base;
-    setItemId(full);
-    setSearchQuery("");
-  }
-
-  function applyTierEnchant(newTier: number, newEnchant: number) {
-    setTier(newTier);
-    setEnchant(newEnchant);
-    const stripped = itemId.split("@")[0].replace(/^T\d+_/, "");
-    const nextId =
-      newEnchant > 0 ? `T${newTier}_${stripped}@${newEnchant}` : `T${newTier}_${stripped}`;
-    setItemId(nextId);
-  }
-
-  const currentName = useMemo(() => {
-    const stripped = itemId.split("@")[0].replace(/^T\d+_/, "");
-    const found = ALL_CATALOG.find(
-      (c) => c.baseCode === stripped || c.baseCode === itemId.split("@")[0],
-    );
-    return found ? `${tier}.${enchant} ${found.nameKo}` : itemId;
-  }, [itemId, tier, enchant]);
+  const latestGoldPrice =
+    gold.length > 0 ? gold[gold.length - 1].price : 0;
 
   return (
     <div className="space-y-6">
       <section className="frontier battle-hero">
         <p className="text-xs tracking-[.22em] text-amberforge-400">
-          ALBION · MARKET &amp; CRAFTING
+          ALBION · ECONOMY &amp; CALCULATORS
         </p>
         <h1 className="my-3 text-3xl font-extrabold text-slate-50">
-          실시간 시세 · 골드 · 제작 계산기
+          알비온 경제 · 제작 · 섬 · 골드 계산기
         </h1>
         <p className="max-w-2xl text-sm leading-relaxed text-slate-200">
-          Albion Online Data Project(AODP) 기반 도시별 실시간 시세 비교, 암시장
-          차익 확인, 골드 시세 추이, 제련·제작 반환율(RRR) 수익 계산기를
-          한국어로 제공합니다.
+          부정확한 외부 아이템 시세 대신 공식 레시피·반환율(RRR)·고정 수량을
+          기반으로 제련, T4→T8 제련 체인, 제작, 인챈트 업그레이드, 개인 섬(농사·노동자),
+          블랙존 은신처 RRR, 그리고 실시간 골드 시세·포트폴리오를 제공합니다.
         </p>
       </section>
 
-      {/* Tabs + Region Selector */}
+      {/* Tabs + Region Selector (only relevant for Gold) */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-obsidian-800 pb-3">
         <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={() => setTab("prices")}
-            className={`inline-flex items-center gap-2 rounded-xl border px-4 py-2 text-sm font-bold transition ${
-              tab === "prices"
-                ? "border-amberforge-400 bg-amberforge-500/20 text-amberforge-300"
-                : "border-obsidian-700 bg-obsidian-950 text-slate-300"
-            }`}
-          >
-            <Coins className="h-4 w-4" />
-            도시별 시세 비교
-          </button>
-          <button
-            type="button"
-            onClick={() => setTab("gold")}
-            className={`inline-flex items-center gap-2 rounded-xl border px-4 py-2 text-sm font-bold transition ${
-              tab === "gold"
-                ? "border-amberforge-400 bg-amberforge-500/20 text-amberforge-300"
-                : "border-obsidian-700 bg-obsidian-950 text-slate-300"
-            }`}
-          >
-            <TrendingUp className="h-4 w-4" />
-            골드 시세 추이
-          </button>
-          <button
-            type="button"
-            onClick={() => setTab("refine")}
-            className={`inline-flex items-center gap-2 rounded-xl border px-4 py-2 text-sm font-bold transition ${
-              tab === "refine"
-                ? "border-amberforge-400 bg-amberforge-500/20 text-amberforge-300"
-                : "border-obsidian-700 bg-obsidian-950 text-slate-300"
-            }`}
-          >
-            <Calculator className="h-4 w-4" />
-            제련 계산기
-          </button>
-          <button
-            type="button"
-            onClick={() => setTab("craft")}
-            className={`inline-flex items-center gap-2 rounded-xl border px-4 py-2 text-sm font-bold transition ${
-              tab === "craft"
-                ? "border-amberforge-400 bg-amberforge-500/20 text-amberforge-300"
-                : "border-obsidian-700 bg-obsidian-950 text-slate-300"
-            }`}
-          >
-            <Hammer className="h-4 w-4" />
-            제작 계산기
-          </button>
+          {TABS.map((t) => {
+            const Icon = t.icon;
+            return (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setTab(t.id)}
+                className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-bold transition sm:text-sm ${
+                  tab === t.id
+                    ? "border-amberforge-400 bg-amberforge-500/20 text-amberforge-300"
+                    : "border-obsidian-700 bg-obsidian-950 text-slate-300 hover:border-obsidian-500"
+                }`}
+              >
+                <Icon className="h-4 w-4" />
+                {t.label}
+              </button>
+            );
+          })}
         </div>
 
-        <div className="flex items-center gap-1.5">
-          <Globe2 className="h-4 w-4 text-amberforge-400" />
-          {(
-            [
-              ["asia", "아시아"],
-              ["europe", "유럽"],
-              ["americas", "아메리카"],
-            ] as const
-          ).map(([id, label]) => (
-            <button
-              key={id}
-              type="button"
-              onClick={() => setRegion(id)}
-              className={`rounded-lg border px-3 py-1.5 text-xs font-semibold ${
-                region === id
-                  ? "border-amberforge-400 bg-amberforge-500/20 text-amberforge-300"
-                  : "border-obsidian-700 bg-obsidian-950 text-slate-300"
-              }`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+        {tab === "gold" && (
+          <div className="flex items-center gap-1.5">
+            <Globe2 className="h-4 w-4 text-amberforge-400" />
+            {(
+              [
+                ["asia", "아시아"],
+                ["europe", "유럽"],
+                ["americas", "아메리카"],
+              ] as const
+            ).map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                onClick={() => setRegion(id)}
+                className={`rounded-lg border px-3 py-1.5 text-xs font-semibold ${
+                  region === id
+                    ? "border-amberforge-400 bg-amberforge-500/20 text-amberforge-300"
+                    : "border-obsidian-700 bg-obsidian-950 text-slate-300"
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
-      {tab === "prices" && (
-        <div className="space-y-5">
-          {/* Search & Tier Controls */}
-          <section className="panel-surface space-y-4 p-4 sm:p-5">
-            <div className="flex flex-wrap items-center gap-3">
-              <div className="relative min-w-[240px] flex-1">
-                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                <input
-                  type="search"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="한글 아이템명 검색 (예: 배틀액스, 카빙 소드, 판자, 소고기 스튜)"
-                  className="w-full rounded-lg border border-obsidian-700 bg-obsidian-950 py-2 pl-9 pr-3 text-sm text-slate-100 placeholder:text-slate-500 focus:border-amberforge-400 focus:outline-none"
-                />
-                {matches.length > 0 && (
-                  <div className="absolute z-20 mt-1 w-full rounded-lg border border-obsidian-700 bg-obsidian-950 shadow-xl">
-                    {matches.map((m) => (
-                      <button
-                        key={m.baseCode}
-                        type="button"
-                        onClick={() => selectCatalogItem(m)}
-                        className="flex w-full items-center justify-between px-3 py-2 text-left text-xs text-slate-200 hover:bg-obsidian-800"
-                      >
-                        <span className="font-semibold">{m.nameKo}</span>
-                        <span className="font-mono text-[10px] text-slate-500">
-                          {m.baseCode}
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              <select
-                aria-label="티어"
-                value={tier}
-                onChange={(e) => applyTierEnchant(Number(e.target.value), enchant)}
-                className="rounded-lg border border-obsidian-700 bg-obsidian-950 px-3 py-2 text-xs text-slate-100"
-              >
-                {[4, 5, 6, 7, 8].map((t) => (
-                  <option key={t} value={t}>
-                    T{t} 티어
-                  </option>
-                ))}
-              </select>
-
-              <select
-                aria-label="인챈트"
-                value={enchant}
-                onChange={(e) => applyTierEnchant(tier, Number(e.target.value))}
-                className="rounded-lg border border-obsidian-700 bg-obsidian-950 px-3 py-2 text-xs text-slate-100"
-              >
-                {[0, 1, 2, 3, 4].map((en) => (
-                  <option key={en} value={en}>
-                    .{en} 인챈트
-                  </option>
-                ))}
-              </select>
-
-              <button
-                type="button"
-                onClick={() => void loadPrice(region, itemId)}
-                disabled={loading}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-obsidian-700 bg-obsidian-950 px-3 py-2 text-xs text-slate-300 hover:border-amberforge-400"
-              >
-                <RefreshCw
-                  className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`}
-                />
-                갱신
-              </button>
-            </div>
-
-            <div className="flex flex-wrap gap-1.5">
-              {POPULAR_ITEMS.map((p) => (
-                <button
-                  key={p.itemId}
-                  type="button"
-                  onClick={() => {
-                    setItemId(p.itemId);
-                    const m = /^T(\d+)_/.exec(p.itemId);
-                    if (m) setTier(Number(m[1]));
-                    setEnchant(0);
-                  }}
-                  className={`rounded-md border px-2.5 py-1 text-[11px] font-medium transition ${
-                    itemId === p.itemId
-                      ? "border-amberforge-400 bg-amberforge-500/20 text-amberforge-300"
-                      : "border-obsidian-800 bg-obsidian-950 text-slate-400 hover:text-slate-200"
-                  }`}
-                >
-                  {p.label}
-                </button>
-              ))}
-            </div>
-          </section>
-
-          {/* Selected Item Summary */}
-          <section className="panel-surface space-y-4 p-5">
-            <div className="flex flex-wrap items-center gap-4">
-              <Image
-                unoptimized
-                src={`https://render.albiononline.com/v1/item/${itemId}.png?size=96`}
-                alt={currentName}
-                width={56}
-                height={56}
-                className="rounded-xl border border-obsidian-700 bg-obsidian-950"
-              />
-              <div>
-                <h2 className="text-xl font-extrabold text-slate-50">
-                  {currentName}
-                </h2>
-                <p className="font-mono text-xs text-slate-400">{itemId}</p>
-              </div>
-              {snapshot?.lowestSell && (
-                <div className="ml-auto flex flex-wrap gap-3 text-xs">
-                  <div className="rounded-lg border border-jade-500/30 bg-jade-500/10 px-3 py-2">
-                    <p className="text-slate-400">최저 판매가</p>
-                    <p className="font-bold text-jade-400 tabular-nums">
-                      {snapshot.lowestSell.cityKo} ·{" "}
-                      {formatSilver(snapshot.lowestSell.price)}
-                    </p>
-                  </div>
-                  {snapshot.highestBuy && (
-                    <div className="rounded-lg border border-amberforge-500/30 bg-amberforge-500/10 px-3 py-2">
-                      <p className="text-slate-400">최고 구매 오더</p>
-                      <p className="font-bold text-amberforge-300 tabular-nums">
-                        {snapshot.highestBuy.cityKo} ·{" "}
-                        {formatSilver(snapshot.highestBuy.price)}
-                      </p>
-                    </div>
-                  )}
-                  {snapshot.arbitrageProfit && snapshot.arbitrageProfit > 0 && (
-                    <div className="rounded-lg border border-sky-500/30 bg-sky-500/10 px-3 py-2">
-                      <p className="text-slate-400">세후 예상 차익</p>
-                      <p className="font-bold text-sky-300 tabular-nums">
-                        +{formatSilver(snapshot.arbitrageProfit)}
-                      </p>
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
-
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead>
-                  <tr className="border-b border-obsidian-700 text-slate-400">
-                    <th className="py-2.5 pr-4">도시</th>
-                    <th className="py-2.5 pr-4 text-right">최저 판매가 (즉시 구매)</th>
-                    <th className="py-2.5 pr-4 text-right">판매 갱신</th>
-                    <th className="py-2.5 pr-4 text-right">최고 구매가 (즉시 판매)</th>
-                    <th className="py-2.5 text-right">구매 갱신</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-obsidian-800">
-                  {(snapshot?.cities ?? []).map((c) => {
-                    const isCheapest =
-                      snapshot?.lowestSell?.city === c.city &&
-                      c.sellPriceMin > 0;
-                    const isBestBuy =
-                      snapshot?.highestBuy?.city === c.city &&
-                      c.buyPriceMax > 0;
-                    return (
-                      <tr key={c.city} className="hover:bg-obsidian-900/50">
-                        <td className="py-3 pr-4 font-semibold text-slate-100">
-                          {c.cityKo}
-                          {c.city === "Black Market" && (
-                            <span className="ml-1.5 rounded bg-crimson-500/20 px-1.5 py-0.5 text-[10px] text-crimson-300">
-                              암시장
-                            </span>
-                          )}
-                        </td>
-                        <td
-                          className={`py-3 pr-4 text-right font-bold tabular-nums ${
-                            isCheapest ? "text-jade-400" : "text-slate-200"
-                          }`}
-                        >
-                          {formatSilver(c.sellPriceMin)}
-                        </td>
-                        <td className="py-3 pr-4 text-right text-slate-400">
-                          {formatAge(c.sellDate)}
-                        </td>
-                        <td
-                          className={`py-3 pr-4 text-right font-bold tabular-nums ${
-                            isBestBuy ? "text-amberforge-300" : "text-slate-200"
-                          }`}
-                        >
-                          {formatSilver(c.buyPriceMax)}
-                        </td>
-                        <td className="py-3 text-right text-slate-400">
-                          {formatAge(c.buyDate)}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </section>
-        </div>
-      )}
-
+      {tab === "refine" && <RefiningCalculator />}
+      {tab === "chain" && <RefiningChainCalculator />}
+      {tab === "craft" && <CraftingCalculator />}
+      {tab === "enchant" && <EnchantCalculator />}
+      {tab === "island" && <IslandPlanner />}
+      {tab === "hideout" && <HideoutBonusPanel />}
       {tab === "gold" && (
-        <section className="panel-surface p-5">
-          <GoldChart points={gold} />
-        </section>
-      )}
-
-      {tab === "refine" && (
-        <RefiningCalculator
-          region={region}
-          onCompareCityPrice={(refinedId) => {
-            setItemId(refinedId);
-            const m = /^T(\d+)_/.exec(refinedId);
-            if (m) setTier(Number(m[1]));
-            const em = /@(\d+)$/.exec(refinedId);
-            setEnchant(em ? Number(em[1]) : 0);
-            setTab("prices");
-          }}
-        />
-      )}
-
-      {tab === "craft" && (
-        <CraftingCalculator
-          region={region}
-          onCompareCityPrice={(craftedId) => {
-            setItemId(craftedId);
-            const m = /^T(\d+)_/.exec(craftedId);
-            if (m) setTier(Number(m[1]));
-            const em = /@(\d+)$/.exec(craftedId);
-            setEnchant(em ? Number(em[1]) : 0);
-            setTab("prices");
-          }}
-        />
+        <div className="space-y-6">
+          <section className="panel-surface p-5">
+            <GoldChart points={gold} />
+          </section>
+          <GoldPortfolio currentGoldPrice={latestGoldPrice} />
+        </div>
       )}
     </div>
   );
