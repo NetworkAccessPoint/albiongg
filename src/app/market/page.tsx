@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { MarketExplorer } from "@/components/market-explorer";
-import { getGoldHistory } from "@/lib/albion/market";
 import type { AlbionRegion } from "@/lib/albion/types";
 
 export const dynamic = "force-dynamic";
@@ -24,7 +23,5 @@ export default async function MarketPage({
       ? (sp.region as AlbionRegion)
       : "asia";
 
-  const gold = await getGoldHistory(region, 168).catch(() => []);
-
-  return <MarketExplorer initialRegion={region} initialGold={gold} />;
+  return <MarketExplorer initialRegion={region} />;
 }

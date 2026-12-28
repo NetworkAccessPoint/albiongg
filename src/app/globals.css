@@ -929,3 +929,39 @@ dialog.panel-surface::after {
 .item-palette input {
   font-size: 16px;
 }
+
+.market-summary { top: 57px; }
+@media (min-width: 1024px) {
+  .market-summary { top: 71px; }
+}
+#market-tools { scroll-margin-top: 5rem; }
+.market-tools :is([id$="-result"], #city-bonuses, #portfolio, input, select, button) {
+  scroll-margin-top: 9rem;
+}
+.market-tools .grid > * { min-width: 0; }
+.market-summary output { overflow-wrap: anywhere; }
+@media (max-width: 767px) {
+  .market-tools .frontier.build-banner { gap: 4px; padding: 12px 0 20px; }
+  .market-tools .frontier p { margin: 0; font-size: 12px; }
+  .market-tools .panel-surface { padding: 12px; }
+  .market-tools :is(input, select) { font-size: 16px; max-width: 100%; }
+  .market-table, .market-table tbody { display: block; width: 100%; }
+  .market-table thead { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+  .market-table tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    padding: 14px 0;
+  }
+  .market-table tbody td { padding: 0; text-align: left; white-space: normal; overflow-wrap: anywhere; }
+  .market-table td:first-child { grid-column: 1 / -1; }
+  .market-table tr:has(td:nth-child(4):last-child) td:first-child { grid-column: auto; }
+  .market-table td:not(:first-child)::before {
+    content: attr(data-label);
+    display: block;
+    color: #94a3b8;
+    font-size: 11px;
+    margin-bottom: 4px;
+  }
+  .market-table td input { width: 100%; }
+}

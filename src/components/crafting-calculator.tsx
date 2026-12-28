@@ -1,5 +1,7 @@
 "use client";
 
+import { CalculationSummary } from "./calculation-summary";
+
 import Image from "next/image";
 import { useMemo, useState } from "react";
 import {
@@ -9,7 +11,6 @@ import {
   Hammer,
   RotateCcw,
   Search,
-  Sparkles,
 } from "lucide-react";
 
 type CraftCategory = "all" | "weapon" | "armor" | "head" | "shoes" | "offhand" | "bag";
@@ -625,17 +626,8 @@ export function CraftingCalculator() {
   return (
     <div className="space-y-5">
       {/* Top Action Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-obsidian-700 bg-obsidian-950/70 px-4 py-3">
-        <div className="flex flex-wrap items-center gap-2 text-xs text-slate-300">
-          <Sparkles className="h-4 w-4 text-amberforge-400" />
-          <span>
-            제작할 장비·티어·인챈트를 고르고 인게임 재료·판매 단가를 입력하면{" "}
-            <strong className="text-amberforge-300">
-              RRR · 아티팩트 · 일지 · 집중 수익
-            </strong>
-            이 즉시 계산됩니다.
-          </span>
-        </div>
+      <div className="flex items-center justify-between gap-2">
+        <p className="min-w-0 flex-1 text-xs text-slate-300">장비와 거래소 단가를 선택하세요.</p>
         <button
           type="button"
           onClick={() => {
@@ -652,6 +644,7 @@ export function CraftingCalculator() {
         </button>
       </div>
 
+      <CalculationSummary label="제작 순이익" value={calc.netProfit} target="craft-result" />
       <div className="grid gap-5 lg:grid-cols-12">
         {/* LEFT COLUMN */}
         <div className="space-y-5 lg:col-span-7">
@@ -767,7 +760,7 @@ export function CraftingCalculator() {
                   <input
                     type="number"
                     min={1}
-                    value={initialQty}
+                    aria-label="최초 제작 수량" value={initialQty}
                     onChange={(e) =>
                       setInitialQty(Math.max(1, Number(e.target.value) || 1))
                     }
@@ -824,7 +817,7 @@ export function CraftingCalculator() {
               ② 제작 재료
             </h2>
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
+              <table className="market-table w-full text-left text-xs">
                 <thead>
                   <tr className="border-b border-obsidian-700 text-slate-400">
                     <th className="py-2 pr-3">재료</th>
@@ -841,7 +834,7 @@ export function CraftingCalculator() {
                     const price = matPrices[m.code] ?? 0;
                     return (
                       <tr key={m.code}>
-                        <td className="py-3 pr-3">
+                        <td data-label="재료" className="py-3 pr-3">
                           <div className="flex items-center gap-2">
                             <Image
                               unoptimized
@@ -856,17 +849,17 @@ export function CraftingCalculator() {
                             </span>
                           </div>
                         </td>
-                        <td className="py-3 pr-3 text-right tabular-nums text-slate-300">
+                        <td data-label="개당" className="py-3 pr-3 text-right tabular-nums text-slate-300">
                           {m.qty}
                         </td>
-                        <td className="py-3 pr-3 text-right tabular-nums text-slate-200">
+                        <td data-label="최초 필요량" className="py-3 pr-3 text-right tabular-nums text-slate-200">
                           {formatNum(totalQty)}
                         </td>
-                        <td className="py-3 pr-3 text-right">
+                        <td data-label="구매 단가" className="py-3 pr-3 text-right">
                           <input
                             type="number"
                             min={0}
-                            value={price}
+                            aria-label={m.name+" 구매 단가"} value={price}
                             onChange={(e) =>
                               setMatPrices((prev) => ({
                                 ...prev,
@@ -879,7 +872,7 @@ export function CraftingCalculator() {
                             className="w-24 rounded-md border border-obsidian-700 bg-obsidian-950 px-2 py-1 text-right text-xs text-slate-100 tabular-nums"
                           />
                         </td>
-                        <td className="py-3 text-right font-bold text-slate-100 tabular-nums">
+                        <td data-label="비용" className="py-3 text-right font-bold text-slate-100 tabular-nums">
                           {formatNum(totalQty * price)}
                         </td>
                       </tr>
@@ -887,18 +880,18 @@ export function CraftingCalculator() {
                   })}
                   {recipe.hasArtifact && (
                     <tr>
-                      <td className="py-3 pr-3 font-semibold text-amberforge-300">
+                      <td data-label="재료" className="py-3 pr-3 font-semibold text-amberforge-300">
                         ★ 아티팩트 (반환 제외 · 총 생산량 기준)
                       </td>
-                      <td className="py-3 pr-3 text-right text-slate-300">1</td>
-                      <td className="py-3 pr-3 text-right tabular-nums text-amberforge-300">
+                      <td data-label="개당" className="py-3 pr-3 text-right text-slate-300">1</td>
+                      <td data-label="최초 필요량" className="py-3 pr-3 text-right tabular-nums text-amberforge-300">
                         {formatNum(calc.totalOutput)}
                       </td>
-                      <td className="py-3 pr-3 text-right">
+                      <td data-label="구매 단가" className="py-3 pr-3 text-right">
                         <input
                           type="number"
                           min={0}
-                          value={artifactPrice}
+                          aria-label="아티팩트 구매 단가" value={artifactPrice}
                           onChange={(e) =>
                             setArtifactPrice(
                               Math.max(0, Number(e.target.value) || 0),
@@ -907,7 +900,7 @@ export function CraftingCalculator() {
                           className="w-24 rounded-md border border-amberforge-500/40 bg-obsidian-950 px-2 py-1 text-right text-xs text-slate-100 tabular-nums"
                         />
                       </td>
-                      <td className="py-3 text-right font-bold text-amberforge-300 tabular-nums">
+                      <td data-label="비용" className="py-3 text-right font-bold text-amberforge-300 tabular-nums">
                         {formatNum(calc.totalArtifactCost)}
                       </td>
                     </tr>
@@ -1009,7 +1002,7 @@ export function CraftingCalculator() {
                 <input
                   type="number"
                   min={0}
-                  value={sellUnitPrice}
+                  aria-label="제작 판매 단가" value={sellUnitPrice}
                   onChange={(e) =>
                     setSellUnitPrice(Math.max(0, Number(e.target.value) || 0))
                   }
@@ -1291,7 +1284,7 @@ export function CraftingCalculator() {
           </section>
 
           {/* 제작 결과 */}
-          <section className="panel-surface space-y-4 p-5">
+          <section id="craft-result" className="panel-surface space-y-4 p-5">
             <h2 className="flex items-center gap-2 text-sm font-extrabold text-slate-100">
               <Coins className="h-4 w-4 text-amberforge-400" />
               제작 결과

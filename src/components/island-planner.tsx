@@ -1,5 +1,7 @@
 "use client";
 
+import { CalculationSummary } from "./calculation-summary";
+
 import { useMemo, useState } from "react";
 import { Flame, Home, Sprout, Users } from "lucide-react";
 
@@ -163,7 +165,7 @@ export function IslandPlanner() {
         <div className="flex gap-2">
           <button
             type="button"
-            onClick={() => setSubTab("farming")}
+            aria-pressed={subTab==="farming"} onClick={() => setSubTab("farming")}
             className={`inline-flex items-center gap-1.5 rounded-lg border px-3.5 py-2 text-xs font-bold ${
               subTab === "farming"
                 ? "border-amberforge-400 bg-amberforge-500/20 text-amberforge-300"
@@ -171,11 +173,11 @@ export function IslandPlanner() {
             }`}
           >
             <Sprout className="h-3.5 w-3.5" />
-            농사 · 약초 플래너
+            농사·약초
           </button>
           <button
             type="button"
-            onClick={() => setSubTab("laborer")}
+            aria-pressed={subTab==="laborer"} onClick={() => setSubTab("laborer")}
             className={`inline-flex items-center gap-1.5 rounded-lg border px-3.5 py-2 text-xs font-bold ${
               subTab === "laborer"
                 ? "border-amberforge-400 bg-amberforge-500/20 text-amberforge-300"
@@ -183,14 +185,11 @@ export function IslandPlanner() {
             }`}
           >
             <Users className="h-3.5 w-3.5" />
-            노동자 (일지) 수익 계산기
+            노동자·일지
           </button>
         </div>
-        <span className="text-xs text-slate-400">
-          개인 섬 업그레이드 회수 기간(ROI) 및 일일/월간 패시브 수익 계산
-        </span>
       </div>
-
+      <CalculationSummary label={subTab === "farming" ? "농사 일일 순수익" : "노동자 순수익 · 22시간"} value={subTab === "farming" ? farmCalc.dailyProfit : laborerCalc.dailyProfit} target="island-result" />
       {subTab === "farming" && (
         <div className="grid gap-5 lg:grid-cols-12">
           <div className="space-y-5 lg:col-span-7">
@@ -356,7 +355,7 @@ export function IslandPlanner() {
 
           {/* RIGHT: Farming Summary */}
           <div className="space-y-5 lg:col-span-5">
-            <section className="panel-surface space-y-4 p-5">
+            <section id="island-result" className="panel-surface space-y-4 p-5">
               <h2 className="text-sm font-extrabold text-slate-100">
                 농사 수익 요약 (총 {farmCalc.totalPlots}농지 · {farmCalc.totalTiles}칸)
               </h2>
@@ -575,7 +574,7 @@ export function IslandPlanner() {
             </div>
           </section>
 
-          <section className="panel-surface space-y-4 p-5 lg:col-span-5">
+          <section id="island-result" className="panel-surface space-y-4 p-5 lg:col-span-5">
             <h2 className="text-sm font-extrabold text-slate-100">
               노동자 수익 요약 (총 {laborerCalc.totalLaborers}명)
             </h2>

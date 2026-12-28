@@ -1,8 +1,10 @@
 "use client";
 
+import { CalculationSummary } from "./calculation-summary";
+
 import Image from "next/image";
 import { useMemo, useState } from "react";
-import { ArrowRight, Coins, RotateCcw, Sparkles } from "lucide-react";
+import { ArrowRight, Coins, RotateCcw } from "lucide-react";
 
 interface SlotSpec {
   id: string;
@@ -165,18 +167,8 @@ export function EnchantCalculator() {
   return (
     <div className="space-y-5">
       {/* Top Info Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-obsidian-700 bg-obsidian-950/70 px-4 py-3">
-        <div className="flex flex-wrap items-center gap-2 text-xs text-slate-300">
-          <Sparkles className="h-4 w-4 text-amberforge-400" />
-          <span>
-            고정된 알비온 인챈트 재료 수량(양손 384 · 한손 288 · 갑옷 192 ·
-            머리/신발/보조 96)으로{" "}
-            <strong className="text-amberforge-300">
-              직접 인챈트 vs 완제품 구매
-            </strong>{" "}
-            손익을 즉시 비교합니다.
-          </span>
-        </div>
+      <div className="flex items-center justify-between gap-2">
+        <p className="min-w-0 flex-1 text-xs text-slate-300">직접 강화와 완제품 구매 비용을 비교합니다.</p>
         <button
           type="button"
           onClick={handleReset}
@@ -187,6 +179,7 @@ export function EnchantCalculator() {
         </button>
       </div>
 
+      <CalculationSummary label={purpose==="self"?"총 절약 금액":"세후 순이익"} value={calc.primaryTotal} target="enchant-result" />
       <div className="grid gap-5 lg:grid-cols-12">
         {/* LEFT: Inputs */}
         <div className="space-y-5 lg:col-span-7">
@@ -329,7 +322,7 @@ export function EnchantCalculator() {
 
             {/* Rune / Soul / Relic table */}
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
+              <table className="market-table w-full text-left text-xs">
                 <thead>
                   <tr className="border-b border-obsidian-700 text-slate-400">
                     <th className="py-2 pr-3">인챈트 재료</th>
@@ -369,7 +362,7 @@ export function EnchantCalculator() {
                       key={row.code}
                       className={row.active ? "" : "opacity-35"}
                     >
-                      <td className="py-2.5 pr-3">
+                      <td data-label="인챈트 재료" className="py-2.5 pr-3">
                         <div className="flex items-center gap-2">
                           <Image
                             unoptimized
@@ -384,15 +377,15 @@ export function EnchantCalculator() {
                           </span>
                         </div>
                       </td>
-                      <td className="py-2.5 pr-3 text-right tabular-nums text-slate-300">
+                      <td data-label="필요 수량" className="py-2.5 pr-3 text-right tabular-nums text-slate-300">
                         {row.active ? fmt(calc.perStep) : "—"}
                       </td>
-                      <td className="py-2.5 pr-3 text-right">
+                      <td data-label="개당 단가" className="py-2.5 pr-3 text-right">
                         <input
                           type="number"
                           min={0}
                           disabled={!row.active}
-                          value={row.price}
+                          aria-label={row.name+" 단가"} value={row.price}
                           onChange={(e) =>
                             row.setPrice(
                               Math.max(0, Number(e.target.value) || 0),
@@ -401,7 +394,7 @@ export function EnchantCalculator() {
                           className="w-24 rounded-md border border-obsidian-700 bg-obsidian-950 px-2 py-1 text-right text-xs text-slate-100 tabular-nums disabled:opacity-40"
                         />
                       </td>
-                      <td className="py-2.5 text-right font-bold text-slate-100 tabular-nums">
+                      <td data-label="개당 재료비" className="py-2.5 text-right font-bold text-slate-100 tabular-nums">
                         {row.active ? `${fmt(row.cost)} 실버` : "—"}
                       </td>
                     </tr>
@@ -482,7 +475,7 @@ export function EnchantCalculator() {
             )}
           </section>
 
-          <section className="panel-surface space-y-4 p-5">
+          <section id="enchant-result" className="panel-surface space-y-4 p-5">
             <h2 className="flex items-center gap-2 text-sm font-extrabold text-slate-100">
               <Coins className="h-4 w-4 text-amberforge-400" />
               인챈트 손익 결과 (T{tier}.{transition.from}

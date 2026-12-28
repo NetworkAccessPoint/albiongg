@@ -1,8 +1,10 @@
 "use client";
 
+import { CalculationSummary } from "./calculation-summary";
+
 import Image from "next/image";
 import { useMemo, useState } from "react";
-import { Flame, Layers, RotateCcw, Trophy } from "lucide-react";
+import { Flame, RotateCcw, Trophy } from "lucide-react";
 
 type ResourceKey = "ore" | "wood" | "fiber" | "hide" | "stone";
 
@@ -160,17 +162,8 @@ export function RefiningChainCalculator() {
   return (
     <div className="space-y-5">
       {/* Top Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-obsidian-700 bg-obsidian-950/70 px-4 py-3">
-        <div className="flex flex-wrap items-center gap-2 text-xs text-slate-300">
-          <Layers className="h-4 w-4 text-amberforge-400" />
-          <span>
-            <strong className="text-amberforge-300">
-              T{startTier} → T8 연속 제련 체인
-            </strong>
-            : 하위 티어 정제 결과물을 다음 티어 재료로 이어서 제련했을 때 어느
-            티어에서 멈추고 판매하는 게 가장 이득인지 한눈에 비교합니다.
-          </span>
-        </div>
+      <div className="flex items-center justify-between gap-2">
+        <p className="min-w-0 flex-1 text-xs text-slate-300">T{startTier}부터 T8까지 누적 수익을 비교합니다.</p>
         <button
           type="button"
           onClick={handleReset}
@@ -181,6 +174,7 @@ export function RefiningChainCalculator() {
         </button>
       </div>
 
+      {bestProfitStep && <CalculationSummary label={`최적 T${bestProfitStep.tier} 누적 순이익`} value={bestProfitStep.cumulativeProfit} target="chain-result" />}
       {/* Controls */}
       <section className="panel-surface space-y-4 p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -348,7 +342,7 @@ export function RefiningChainCalculator() {
       {/* Best Stopping Tier Banner */}
       {bestProfitStep && (
         <div
-          className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border p-4 ${
+          id="chain-result" className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border p-4 ${
             bestProfitStep.cumulativeProfit >= 0
               ? "border-jade-500/40 bg-jade-500/10"
               : "border-crimson-500/40 bg-crimson-500/10"
@@ -411,7 +405,7 @@ export function RefiningChainCalculator() {
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
+          <table className="market-table w-full text-left text-xs">
             <thead>
               <tr className="border-b border-obsidian-700 text-slate-400">
                 <th className="py-2.5 pr-3">티어</th>
@@ -441,7 +435,7 @@ export function RefiningChainCalculator() {
                         : "hover:bg-obsidian-900/50"
                     }
                   >
-                    <td className="py-3 pr-3">
+                    <td data-label="티어" className="py-3 pr-3">
                       <div className="flex items-center gap-2">
                         <Image
                           unoptimized
@@ -463,10 +457,10 @@ export function RefiningChainCalculator() {
                         </div>
                       </div>
                     </td>
-                    <td className="py-3 pr-3 text-right text-slate-300">
+                    <td data-label="필요 원재료" className="py-3 pr-3 text-right text-slate-300">
                       {fmt(s.rawNeededQty)}개
                     </td>
-                    <td className="py-3 pr-3 text-right">
+                    <td data-label="원재료 단가" className="py-3 pr-3 text-right">
                       <input
                         type="number"
                         min={0}
@@ -481,10 +475,10 @@ export function RefiningChainCalculator() {
                         className="w-24 rounded-md border border-obsidian-700 bg-obsidian-950 px-2 py-1 text-right text-xs text-slate-100"
                       />
                     </td>
-                    <td className="py-3 pr-3 text-right font-semibold text-slate-200">
+                    <td data-label="생산량" className="py-3 pr-3 text-right font-semibold text-slate-200">
                       {fmt(s.outputQty)}개
                     </td>
-                    <td className="py-3 pr-3 text-right">
+                    <td data-label="정제재 판매가" className="py-3 pr-3 text-right">
                       <input
                         type="number"
                         min={0}
@@ -499,10 +493,10 @@ export function RefiningChainCalculator() {
                         className="w-24 rounded-md border border-obsidian-700 bg-obsidian-950 px-2 py-1 text-right text-xs text-amberforge-200"
                       />
                     </td>
-                    <td className="py-3 pr-3 text-right text-slate-300">
+                    <td data-label="누적 투자금" className="py-3 pr-3 text-right text-slate-300">
                       {fmt(s.cumulativeInvestment)}
                     </td>
-                    <td
+                    <td data-label="누적 순이익"
                       className={`py-3 pr-3 text-right font-extrabold ${
                         s.cumulativeProfit >= 0
                           ? "text-jade-400"
@@ -512,7 +506,7 @@ export function RefiningChainCalculator() {
                       {s.cumulativeProfit >= 0 ? "+" : ""}
                       {fmt(s.cumulativeProfit)}
                     </td>
-                    <td
+                    <td data-label="ROI"
                       className={`py-3 text-right font-bold ${
                         s.roi >= 0 ? "text-jade-400" : "text-crimson-400"
                       }`}

@@ -1,8 +1,10 @@
 "use client";
 
+import { CalculationSummary } from "./calculation-summary";
+
 import Image from "next/image";
 import { useMemo, useState } from "react";
-import { Calculator, Coins, Flame, Layers, RotateCcw, Sparkles } from "lucide-react";
+import { Calculator, Coins, Flame, Layers, RotateCcw } from "lucide-react";
 import { RefiningChainCalculator } from "./refining-chain-calculator";
 
 type ResourceKey = "ore" | "wood" | "fiber" | "hide" | "stone";
@@ -339,31 +341,31 @@ export function RefiningCalculator() {
   return (
     <div className="space-y-5">
       {/* Sub-mode Switcher: 단일 티어 vs 연속 제련 체인 */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-obsidian-700 bg-obsidian-950/70 px-4 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-1">
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
-            onClick={() => setMode("single")}
-            className={`inline-flex items-center gap-1.5 rounded-lg border px-3.5 py-2 text-xs font-bold transition ${
+            aria-pressed={mode === "single"} onClick={() => setMode("single")}
+            className={`inline-flex items-center gap-1.5 rounded-lg border px-2 py-2 text-xs font-bold transition ${
               mode === "single"
                 ? "border-amberforge-400 bg-amberforge-500/20 text-amberforge-300"
                 : "border-obsidian-700 bg-obsidian-900 text-slate-300 hover:border-obsidian-500"
             }`}
           >
             <Calculator className="h-3.5 w-3.5" />
-            단일 티어 제련
+            단일 제련
           </button>
           <button
             type="button"
-            onClick={() => setMode("chain")}
-            className={`inline-flex items-center gap-1.5 rounded-lg border px-3.5 py-2 text-xs font-bold transition ${
+            aria-pressed={mode === "chain"} onClick={() => setMode("chain")}
+            className={`inline-flex items-center gap-1.5 rounded-lg border px-2 py-2 text-xs font-bold transition ${
               mode === "chain"
                 ? "border-amberforge-400 bg-amberforge-500/20 text-amberforge-300"
                 : "border-obsidian-700 bg-obsidian-900 text-slate-300 hover:border-obsidian-500"
             }`}
           >
             <Layers className="h-3.5 w-3.5" />
-            제련 체인 (T4 → T8)
+            제련 체인
           </button>
         </div>
 
@@ -371,33 +373,17 @@ export function RefiningCalculator() {
           <button
             type="button"
             onClick={handleReset}
-            className="inline-flex items-center gap-1 rounded-lg border border-obsidian-700 bg-obsidian-900 px-3 py-2 text-xs text-slate-300 hover:border-slate-500"
+            className="inline-flex items-center gap-1 rounded-lg border border-obsidian-700 bg-obsidian-900 px-2 py-2 text-xs text-slate-300 hover:border-slate-500"
           >
             <RotateCcw className="h-3.5 w-3.5" />
             초기화
           </button>
-        ) : (
-          <span className="text-xs text-slate-400">
-            하위 티어 정제 결과물을 상위 티어로 이어서 제련할 때 최적 중단 티어 계산
-          </span>
-        )}
+        ) : null}
       </div>
-
-      {mode === "chain" ? (
-        <RefiningChainCalculator />
-      ) : (
+      <div hidden={mode !== "chain"}><RefiningChainCalculator /></div>
+      {mode === "single" && (
         <>
-          <div className="flex items-center gap-2 text-xs text-slate-400">
-            <Sparkles className="h-3.5 w-3.5 text-amberforge-400" />
-            <span>
-              인게임 거래소 단가를 입력하면{" "}
-              <strong className="text-amberforge-300">
-                반환율(RRR) · 재제련 · 집중 효율 · 세금
-              </strong>
-              을 반영한 정확한 순수익을 계산합니다.
-            </span>
-          </div>
-
+          <CalculationSummary label="제련 순이익" value={calc.netProfit} target="refine-result" />
           {/* Two-Column Refining Workspace */}
       <div className="grid gap-5 lg:grid-cols-12">
         {/* LEFT COLUMN: ①~④ */}
@@ -425,7 +411,7 @@ export function RefiningCalculator() {
                       setResourceKey(r.key);
                       if (!r.allowEnchant) setEnchant(0);
                     }}
-                    className={`rounded-lg border px-3.5 py-2 text-xs font-bold transition ${
+                    className={`rounded-lg border px-2 py-2 text-xs font-bold transition ${
                       resourceKey === r.key
                         ? "border-amberforge-400 bg-amberforge-500/20 text-amberforge-300"
                         : "border-obsidian-700 bg-obsidian-950 text-slate-300 hover:border-obsidian-500"
@@ -493,11 +479,11 @@ export function RefiningCalculator() {
                 <input
                   type="number"
                   min={1}
-                  value={initialQty}
+                  aria-label="최초 제련 수량" value={initialQty}
                   onChange={(e) =>
                     setInitialQty(Math.max(1, Number(e.target.value) || 1))
                   }
-                  className="w-32 rounded-lg border border-obsidian-700 bg-obsidian-950 px-3 py-2 text-sm font-bold text-slate-100 tabular-nums"
+                  className="min-w-0 w-24 flex-1 rounded-lg border border-obsidian-700 bg-obsidian-950 px-3 py-2 text-sm font-bold text-slate-100 tabular-nums"
                 />
                 {[10, 100, 1000].map((step) => (
                   <button
@@ -544,7 +530,7 @@ export function RefiningCalculator() {
               ② 제련 재료
             </h2>
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
+              <table className="market-table w-full text-left text-xs">
                 <thead>
                   <tr className="border-b border-obsidian-700 text-slate-400">
                     <th className="py-2 pr-3">재료</th>
@@ -556,7 +542,7 @@ export function RefiningCalculator() {
                 </thead>
                 <tbody className="divide-y divide-obsidian-800">
                   <tr>
-                    <td className="py-3 pr-3">
+                    <td data-label="재료" className="py-3 pr-3">
                       <div className="flex items-center gap-2">
                         <Image
                           unoptimized
@@ -571,13 +557,13 @@ export function RefiningCalculator() {
                         </span>
                       </div>
                     </td>
-                    <td className="py-3 pr-3 text-right tabular-nums text-slate-300">
+                    <td data-label="개당" className="py-3 pr-3 text-right tabular-nums text-slate-300">
                       {rawPerUnit}
                     </td>
-                    <td className="py-3 pr-3 text-right tabular-nums text-slate-200">
+                    <td data-label="최초 필요량" className="py-3 pr-3 text-right tabular-nums text-slate-200">
                       {formatNum(calc.rawTotalQty)}
                     </td>
-                    <td className="py-3 pr-3 text-right">
+                    <td data-label="구매 단가" className="py-3 pr-3 text-right">
                       <input
                         type="number"
                         min={0}
@@ -589,12 +575,12 @@ export function RefiningCalculator() {
                         className="w-24 rounded-md border border-obsidian-700 bg-obsidian-950 px-2 py-1 text-right text-xs text-slate-100 tabular-nums"
                       />
                     </td>
-                    <td className="py-3 text-right font-bold text-slate-100 tabular-nums">
+                    <td data-label="비용" className="py-3 text-right font-bold text-slate-100 tabular-nums">
                       {formatNum(calc.rawTotalCost)}
                     </td>
                   </tr>
                   <tr>
-                    <td className="py-3 pr-3">
+                    <td data-label="재료" className="py-3 pr-3">
                       <div className="flex items-center gap-2">
                         <Image
                           unoptimized
@@ -610,13 +596,13 @@ export function RefiningCalculator() {
                         </span>
                       </div>
                     </td>
-                    <td className="py-3 pr-3 text-right tabular-nums text-slate-300">
+                    <td data-label="개당" className="py-3 pr-3 text-right tabular-nums text-slate-300">
                       1
                     </td>
-                    <td className="py-3 pr-3 text-right tabular-nums text-slate-200">
+                    <td data-label="최초 필요량" className="py-3 pr-3 text-right tabular-nums text-slate-200">
                       {formatNum(calc.prevTotalQty)}
                     </td>
-                    <td className="py-3 pr-3 text-right">
+                    <td data-label="구매 단가" className="py-3 pr-3 text-right">
                       <input
                         type="number"
                         min={0}
@@ -630,7 +616,7 @@ export function RefiningCalculator() {
                         className="w-24 rounded-md border border-obsidian-700 bg-obsidian-950 px-2 py-1 text-right text-xs text-slate-100 tabular-nums"
                       />
                     </td>
-                    <td className="py-3 text-right font-bold text-slate-100 tabular-nums">
+                    <td data-label="비용" className="py-3 text-right font-bold text-slate-100 tabular-nums">
                       {formatNum(calc.prevTotalCost)}
                     </td>
                   </tr>
@@ -685,7 +671,7 @@ export function RefiningCalculator() {
                 <input
                   type="number"
                   min={0}
-                  value={sellUnitPrice}
+                  aria-label="제련 판매 단가" value={sellUnitPrice}
                   onChange={(e) =>
                     setSellUnitPrice(Math.max(0, Number(e.target.value) || 0))
                   }
@@ -980,7 +966,7 @@ export function RefiningCalculator() {
           </section>
 
           {/* 제련 결과 */}
-          <section className="panel-surface space-y-4 p-5">
+          <section id="refine-result" className="panel-surface space-y-4 p-5">
             <h2 className="flex items-center gap-2 text-sm font-extrabold text-slate-100">
               <Coins className="h-4 w-4 text-amberforge-400" />
               제련 결과
