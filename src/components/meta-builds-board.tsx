@@ -73,7 +73,7 @@ function SlotIcon({
     return (
       <div
         title={`${slot}: 없음`}
-        className="grid size-11 shrink-0 place-items-center rounded-lg border border-obsidian-800 bg-obsidian-950/50 text-[10px] text-slate-600"
+        className="grid aspect-square w-full max-w-11 shrink-0 lg:size-11 place-items-center rounded-lg border border-obsidian-800 bg-obsidian-950/50 text-[10px] text-slate-600"
       >
         —
       </div>
@@ -83,7 +83,7 @@ function SlotIcon({
   return (
     <div
       title={`${slot}: ${item.label}`}
-      className="group relative grid size-11 shrink-0 place-items-center overflow-hidden rounded-lg border border-obsidian-700 bg-obsidian-950 transition hover:border-amberforge-400"
+      className="group relative grid aspect-square w-full max-w-11 shrink-0 lg:size-11 place-items-center overflow-hidden rounded-lg border border-obsidian-700 bg-obsidian-950 transition hover:border-amberforge-400"
     >
       {!failed ? (
         <Image
@@ -162,7 +162,16 @@ function MatchupList({
 }
 
 function buildBuilderHref(item: MetaBuildStat, region: AlbionRegion): string {
-  const params = new URLSearchParams({ region });
+  const params = new URLSearchParams({
+    region,
+    o: "",
+    h: "",
+    a: "",
+    s: "",
+    c: "",
+    f: "",
+    p: "",
+  });
   params.set("w", item.equipment.mainHand.code);
   if (item.equipment.offHand) params.set("o", item.equipment.offHand.code);
   if (item.equipment.head) params.set("h", item.equipment.head.code);
@@ -210,6 +219,7 @@ function MetaRow({
       <div
         onClick={() => setOpen((v) => !v)}
         role="button"
+        aria-expanded={open}
         tabIndex={0}
         onKeyDown={(e) => {
           if (e.key === "Enter" || e.key === " ") {
@@ -217,10 +227,10 @@ function MetaRow({
             setOpen((v) => !v);
           }
         }}
-        className="grid cursor-pointer items-center gap-4 px-4 py-3.5 transition hover:bg-obsidian-900/60 md:grid-cols-[44px_minmax(0,1.4fr)_136px_102px_88px_92px_24px]"
+        className="grid grid-cols-3 cursor-pointer items-center gap-2.5 p-3 lg:gap-4 lg:px-4 lg:py-3.5 transition hover:bg-obsidian-900/60 lg:grid-cols-[44px_minmax(0,1.4fr)_136px_102px_88px_92px_24px]"
       >
         {/* Rank */}
-        <div className="flex items-center gap-2 md:justify-center">
+        <div className="col-span-2 flex items-center gap-2 lg:col-span-1 lg:justify-center">
           <span
             className={`inline-flex size-7 items-center justify-center rounded-md text-xs font-extrabold tabular-nums ${
               rank <= 3
@@ -230,22 +240,22 @@ function MetaRow({
           >
             {rank}
           </span>
-          <span className="text-xs font-semibold text-slate-400 md:hidden">
+          <span className="text-xs font-semibold text-slate-400 lg:hidden">
             {item.weaponLine}
           </span>
         </div>
 
         {/* Equipment Icons + Names */}
-        <div className="min-w-0 space-y-2">
+        <div className="col-span-full min-w-0 space-y-2 lg:col-span-1">
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="text-sm font-bold text-slate-50">
               {item.weaponName}
             </h3>
-            <span className="badge-slate hidden text-[10px] md:inline-flex">
+            <span className="badge-slate hidden text-[10px] lg:inline-flex">
               {item.weaponLine}
             </span>
           </div>
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="grid grid-cols-6 gap-1 lg:flex lg:flex-wrap lg:gap-1.5">
             <SlotIcon slot="주무기" item={item.equipment.mainHand} />
             <SlotIcon slot="보조무기" item={item.equipment.offHand} />
             <SlotIcon slot="머리" item={item.equipment.head} />
@@ -264,10 +274,12 @@ function MetaRow({
         </div>
 
         {/* Win Rate */}
-        <div className="space-y-1">
-          <div className="flex items-baseline justify-between gap-2 md:justify-start">
-            <span className="text-[11px] text-slate-400 md:hidden">승률</span>
-            <span className={`text-base font-extrabold tabular-nums ${wrColor}`}>
+        <div className="col-span-full space-y-1 lg:col-span-1">
+          <div className="flex items-baseline justify-between gap-2 lg:justify-start">
+            <span className="text-[11px] text-slate-400 lg:hidden">승률</span>
+            <span
+              className={`text-base font-extrabold tabular-nums ${wrColor}`}
+            >
               {item.winRate.toFixed(1)}%
             </span>
             <span className="text-[11px] text-slate-400 tabular-nums">
@@ -283,8 +295,8 @@ function MetaRow({
         </div>
 
         {/* Matches / Pick Rate */}
-        <div className="flex items-baseline justify-between md:block md:text-right">
-          <span className="text-[11px] text-slate-400 md:hidden">
+        <div className="lg:text-right">
+          <span className="text-[11px] text-slate-400 lg:hidden">
             표본 / 픽률
           </span>
           <div>
@@ -298,31 +310,38 @@ function MetaRow({
         </div>
 
         {/* Avg IP */}
-        <div className="flex items-baseline justify-between md:block md:text-right">
-          <span className="text-[11px] text-slate-400 md:hidden">평균 IP</span>
+        <div className="lg:text-right">
+          <span className="text-[11px] text-slate-400 lg:hidden">평균 IP</span>
           <div>
             <p className="text-sm font-bold text-amberforge-300 tabular-nums">
               {item.avgIp ? item.avgIp.toLocaleString("ko-KR") : "—"}
             </p>
-            <p className="text-[11px] text-slate-500">평균 IP</p>
+            <p className="hidden text-[11px] text-slate-500 lg:block">
+              평균 IP
+            </p>
           </div>
         </div>
 
         {/* Avg Kill Fame */}
-        <div className="flex items-baseline justify-between md:block md:text-right">
-          <span className="text-[11px] text-slate-400 md:hidden">
+        <div className="lg:text-right">
+          <span className="text-[11px] text-slate-400 lg:hidden">
             평균 킬 명성
           </span>
           <div>
             <p className="text-sm font-semibold text-slate-200 tabular-nums">
-              {item.avgKillFame > 0 ? `+${formatCompact(item.avgKillFame)}` : "—"}
+              {item.avgKillFame > 0
+                ? `+${formatCompact(item.avgKillFame)}`
+                : "—"}
             </p>
-            <p className="text-[11px] text-slate-500">킬 명성</p>
+            <p className="hidden text-[11px] text-slate-500 lg:block">
+              킬 명성
+            </p>
           </div>
         </div>
 
         {/* Expand Arrow */}
-        <div className="hidden justify-center md:flex">
+        <div className="max-lg:col-start-3 max-lg:row-start-1 flex items-center justify-end gap-1 text-xs text-amberforge-300">
+          <span className="lg:hidden">{open ? "접기" : "상성·편집"}</span>
           <ChevronDown
             className={`h-4 w-4 text-slate-400 transition ${
               open ? "rotate-180 text-amberforge-400" : ""
@@ -345,7 +364,7 @@ function MetaRow({
                 className="inline-flex items-center gap-1.5 rounded-lg border border-amberforge-500/40 bg-amberforge-500/10 px-3 py-1.5 text-xs font-semibold text-amberforge-300 hover:bg-amberforge-500/20"
               >
                 <Wrench className="h-3.5 w-3.5" />
-                빌드 빌더에서 커스텀 · 공유
+                빌더에서 편집
               </Link>
             </div>
           </div>
@@ -376,9 +395,7 @@ export function MetaBuildsBoard({
     initialData?.region ?? "asia",
   );
   const [scale, setScale] = useState<MetaScale>(initialData?.scale ?? "all");
-  const [mode, setMode] = useState<MetaViewMode>(
-    initialData?.mode ?? "weapon",
-  );
+  const [mode, setMode] = useState<MetaViewMode>(initialData?.mode ?? "weapon");
   const [ipBracket, setIpBracket] = useState<MetaIpBracket>(
     initialData?.ipBracket ?? "all",
   );
@@ -386,6 +403,7 @@ export function MetaBuildsBoard({
   const [loading, setLoading] = useState(!initialData);
   const [error, setError] = useState<string | null>(null);
 
+  const [filters, setFilters] = useState(false);
   const [weaponLine, setWeaponLine] = useState("all");
   const [sortKey, setSortKey] = useState<MetaSortKey>("score");
   const [query, setQuery] = useState("");
@@ -481,9 +499,9 @@ export function MetaBuildsBoard({
     SCALE_OPTIONS.find((s) => s.id === scale) ?? SCALE_OPTIONS[0];
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-3">
       {/* Top Controls */}
-      <section className="panel-surface space-y-4 p-4 sm:p-5">
+      <section className="panel-surface space-y-2 p-3 sm:p-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-400">
@@ -546,115 +564,137 @@ export function MetaBuildsBoard({
           </div>
         </div>
 
-        {/* Scale Filter Tabs */}
-        <div className="flex flex-wrap gap-2">
-          {SCALE_OPTIONS.map((opt) => {
-            const active = scale === opt.id;
-            const count = data?.scaleCounts[opt.id];
-            return (
-              <button
-                key={opt.id}
-                type="button"
-                onClick={() => setScale(opt.id)}
-                className={`rounded-lg border px-3.5 py-2 text-xs font-semibold transition ${
-                  active
-                    ? "border-amberforge-400 bg-amberforge-500/20 text-amberforge-300"
-                    : "border-obsidian-700 bg-obsidian-950/70 text-slate-300 hover:border-obsidian-500"
-                }`}
+        <div className="relative w-full">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="무기 또는 방어구 이름 검색"
+            aria-label="메타 빌드 검색"
+            className="min-h-11 w-full rounded-lg border border-obsidian-700 bg-obsidian-950 py-1.5 pl-8 pr-3 text-base text-slate-100 placeholder:text-slate-500 focus:border-amberforge-400 focus:outline-none"
+          />
+        </div>
+        <div className="flex items-center justify-between gap-2 text-xs text-amberforge-300">
+          <button
+            type="button"
+            aria-expanded={filters}
+            aria-controls="meta-filters"
+            className="flex min-h-10 items-center gap-2 font-semibold"
+            onClick={() => setFilters(!filters)}
+          >
+            <SlidersHorizontal size={15} />
+            상세 필터 · {activeScaleInfo.label} {filters ? "▴" : "▾"}
+          </button>
+          <button
+            className="min-h-10"
+            onClick={() => {
+              setScale("all");
+              setWeaponLine("all");
+              setIpBracket("all");
+              setSortKey("score");
+              setQuery("");
+            }}
+          >
+            필터 초기화
+          </button>
+        </div>
+        <div id="meta-filters" hidden={!filters} className="space-y-3">
+          {/* Scale Filter Tabs */}
+          <div className="flex flex-wrap gap-2">
+            {SCALE_OPTIONS.map((opt) => {
+              const active = scale === opt.id;
+              const count = data?.scaleCounts[opt.id];
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setScale(opt.id)}
+                  className={`rounded-lg border px-3.5 py-2 text-xs font-semibold transition ${
+                    active
+                      ? "border-amberforge-400 bg-amberforge-500/20 text-amberforge-300"
+                      : "border-obsidian-700 bg-obsidian-950/70 text-slate-300 hover:border-obsidian-500"
+                  }`}
+                >
+                  {opt.label}
+                  {typeof count === "number" && (
+                    <span className="ml-1.5 text-[11px] opacity-75 tabular-nums">
+                      {count.toLocaleString("ko-KR")}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5 border-t border-obsidian-800 pt-3.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <select
+                aria-label="IP 구간 필터"
+                value={ipBracket}
+                onChange={(e) => setIpBracket(e.target.value as MetaIpBracket)}
+                className="rounded-lg border border-obsidian-700 bg-obsidian-950 px-3 py-1.5 text-xs text-slate-100 focus:border-amberforge-400 focus:outline-none"
               >
-                {opt.label}
-                {typeof count === "number" && (
-                  <span className="ml-1.5 text-[11px] opacity-75 tabular-nums">
-                    {count.toLocaleString("ko-KR")}
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </div>
+                {IP_OPTIONS.map((opt) => (
+                  <option key={opt.id} value={opt.id}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
 
-        {/* Filter & Sort Row */}
-        <div className="flex flex-wrap items-center gap-2.5 border-t border-obsidian-800 pt-3.5">
-          <div className="flex flex-wrap items-center gap-2">
-            <SlidersHorizontal className="h-3.5 w-3.5 text-slate-400" />
-            <select
-              aria-label="IP 구간 필터"
-              value={ipBracket}
-              onChange={(e) => setIpBracket(e.target.value as MetaIpBracket)}
-              className="rounded-lg border border-obsidian-700 bg-obsidian-950 px-3 py-1.5 text-xs text-slate-100 focus:border-amberforge-400 focus:outline-none"
-            >
-              {IP_OPTIONS.map((opt) => (
-                <option key={opt.id} value={opt.id}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
+              <select
+                aria-label="무기 계열 필터"
+                value={weaponLine}
+                onChange={(e) => setWeaponLine(e.target.value)}
+                className="rounded-lg border border-obsidian-700 bg-obsidian-950 px-3 py-1.5 text-xs text-slate-100 focus:border-amberforge-400 focus:outline-none"
+              >
+                <option value="all">전체 무기 계열</option>
+                {(data?.weaponLines ?? []).map((line) => (
+                  <option key={line} value={line}>
+                    {line}
+                  </option>
+                ))}
+              </select>
 
-            <select
-              aria-label="무기 계열 필터"
-              value={weaponLine}
-              onChange={(e) => setWeaponLine(e.target.value)}
-              className="rounded-lg border border-obsidian-700 bg-obsidian-950 px-3 py-1.5 text-xs text-slate-100 focus:border-amberforge-400 focus:outline-none"
-            >
-              <option value="all">전체 무기 계열</option>
-              {(data?.weaponLines ?? []).map((line) => (
-                <option key={line} value={line}>
-                  {line}
-                </option>
-              ))}
-            </select>
-
-            <select
-              aria-label="정렬 기준"
-              value={sortKey}
-              onChange={(e) => setSortKey(e.target.value as MetaSortKey)}
-              className="rounded-lg border border-obsidian-700 bg-obsidian-950 px-3 py-1.5 text-xs text-slate-100 focus:border-amberforge-400 focus:outline-none"
-            >
-              {SORT_OPTIONS.map((opt) => (
-                <option key={opt.id} value={opt.id}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
+              <select
+                aria-label="정렬 기준"
+                value={sortKey}
+                onChange={(e) => setSortKey(e.target.value as MetaSortKey)}
+                className="rounded-lg border border-obsidian-700 bg-obsidian-950 px-3 py-1.5 text-xs text-slate-100 focus:border-amberforge-400 focus:outline-none"
+              >
+                {SORT_OPTIONS.map((opt) => (
+                  <option key={opt.id} value={opt.id}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
-
-          <div className="relative ml-auto w-full sm:w-64">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
-            <input
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="무기 또는 방어구 이름 검색"
-              aria-label="메타 빌드 검색"
-              className="w-full rounded-lg border border-obsidian-700 bg-obsidian-950 py-1.5 pl-8 pr-3 text-xs text-slate-100 placeholder:text-slate-500 focus:border-amberforge-400 focus:outline-none"
-            />
-          </div>
-        </div>
-
-        {/* Sample Metadata Banner */}
-        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
-          <span className="inline-flex items-center gap-1.5">
-            <BarChart3 className="h-3.5 w-3.5 text-amberforge-400" />
-            {data?.windowLabel ?? "DB 누적"} · {activeScaleInfo.hint} · 교전{" "}
-            <strong className="text-slate-200 tabular-nums">
-              {data?.sampledEvents.toLocaleString("ko-KR") ?? 0}건
-            </strong>{" "}
-            (표본{" "}
-            <strong className="text-slate-200 tabular-nums">
-              {data?.sampledLoadouts.toLocaleString("ko-KR") ?? 0}건
-            </strong>
-            ) · 각 행을 클릭하면 상성표가 열립니다
-          </span>
-          {data?.fetchedAt && (
-            <span className="tabular-nums">
-              최근 수집:{" "}
-              {new Date(data.fetchedAt).toLocaleTimeString("ko-KR", {
-                timeZone: "Asia/Seoul",
-                hour12: false,
-              })}{" "}
-              KST
+          {/* Sample Metadata Banner */}
+          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
+            <span className="block">
+              <BarChart3 className="mr-1 inline h-3.5 w-3.5 text-amberforge-400" />
+              {data?.windowLabel ?? "DB 누적"} · {activeScaleInfo.hint} · 교전{" "}
+              <strong className="text-slate-200 tabular-nums">
+                {data?.sampledEvents.toLocaleString("ko-KR") ?? 0}건
+              </strong>{" "}
+              (표본{" "}
+              <strong className="text-slate-200 tabular-nums">
+                {data?.sampledLoadouts.toLocaleString("ko-KR") ?? 0}건
+              </strong>
+              )
             </span>
-          )}
+            {data?.fetchedAt && (
+              <span className="tabular-nums">
+                최근 수집:{" "}
+                {new Date(data.fetchedAt).toLocaleTimeString("ko-KR", {
+                  timeZone: "Asia/Seoul",
+                  hour12: false,
+                })}{" "}
+                KST
+              </span>
+            )}
+          </div>
         </div>
       </section>
 
@@ -667,9 +707,16 @@ export function MetaBuildsBoard({
         </div>
       )}
 
-      {/* Results Table */}
+      <p role="status" className="text-sm font-semibold text-slate-300">
+        {loading
+          ? "통계 조회 중…"
+          : `추천 ${filteredItems.length}개 · ${SORT_OPTIONS.find((o) => o.id === sortKey)?.label}`}
+        <span className="ml-2 text-xs font-normal text-slate-400">
+          표본 {data?.sampledLoadouts.toLocaleString("ko-KR") ?? 0}건
+        </span>
+      </p>
       <section className="panel-surface overflow-hidden">
-        <div className="hidden items-center gap-4 bg-obsidian-950/90 px-4 py-3 text-[11px] font-semibold text-slate-400 md:grid md:grid-cols-[44px_minmax(0,1.4fr)_136px_102px_88px_92px_24px]">
+        <div className="hidden items-center gap-4 bg-obsidian-950/90 px-4 py-3 text-[11px] font-semibold text-slate-400 lg:grid lg:grid-cols-[44px_minmax(0,1.4fr)_136px_102px_88px_92px_24px]">
           <span className="text-center">순위</span>
           <span>
             {mode === "weapon"

@@ -913,3 +913,19 @@ dialog.panel-surface::after {
     max-width: 100%;
   }
 }
+
+.frontier.build-banner {
+  min-height: 0;
+  gap: 0.75rem;
+  padding: 1.5rem 0 1.75rem;
+}
+.frontier.build-banner::before {
+  background: linear-gradient(90deg, #100c08ed, #100c0888 55%, #100c0833),
+    url(/citadel.webp) center 36% / cover;
+}
+.frontier.build-banner h1 {
+  font-size: clamp(26px, 3vw, 36px);
+}
+.item-palette input {
+  font-size: 16px;
+}
