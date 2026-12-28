@@ -6,7 +6,6 @@ import {
   Download,
   Globe2,
   Hammer,
-  Layers,
   Plus,
   Shield,
   Sparkles,
@@ -23,11 +22,9 @@ import { EnchantCalculator } from "./enchant-calculator";
 import { HideoutBonusPanel } from "./hideout-bonus-panel";
 import { IslandPlanner } from "./island-planner";
 import { RefiningCalculator } from "./refining-calculator";
-import { RefiningChainCalculator } from "./refining-chain-calculator";
 
 type EconomyTab =
   | "refine"
-  | "chain"
   | "craft"
   | "enchant"
   | "island"
@@ -662,7 +659,6 @@ function GoldChart({ points }: { points: GoldPricePoint[] }) {
 
 const TABS: Array<{ id: EconomyTab; label: string; icon: typeof Calculator }> = [
   { id: "refine", label: "제련 계산기", icon: Calculator },
-  { id: "chain", label: "제련 체인 (T4→T8)", icon: Layers },
   { id: "craft", label: "제작 계산기", icon: Hammer },
   { id: "enchant", label: "인챈트 손익", icon: Sparkles },
   { id: "island", label: "섬 플래너", icon: Sprout },
@@ -768,7 +764,6 @@ export function MarketExplorer({
       </div>
 
       {tab === "refine" && <RefiningCalculator />}
-      {tab === "chain" && <RefiningChainCalculator />}
       {tab === "craft" && <CraftingCalculator />}
       {tab === "enchant" && <EnchantCalculator />}
       {tab === "island" && <IslandPlanner />}

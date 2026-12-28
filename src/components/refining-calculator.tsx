@@ -2,7 +2,8 @@
 
 import Image from "next/image";
 import { useMemo, useState } from "react";
-import { Coins, Flame, RotateCcw, Sparkles } from "lucide-react";
+import { Calculator, Coins, Flame, Layers, RotateCcw, Sparkles } from "lucide-react";
+import { RefiningChainCalculator } from "./refining-chain-calculator";
 
 type ResourceKey = "ore" | "wood" | "fiber" | "hide" | "stone";
 
@@ -119,6 +120,8 @@ function formatNum(n: number): string {
 }
 
 export function RefiningCalculator() {
+  const [mode, setMode] = useState<"single" | "chain">("single");
+
   // ① 제련 선택
   const [resourceKey, setResourceKey] = useState<ResourceKey>("ore");
   const [tier, setTier] = useState(5);
@@ -335,29 +338,67 @@ export function RefiningCalculator() {
 
   return (
     <div className="space-y-5">
-      {/* Top Action Bar */}
+      {/* Sub-mode Switcher: 단일 티어 vs 연속 제련 체인 */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-obsidian-700 bg-obsidian-950/70 px-4 py-3">
-        <div className="flex flex-wrap items-center gap-2 text-xs text-slate-300">
-          <Sparkles className="h-4 w-4 text-amberforge-400" />
-          <span>
-            인게임 거래소 단가를 입력하면{" "}
-            <strong className="text-amberforge-300">
-              반환율(RRR) · 재제련 · 집중 효율 · 세금
-            </strong>
-            을 반영한 정확한 순수익을 계산합니다.
-          </span>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => setMode("single")}
+            className={`inline-flex items-center gap-1.5 rounded-lg border px-3.5 py-2 text-xs font-bold transition ${
+              mode === "single"
+                ? "border-amberforge-400 bg-amberforge-500/20 text-amberforge-300"
+                : "border-obsidian-700 bg-obsidian-900 text-slate-300 hover:border-obsidian-500"
+            }`}
+          >
+            <Calculator className="h-3.5 w-3.5" />
+            단일 티어 제련
+          </button>
+          <button
+            type="button"
+            onClick={() => setMode("chain")}
+            className={`inline-flex items-center gap-1.5 rounded-lg border px-3.5 py-2 text-xs font-bold transition ${
+              mode === "chain"
+                ? "border-amberforge-400 bg-amberforge-500/20 text-amberforge-300"
+                : "border-obsidian-700 bg-obsidian-900 text-slate-300 hover:border-obsidian-500"
+            }`}
+          >
+            <Layers className="h-3.5 w-3.5" />
+            제련 체인 (T4 → T8)
+          </button>
         </div>
-        <button
-          type="button"
-          onClick={handleReset}
-          className="inline-flex items-center gap-1 rounded-lg border border-obsidian-700 bg-obsidian-900 px-3 py-2 text-xs text-slate-300 hover:border-slate-500"
-        >
-          <RotateCcw className="h-3.5 w-3.5" />
-          초기화
-        </button>
+
+        {mode === "single" ? (
+          <button
+            type="button"
+            onClick={handleReset}
+            className="inline-flex items-center gap-1 rounded-lg border border-obsidian-700 bg-obsidian-900 px-3 py-2 text-xs text-slate-300 hover:border-slate-500"
+          >
+            <RotateCcw className="h-3.5 w-3.5" />
+            초기화
+          </button>
+        ) : (
+          <span className="text-xs text-slate-400">
+            하위 티어 정제 결과물을 상위 티어로 이어서 제련할 때 최적 중단 티어 계산
+          </span>
+        )}
       </div>
 
-      {/* Two-Column Refining Workspace */}
+      {mode === "chain" ? (
+        <RefiningChainCalculator />
+      ) : (
+        <>
+          <div className="flex items-center gap-2 text-xs text-slate-400">
+            <Sparkles className="h-3.5 w-3.5 text-amberforge-400" />
+            <span>
+              인게임 거래소 단가를 입력하면{" "}
+              <strong className="text-amberforge-300">
+                반환율(RRR) · 재제련 · 집중 효율 · 세금
+              </strong>
+              을 반영한 정확한 순수익을 계산합니다.
+            </span>
+          </div>
+
+          {/* Two-Column Refining Workspace */}
       <div className="grid gap-5 lg:grid-cols-12">
         {/* LEFT COLUMN: ①~④ */}
         <div className="space-y-5 lg:col-span-7">
@@ -1018,6 +1059,8 @@ export function RefiningCalculator() {
           </section>
         </div>
       </div>
+        </>
+      )}
     </div>
   );
 }
