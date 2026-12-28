@@ -1,7 +1,19 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BookOpen, Coins, Compass, Search, Swords, Star, Wrench, X } from "lucide-react";
+import {
+  BookOpen,
+  Calendar,
+  Coins,
+  Compass,
+  Globe2,
+  Search,
+  Skull,
+  Swords,
+  Star,
+  Wrench,
+  X,
+} from "lucide-react";
 import { useRef } from "react";
 import { Bookmarks } from "./bookmarks";
 import { VisitorCounter } from "./visitor-counter";
@@ -24,7 +36,7 @@ export function SiteHeader() {
             Albion<span>GG</span>
           </span>
         </Link>
-        <nav className="flex items-stretch gap-4 sm:gap-7">
+        <nav className="flex items-stretch gap-3 overflow-x-auto sm:gap-5">
           <Link
             href="/"
             aria-current={
@@ -65,6 +77,27 @@ export function SiteHeader() {
           >
             <Compass size={16} />
             아발론 지도
+          </Link>
+          <Link
+            href="/world"
+            aria-current={path.startsWith("/world") ? "page" : undefined}
+          >
+            <Globe2 size={16} />
+            월드맵
+          </Link>
+          <Link
+            href="/events"
+            aria-current={path.startsWith("/events") ? "page" : undefined}
+          >
+            <Calendar size={16} />
+            이벤트
+          </Link>
+          <Link
+            href="/mobs"
+            aria-current={path.startsWith("/mobs") ? "page" : undefined}
+          >
+            <Skull size={16} />
+            몹 도감
           </Link>
           <Link
             href="/builder"

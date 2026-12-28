@@ -1,0 +1,468 @@
+"use client";
+
+import Link from "next/link";
+import { useMemo, useState } from "react";
+import {
+  Coins,
+  Flame,
+  Heart,
+  Search,
+  Shield,
+  Skull,
+  Swords,
+  X,
+} from "lucide-react";
+import {
+  MOBS_DB,
+  TIER_MULT,
+  type MobFaction,
+  type MobRecord,
+  type MobType,
+} from "@/lib/albion/mobs-data";
+
+const FACTIONS: Array<MobFaction | "all"> = [
+  "all",
+  "언데드",
+  "모르가나",
+  "키퍼",
+  "이단자",
+  "아발론인",
+  "악마",
+  "생물·안개",
+];
+
+const MOB_TYPES: Array<MobType | "all"> = [
+  "all",
+  "보스",
+  "미니보스",
+  "챔피언",
+  "일반 몹",
+  "약한 몹",
+  "생물",
+];
+
+const ALL_CONTENTS = [
+  "오픈 월드",
+  "솔로 던전",
+  "그룹 던전",
+  "고정 던전",
+  "아발론",
+  "엘리트 던전",
+  "안개(Mists)",
+  "추적 사냥",
+  "본거지(월드 보스)",
+  "가죽 몬스터",
+];
+
+function fmt(n: number): string {
+  return Math.round(n).toLocaleString("ko-KR");
+}
+
+function typeBadgeClass(t: MobType): string {
+  if (t === "보스") return "bg-crimson-500/20 text-crimson-300 border-crimson-500/40";
+  if (t === "미니보스") return "bg-amberforge-500/20 text-amberforge-300 border-amberforge-500/40";
+  if (t === "챔피언") return "bg-purple-500/20 text-purple-300 border-purple-500/40";
+  if (t === "생물") return "bg-jade-500/20 text-jade-300 border-jade-500/40";
+  return "bg-obsidian-800 text-slate-300 border-obsidian-700";
+}
+
+export function MobsExplorer() {
+  const [query, setQuery] = useState("");
+  const [faction, setFaction] = useState<MobFaction | "all">("all");
+  const [type, setType] = useState<MobType | "all">("all");
+  const [content, setContent] = useState("all");
+  const [tier, setTier] = useState<number | "all">("all");
+  const [sortBy, setSortBy] = useState<"fame" | "hp" | "name">("fame");
+
+  const [selectedMob, setSelectedMob] = useState<MobRecord | null>(null);
+  const [modalTier, setModalTier] = useState(6);
+  const [blackZoneBonus, setBlackZoneBonus] = useState(true);
+  const [premiumBonus, setPremiumBonus] = useState(true);
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return MOBS_DB.filter((m) => {
+      if (faction !== "all" && m.faction !== faction) return false;
+      if (type !== "all" && m.type !== type) return false;
+      if (content !== "all" && !m.contents.includes(content)) return false;
+      if (tier !== "all" && !m.tiers.includes(tier)) return false;
+      if (
+        q &&
+        !m.nameKo.toLowerCase().includes(q) &&
+        !m.nameEn.toLowerCase().includes(q) &&
+        !m.contents.some((c) => c.toLowerCase().includes(q))
+      )
+        return false;
+      return true;
+    }).sort((a, b) => {
+      if (sortBy === "hp") return b.baseT6Hp - a.baseT6Hp;
+      if (sortBy === "name") return a.nameKo.localeCompare(b.nameKo, "ko");
+      return b.baseT6Fame - a.baseT6Fame;
+    });
+  }, [query, faction, type, content, tier, sortBy]);
+
+  function openMob(m: MobRecord) {
+    setSelectedMob(m);
+    setModalTier(m.tiers.includes(6) ? 6 : m.tiers[m.tiers.length - 1]);
+  }
+
+  const modalStats = useMemo(() => {
+    if (!selectedMob) return null;
+    const mult = TIER_MULT[modalTier] ?? TIER_MULT[6];
+    const hp = Math.round(selectedMob.baseT6Hp * mult.hp);
+    const dmg = Math.round(selectedMob.baseT6Damage * mult.dmg);
+    const baseFame = Math.round(selectedMob.baseT6Fame * mult.fame);
+    const fameMult = (blackZoneBonus ? 1.65 : 1.0) * (premiumBonus ? 1.5 : 1.0);
+    const boostedFame = Math.round(baseFame * fameMult);
+    return { hp, dmg, baseFame, boostedFame, ip: mult.ip };
+  }, [selectedMob, modalTier, blackZoneBonus, premiumBonus]);
+
+  return (
+    <div className="space-y-6">
+      <section className="frontier battle-hero">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-xs tracking-[.22em] text-amberforge-400">
+            ALBION · MOBS &amp; LOOT DATABASE
+          </p>
+          <div className="flex gap-2 text-xs">
+            <Link
+              href="/world"
+              className="rounded-lg border border-obsidian-700 bg-obsidian-950/80 px-3 py-1 font-semibold text-slate-200 hover:border-amberforge-400"
+            >
+              월드맵 · 추천 →
+            </Link>
+            <Link
+              href="/events"
+              className="rounded-lg border border-obsidian-700 bg-obsidian-950/80 px-3 py-1 font-semibold text-slate-200 hover:border-amberforge-400"
+            >
+              일일 보너스 · 이벤트 →
+            </Link>
+          </div>
+        </div>
+        <h1 className="my-3 text-3xl font-extrabold text-slate-50">
+          몬스터 도감 · 명성 &amp; 전리품 DB
+        </h1>
+        <p className="max-w-2xl text-sm leading-relaxed text-slate-200">
+          팩션·유형·콘텐츠·티어별 몬스터 능력치(체력·공격력·방어력·명성)와
+          전리품 드롭 테이블을 확인하세요. 몬스터를 클릭하면{" "}
+          <strong>티어별 스케일링 &amp; 블랙존·프리미엄 예상 명성</strong>을
+          바로 계산할 수 있습니다.
+        </p>
+      </section>
+
+      {/* Faction Pills + Filter Controls */}
+      <section className="panel-surface space-y-4 p-4 sm:p-5">
+        <div className="flex flex-wrap gap-1.5">
+          {FACTIONS.map((f) => (
+            <button
+              key={f}
+              type="button"
+              onClick={() => setFaction(f)}
+              className={`rounded-lg border px-3 py-1.5 text-xs font-bold transition ${
+                faction === f
+                  ? "border-amberforge-400 bg-amberforge-500/20 text-amberforge-300"
+                  : "border-obsidian-700 bg-obsidian-950 text-slate-300 hover:border-obsidian-500"
+              }`}
+            >
+              {f === "all" ? `전체 (${MOBS_DB.length})` : f}
+            </button>
+          ))}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2.5 text-xs">
+          <div className="relative min-w-[200px] flex-1">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="몬스터 이름 또는 콘텐츠 검색 (예: 거미, 총독, 매머드, 추적)"
+              className="w-full rounded-lg border border-obsidian-700 bg-obsidian-950 py-2 pl-8 pr-3 text-slate-100"
+            />
+          </div>
+
+          <select
+            aria-label="유형 필터"
+            value={type}
+            onChange={(e) => setType(e.target.value as MobType | "all")}
+            className="rounded-lg border border-obsidian-700 bg-obsidian-950 px-3 py-2 text-slate-100"
+          >
+            {MOB_TYPES.map((t) => (
+              <option key={t} value={t}>
+                {t === "all" ? "모든 유형" : t}
+              </option>
+            ))}
+          </select>
+
+          <select
+            aria-label="콘텐츠 필터"
+            value={content}
+            onChange={(e) => setContent(e.target.value)}
+            className="rounded-lg border border-obsidian-700 bg-obsidian-950 px-3 py-2 text-slate-100"
+          >
+            <option value="all">모든 콘텐츠</option>
+            {ALL_CONTENTS.map((c) => (
+              <option key={c} value={c}>
+                {c}
+              </option>
+            ))}
+          </select>
+
+          <select
+            aria-label="티어 필터"
+            value={tier}
+            onChange={(e) =>
+              setTier(e.target.value === "all" ? "all" : Number(e.target.value))
+            }
+            className="rounded-lg border border-obsidian-700 bg-obsidian-950 px-3 py-2 text-slate-100"
+          >
+            <option value="all">모든 티어</option>
+            {[3, 4, 5, 6, 7, 8].map((t) => (
+              <option key={t} value={t}>
+                T{t}
+              </option>
+            ))}
+          </select>
+
+          <select
+            aria-label="정렬"
+            value={sortBy}
+            onChange={(e) => setSortBy(e.target.value as "fame" | "hp" | "name")}
+            className="rounded-lg border border-obsidian-700 bg-obsidian-950 px-3 py-2 text-slate-100"
+          >
+            <option value="fame">명성 높은 순</option>
+            <option value="hp">체력 높은 순</option>
+            <option value="name">이름순</option>
+          </select>
+        </div>
+      </section>
+
+      {/* Mob Cards Grid */}
+      {filtered.length === 0 ? (
+        <div className="panel-surface p-10 text-center text-sm text-slate-400">
+          조건에 해당하는 몬스터가 없습니다.
+        </div>
+      ) : (
+        <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
+          {filtered.map((m) => {
+            const maxTier = m.tiers[m.tiers.length - 1];
+            const maxFame = Math.round(
+              m.baseT6Fame * (TIER_MULT[maxTier]?.fame ?? 1),
+            );
+            return (
+              <button
+                key={m.id}
+                type="button"
+                onClick={() => openMob(m)}
+                className="panel-surface flex flex-col justify-between gap-3 p-4 text-left transition hover:border-amberforge-400/60"
+              >
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span
+                      className={`rounded border px-2 py-0.5 text-[10px] font-bold ${typeBadgeClass(m.type)}`}
+                    >
+                      {m.type}
+                    </span>
+                    <span className="text-[11px] font-semibold text-slate-400">
+                      {m.faction}
+                    </span>
+                  </div>
+
+                  <div>
+                    <h3 className="text-sm font-extrabold text-slate-50">
+                      {m.nameKo}
+                    </h3>
+                    <p className="text-[11px] text-slate-400">
+                      {m.contents.join(" · ")}
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap gap-1 text-[10px]">
+                    {m.tiers.map((t) => (
+                      <span
+                        key={t}
+                        className="rounded border border-obsidian-700 bg-obsidian-950 px-1.5 py-0.5 font-mono font-bold text-slate-300"
+                      >
+                        T{t}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between border-t border-obsidian-800 pt-2.5 text-xs tabular-nums">
+                  <span className="text-slate-400">
+                    T6 체력 <strong className="text-slate-200">{fmt(m.baseT6Hp)}</strong>
+                  </span>
+                  <span className="font-extrabold text-amberforge-300">
+                    최대 {fmt(maxFame)} 명성
+                  </span>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Mob Detail Modal */}
+      {selectedMob && modalStats && (
+        <div
+          className="fixed inset-0 z-50 grid place-items-center bg-black/80 p-4"
+          onClick={() => setSelectedMob(null)}
+        >
+          <div
+            className="panel-surface max-h-[90vh] w-full max-w-2xl space-y-5 overflow-y-auto p-5"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3 border-b border-obsidian-800 pb-3">
+              <div>
+                <div className="flex items-center gap-2">
+                  <span
+                    className={`rounded border px-2 py-0.5 text-xs font-bold ${typeBadgeClass(selectedMob.type)}`}
+                  >
+                    {selectedMob.type}
+                  </span>
+                  <span className="text-xs text-slate-400">
+                    {selectedMob.faction} · {selectedMob.contents.join(", ")}
+                  </span>
+                </div>
+                <h2 className="mt-1.5 text-xl font-extrabold text-slate-50">
+                  {selectedMob.nameKo}
+                </h2>
+              </div>
+              <button
+                type="button"
+                aria-label="닫기"
+                onClick={() => setSelectedMob(null)}
+                className="rounded-lg border border-obsidian-700 p-1.5 text-slate-400 hover:text-slate-100"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            {/* Tier Selector + Fame Modifiers */}
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-obsidian-800 bg-obsidian-950 p-3 text-xs">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-slate-400">티어:</span>
+                {selectedMob.tiers.map((t) => (
+                  <button
+                    key={t}
+                    type="button"
+                    onClick={() => setModalTier(t)}
+                    className={`rounded-md border px-2.5 py-1 font-bold ${
+                      modalTier === t
+                        ? "border-amberforge-400 bg-amberforge-500/20 text-amberforge-300"
+                        : "border-obsidian-700 bg-obsidian-900 text-slate-300"
+                    }`}
+                  >
+                    T{t}
+                  </button>
+                ))}
+              </div>
+              <div className="flex flex-wrap gap-3">
+                <label className="inline-flex cursor-pointer items-center gap-1.5 text-slate-200">
+                  <input
+                    type="checkbox"
+                    checked={blackZoneBonus}
+                    onChange={(e) => setBlackZoneBonus(e.target.checked)}
+                    className="accent-amberforge-500"
+                  />
+                  블랙존 (+65%)
+                </label>
+                <label className="inline-flex cursor-pointer items-center gap-1.5 text-slate-200">
+                  <input
+                    type="checkbox"
+                    checked={premiumBonus}
+                    onChange={(e) => setPremiumBonus(e.target.checked)}
+                    className="accent-amberforge-500"
+                  />
+                  프리미엄 (+50%)
+                </label>
+              </div>
+            </div>
+
+            {/* Stats Grid */}
+            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 text-xs tabular-nums">
+              <div className="rounded-xl border border-obsidian-800 bg-obsidian-950 p-3">
+                <p className="flex items-center gap-1 text-slate-400">
+                  <Heart size={12} className="text-crimson-400" />
+                  체력 (HP)
+                </p>
+                <p className="mt-1 text-base font-extrabold text-slate-50">
+                  {fmt(modalStats.hp)}
+                </p>
+              </div>
+              <div className="rounded-xl border border-obsidian-800 bg-obsidian-950 p-3">
+                <p className="flex items-center gap-1 text-slate-400">
+                  <Swords size={12} className="text-amberforge-400" />
+                  공격력 ({selectedMob.attackType})
+                </p>
+                <p className="mt-1 text-base font-extrabold text-slate-50">
+                  {fmt(modalStats.dmg)}
+                </p>
+              </div>
+              <div className="rounded-xl border border-obsidian-800 bg-obsidian-950 p-3">
+                <p className="flex items-center gap-1 text-slate-400">
+                  <Shield size={12} className="text-sky-400" />
+                  방어 / 마저
+                </p>
+                <p className="mt-1 text-base font-extrabold text-slate-50">
+                  {selectedMob.armor} / {selectedMob.magicResist}
+                </p>
+              </div>
+              <div className="rounded-xl border border-amberforge-500/35 bg-amberforge-500/10 p-3">
+                <p className="flex items-center gap-1 text-amberforge-300">
+                  <Flame size={12} />
+                  예상 획득 명성
+                </p>
+                <p className="mt-1 text-base font-extrabold text-amberforge-200">
+                  {fmt(modalStats.boostedFame)}
+                </p>
+                <p className="text-[10px] text-slate-400">
+                  기본 {fmt(modalStats.baseFame)}
+                </p>
+              </div>
+            </div>
+
+            {/* Loot Table */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <h3 className="flex items-center gap-1.5 text-sm font-extrabold text-slate-100">
+                  <Skull size={15} className="text-amberforge-400" />
+                  전리품 테이블 (Loot)
+                </h3>
+                {selectedMob.silverDrop && (
+                  <span className="inline-flex items-center gap-1 rounded bg-amberforge-500/15 px-2 py-0.5 text-[11px] font-bold text-amberforge-300">
+                    <Coins size={11} />
+                    실버 드롭
+                  </span>
+                )}
+              </div>
+              <div className="divide-y divide-obsidian-800 rounded-xl border border-obsidian-800 bg-obsidian-950 px-3 text-xs">
+                {selectedMob.loot.map((l) => (
+                  <div
+                    key={l.item}
+                    className="flex items-center justify-between py-2.5"
+                  >
+                    <span className="font-semibold text-slate-200">
+                      {l.item}
+                    </span>
+                    <span className="font-mono font-bold text-jade-400">
+                      {l.rate}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Strategy Tip */}
+            <div className="rounded-xl border border-jade-500/30 bg-jade-500/10 p-3.5 text-xs text-slate-200">
+              <strong className="text-jade-300">공략 팁:</strong>{" "}
+              {selectedMob.tip} (리스폰: {selectedMob.respawn} · 기준 IP 약{" "}
+              {modalStats.ip})
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
