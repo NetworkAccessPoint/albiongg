@@ -965,3 +965,12 @@ dialog.panel-surface::after {
   }
   .market-table td input { width: 100%; }
 }
+
+.atlas :is(select, input[type="search"]) { min-width: 0; min-height: 42px; }
+.atlas .frontier.build-banner { gap: 6px; padding: 16px 0 22px; }
+.atlas .frontier p { margin: 0; }
+body:has(.atlas dialog[open]) { overflow: hidden; }
+@media (max-width: 767px) {
+  .atlas :is(select, input[type="search"]) { font-size: 16px; }
+  .atlas .frontier p { font-size: 12px; }
+}

@@ -15,6 +15,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
+import aliases from "@/lib/albion/avalon-map-aliases.json";
 import avalonMapsData from "@/lib/albion/avalon-maps.json";
 import { AvalonPortalWorkspace } from "./avalon-portal-workspace";
 
@@ -67,8 +68,24 @@ function formatCountdown(expiresAtMs: number, nowMs: number): string {
   return `${m}분 남음`;
 }
 
-function mapImageUrl(zoneName: string): string {
-  return `https://www.albionmaps.com.br/mapsImg/${encodeURIComponent(zoneName)}.webp`;
+// Zones with identical terrain share one local image.
+const mapAliases: Record<number, number> = aliases;
+
+function mapImageUrl(id: number): string {
+  return `/game-assets/avalon/maps/${mapAliases[id] ?? id}.webp`;
+}
+
+function MapCredit({ zone }: { zone: AvalonZone }) {
+  return (
+    <a
+      href={`https://www.albionmaps.com.br/maps/${zone.id}-${zone.slug}?lang=ko`}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="block text-right text-[11px] text-slate-400 hover:text-amberforge-300"
+    >
+      지도 원본 · Avalon Travelers / Albion Maps ↗
+    </a>
+  );
 }
 
 export function AvalonMapExplorer({
@@ -678,12 +695,14 @@ export function AvalonMapExplorer({
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
-                      src={mapImageUrl(z.name)}
+                      src={mapImageUrl(z.id)}
                       alt={`${z.name} 아발론 지형 지도`}
                       loading="lazy"
                       className="h-44 w-full object-contain"
                     />
                   </button>
+
+                  <MapCredit zone={z} />
 
                   {/* Chests & Dungeons */}
                   <div className="flex flex-wrap gap-1.5 text-[11px] tabular-nums">
@@ -836,11 +855,13 @@ export function AvalonMapExplorer({
             <div className="overflow-hidden rounded-xl border border-obsidian-700 bg-obsidian-950 p-2">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                src={mapImageUrl(selectedZone.name)}
+                src={mapImageUrl(selectedZone.id)}
                 alt={`${selectedZone.name} 아발론 지형 지도`}
                 className="max-h-[500px] w-full object-contain"
               />
             </div>
+
+            <MapCredit zone={selectedZone} />
 
             {/* Zone Details Summary */}
             <div className="grid gap-3 sm:grid-cols-2 text-xs">

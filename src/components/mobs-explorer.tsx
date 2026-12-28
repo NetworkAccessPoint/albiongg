@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import {
   Coins,
   Flame,
@@ -59,14 +59,18 @@ function fmt(n: number): string {
 }
 
 function typeBadgeClass(t: MobType): string {
-  if (t === "보스") return "bg-crimson-500/20 text-crimson-300 border-crimson-500/40";
-  if (t === "미니보스") return "bg-amberforge-500/20 text-amberforge-300 border-amberforge-500/40";
-  if (t === "챔피언") return "bg-purple-500/20 text-purple-300 border-purple-500/40";
+  if (t === "보스")
+    return "bg-crimson-500/20 text-crimson-300 border-crimson-500/40";
+  if (t === "미니보스")
+    return "bg-amberforge-500/20 text-amberforge-300 border-amberforge-500/40";
+  if (t === "챔피언")
+    return "bg-purple-500/20 text-purple-300 border-purple-500/40";
   if (t === "생물") return "bg-jade-500/20 text-jade-300 border-jade-500/40";
   return "bg-obsidian-800 text-slate-300 border-obsidian-700";
 }
 
 export function MobsExplorer() {
+  const dialog = useRef<HTMLDialogElement>(null);
   const [query, setQuery] = useState("");
   const [faction, setFaction] = useState<MobFaction | "all">("all");
   const [type, setType] = useState<MobType | "all">("all");
@@ -78,6 +82,14 @@ export function MobsExplorer() {
   const [modalTier, setModalTier] = useState(6);
   const [blackZoneBonus, setBlackZoneBonus] = useState(true);
   const [premiumBonus, setPremiumBonus] = useState(true);
+
+  function displayTier(m: MobRecord) {
+    return tier !== "all"
+      ? tier
+      : m.tiers.includes(6)
+        ? 6
+        : m.tiers[m.tiers.length - 1];
+  }
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -103,7 +115,8 @@ export function MobsExplorer() {
 
   function openMob(m: MobRecord) {
     setSelectedMob(m);
-    setModalTier(m.tiers.includes(6) ? 6 : m.tiers[m.tiers.length - 1]);
+    setModalTier(displayTier(m));
+    dialog.current?.showModal();
   }
 
   const modalStats = useMemo(() => {
@@ -118,47 +131,42 @@ export function MobsExplorer() {
   }, [selectedMob, modalTier, blackZoneBonus, premiumBonus]);
 
   return (
-    <div className="space-y-6">
-      <section className="frontier battle-hero">
+    <div className="atlas space-y-4">
+      <section className="frontier build-banner">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-xs tracking-[.22em] text-amberforge-400">
-            ALBION · MOBS &amp; LOOT DATABASE
-          </p>
-          <div className="flex gap-2 text-xs">
-            <Link
-              href="/world"
-              className="rounded-lg border border-obsidian-700 bg-obsidian-950/80 px-3 py-1 font-semibold text-slate-200 hover:border-amberforge-400"
-            >
-              월드맵 · 추천 →
-            </Link>
-            <Link
-              href="/events"
-              className="rounded-lg border border-obsidian-700 bg-obsidian-950/80 px-3 py-1 font-semibold text-slate-200 hover:border-amberforge-400"
-            >
-              일일 보너스 · 이벤트 →
-            </Link>
+          <h1>몬스터 도감</h1>
+          <div className="flex gap-3 text-xs font-bold text-amberforge-300">
+            <Link href="/world">월드맵 ↗</Link>
+            <Link href="/events">이벤트 ↗</Link>
           </div>
         </div>
-        <h1 className="my-3 text-3xl font-extrabold text-slate-50">
-          몬스터 도감 · 명성 &amp; 전리품 DB
-        </h1>
-        <p className="max-w-2xl text-sm leading-relaxed text-slate-200">
-          팩션·유형·콘텐츠·티어별 몬스터 능력치(체력·공격력·방어력·명성)와
-          전리품 드롭 테이블을 확인하세요. 몬스터를 클릭하면{" "}
-          <strong>티어별 스케일링 &amp; 블랙존·프리미엄 예상 명성</strong>을
-          바로 계산할 수 있습니다.
+        <p className="text-sm text-slate-200">
+          몬스터를 선택해 티어별 능력치와 전리품을 확인하세요.
         </p>
       </section>
 
       {/* Faction Pills + Filter Controls */}
-      <section className="panel-surface space-y-4 p-4 sm:p-5">
+      <section className="panel-surface space-y-3 p-3 sm:p-4">
+        <div className="relative min-w-[200px] flex-1">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            aria-label="몬스터 검색"
+            placeholder="한글·영문 이름 또는 콘텐츠 검색"
+            className="w-full rounded-lg border border-obsidian-700 bg-obsidian-950 py-2 pl-8 pr-3 text-slate-100"
+          />
+        </div>
+
         <div className="flex flex-wrap gap-1.5">
           {FACTIONS.map((f) => (
             <button
               key={f}
               type="button"
+              aria-pressed={faction === f}
               onClick={() => setFaction(f)}
-              className={`rounded-lg border px-3 py-1.5 text-xs font-bold transition ${
+              className={`rounded-lg border px-2.5 min-h-9 text-xs font-bold transition ${
                 faction === f
                   ? "border-amberforge-400 bg-amberforge-500/20 text-amberforge-300"
                   : "border-obsidian-700 bg-obsidian-950 text-slate-300 hover:border-obsidian-500"
@@ -169,18 +177,8 @@ export function MobsExplorer() {
           ))}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5 text-xs">
-          <div className="relative min-w-[200px] flex-1">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
-            <input
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="몬스터 이름 또는 콘텐츠 검색 (예: 거미, 총독, 매머드, 추적)"
-              className="w-full rounded-lg border border-obsidian-700 bg-obsidian-950 py-2 pl-8 pr-3 text-slate-100"
-            />
-          </div>
-
+        <div className="grid grid-cols-2 gap-2 text-xs sm:grid-cols-4">
+          {" "}
           <select
             aria-label="유형 필터"
             value={type}
@@ -193,7 +191,6 @@ export function MobsExplorer() {
               </option>
             ))}
           </select>
-
           <select
             aria-label="콘텐츠 필터"
             value={content}
@@ -207,7 +204,6 @@ export function MobsExplorer() {
               </option>
             ))}
           </select>
-
           <select
             aria-label="티어 필터"
             value={tier}
@@ -223,17 +219,35 @@ export function MobsExplorer() {
               </option>
             ))}
           </select>
-
           <select
             aria-label="정렬"
             value={sortBy}
-            onChange={(e) => setSortBy(e.target.value as "fame" | "hp" | "name")}
+            onChange={(e) =>
+              setSortBy(e.target.value as "fame" | "hp" | "name")
+            }
             className="rounded-lg border border-obsidian-700 bg-obsidian-950 px-3 py-2 text-slate-100"
           >
             <option value="fame">명성 높은 순</option>
             <option value="hp">체력 높은 순</option>
             <option value="name">이름순</option>
           </select>
+        </div>
+        <div className="flex items-center justify-between text-sm">
+          <strong role="status" className="text-amberforge-300">
+            검색 결과 {filtered.length}종
+          </strong>
+          <button
+            className="min-h-9 text-xs text-slate-300"
+            onClick={() => {
+              setQuery("");
+              setFaction("all");
+              setType("all");
+              setContent("all");
+              setTier("all");
+            }}
+          >
+            필터 초기화
+          </button>
         </div>
       </section>
 
@@ -245,10 +259,8 @@ export function MobsExplorer() {
       ) : (
         <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
           {filtered.map((m) => {
-            const maxTier = m.tiers[m.tiers.length - 1];
-            const maxFame = Math.round(
-              m.baseT6Fame * (TIER_MULT[maxTier]?.fame ?? 1),
-            );
+            const shownTier = displayTier(m);
+            const mult = TIER_MULT[shownTier];
             return (
               <button
                 key={m.id}
@@ -276,10 +288,10 @@ export function MobsExplorer() {
                           {m.faction}
                         </span>
                       </div>
-                      <h3 className="truncate text-sm font-extrabold text-slate-50">
+                      <h3 className="text-sm font-extrabold text-slate-50">
                         {m.nameKo}
                       </h3>
-                      <p className="truncate text-[11px] text-slate-400">
+                      <p className="text-[11px] text-slate-400">
                         {m.contents.join(" · ")}
                       </p>
                     </div>
@@ -289,7 +301,7 @@ export function MobsExplorer() {
                     {m.tiers.map((t) => (
                       <span
                         key={t}
-                        className="rounded border border-obsidian-700 bg-obsidian-950 px-1.5 py-0.5 font-mono font-bold text-slate-300"
+                        className={`rounded border px-1.5 py-0.5 font-mono font-bold ${t === shownTier ? "border-amberforge-400 text-amberforge-300" : "border-obsidian-700 bg-obsidian-950 text-slate-300"}`}
                       >
                         T{t}
                       </span>
@@ -297,12 +309,15 @@ export function MobsExplorer() {
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between border-t border-obsidian-800 pt-2.5 text-xs tabular-nums">
+                <div className="flex flex-wrap gap-1 items-center justify-between border-t border-obsidian-800 pt-2.5 text-xs tabular-nums">
                   <span className="text-slate-400">
-                    T6 체력 <strong className="text-slate-200">{fmt(m.baseT6Hp)}</strong>
+                    T{shownTier} 체력{" "}
+                    <strong className="text-slate-200">
+                      {fmt(m.baseT6Hp * mult.hp)}
+                    </strong>
                   </span>
                   <span className="font-extrabold text-amberforge-300">
-                    최대 {fmt(maxFame)} 명성
+                    기본 {fmt(m.baseT6Fame * mult.fame)} 명성
                   </span>
                 </div>
               </button>
@@ -312,22 +327,24 @@ export function MobsExplorer() {
       )}
 
       {/* Mob Detail Modal */}
-      {selectedMob && modalStats && (
-        <div
-          className="fixed inset-0 z-50 grid place-items-center bg-black/80 p-4"
-          onClick={() => setSelectedMob(null)}
-        >
-          <div
-            className="panel-surface max-h-[90vh] w-full max-w-2xl space-y-5 overflow-y-auto p-5"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-start justify-between gap-3 border-b border-obsidian-800 pb-3">
+      <dialog
+        ref={dialog}
+        aria-labelledby="mob-title"
+        className="m-auto w-[calc(100%-1.5rem)] max-w-2xl rounded-xl bg-obsidian-950 text-slate-100 backdrop:bg-black/80"
+        onClose={() => setSelectedMob(null)}
+        onClick={(e) => {
+          if (e.target === e.currentTarget) e.currentTarget.close();
+        }}
+      >
+        {selectedMob && modalStats && (
+          <div className="panel-surface max-h-[90dvh] space-y-4 overflow-y-auto overscroll-contain px-3 pb-4 sm:px-5">
+            <div className="sticky top-0 z-10 flex items-start justify-between gap-2 border-b border-obsidian-800 bg-obsidian-950 py-3">
               <div className="flex items-center gap-3.5">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={`/game-assets/mobs/${selectedMob.id}.webp`}
                   alt={selectedMob.nameKo}
-                  className="size-16 shrink-0 rounded-xl border border-obsidian-700 bg-obsidian-950 object-cover"
+                  className="size-12 sm:size-16 shrink-0 rounded-xl border border-obsidian-700 bg-obsidian-950 object-cover"
                 />
                 <div>
                   <div className="flex items-center gap-2">
@@ -340,7 +357,10 @@ export function MobsExplorer() {
                       {selectedMob.faction} · {selectedMob.contents.join(", ")}
                     </span>
                   </div>
-                  <h2 className="mt-1.5 text-xl font-extrabold text-slate-50">
+                  <h2
+                    id="mob-title"
+                    className="mt-1.5 text-xl font-extrabold text-slate-50"
+                  >
                     {selectedMob.nameKo}
                   </h2>
                 </div>
@@ -348,8 +368,8 @@ export function MobsExplorer() {
               <button
                 type="button"
                 aria-label="닫기"
-                onClick={() => setSelectedMob(null)}
-                className="rounded-lg border border-obsidian-700 p-1.5 text-slate-400 hover:text-slate-100"
+                onClick={() => dialog.current?.close()}
+                className="rounded-lg border border-obsidian-700 p-3 text-slate-400 hover:text-slate-100"
               >
                 <X size={16} />
               </button>
@@ -363,8 +383,9 @@ export function MobsExplorer() {
                   <button
                     key={t}
                     type="button"
+                    aria-pressed={modalTier === t}
                     onClick={() => setModalTier(t)}
-                    className={`rounded-md border px-2.5 py-1 font-bold ${
+                    className={`rounded-md border px-2.5 min-h-9 font-bold ${
                       modalTier === t
                         ? "border-amberforge-400 bg-amberforge-500/20 text-amberforge-300"
                         : "border-obsidian-700 bg-obsidian-900 text-slate-300"
@@ -477,8 +498,8 @@ export function MobsExplorer() {
               {modalStats.ip})
             </div>
           </div>
-        </div>
-      )}
+        )}
+      </dialog>
     </div>
   );
 }
