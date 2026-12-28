@@ -6,7 +6,6 @@ import {
   Clock,
   Compass,
   Copy,
-  ExternalLink,
   Map as MapIcon,
   Network,
   Plus,
@@ -1038,7 +1037,7 @@ export function AvalonMapExplorer({
             </div>
 
             {/* Zone Details Summary */}
-            <div className="grid gap-3 sm:grid-cols-3 text-xs">
+            <div className="grid gap-3 sm:grid-cols-2 text-xs">
               <div className="rounded-xl border border-obsidian-800 bg-obsidian-950 p-3">
                 <p className="text-slate-400">상자 · 던전</p>
                 <p className="mt-1 font-bold text-slate-100">
@@ -1054,17 +1053,6 @@ export function AvalonMapExplorer({
                   {selectedZone.fiber} · 목재 {selectedZone.wood} · 암석{" "}
                   {selectedZone.stone}
                 </p>
-              </div>
-              <div className="flex items-center justify-between rounded-xl border border-obsidian-800 bg-obsidian-950 p-3">
-                <span className="text-slate-400">출처: AlbionMaps</span>
-                <a
-                  href={`https://www.albionmaps.com.br/maps/${selectedZone.id}-${selectedZone.slug}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 font-semibold text-amberforge-400 hover:underline"
-                >
-                  원본 보기 <ExternalLink size={12} />
-                </a>
               </div>
             </div>
 
