@@ -228,43 +228,57 @@ export async function POST(request: Request) {
     `자주 당한 무기: ${diedList || "표본 없음"}`,
   ].join("\n");
 
-  const systemPrompt = `너는 알비온 온라인 전문 데이터 애널리스트다. 실제 수치만 근거로 한국어 순수 JSON만 출력하라. 특히 '남들이 이 플레이어를 어떻게 보는지'(아군/길드원의 시선, 적/상대방의 시선, 본인은 잘 모르는 숨은 특징, 재미있고 정확한 해시태그 별명)를 생생하게 담아라:
+  const systemPrompt = `너는 알비온 온라인 전문 데이터 애널리스트다. 실제 수치만 근거로 한국어 순수 JSON만 출력하라. JSON 문자열 내부에는 큰따옴표(")를 쓰지 말고 작은따옴표(')만 사용하라. 특히 '남들이 이 플레이어를 어떻게 보는지'(아군/길드원의 시선, 적/상대방의 시선, 본인은 잘 모르는 숨은 특징, 재미있고 정확한 해시태그 별명 3~4개)를 생생하게 담아라:
 {"archetype_title":string,"overall_grade":string,"public_tags":string[],"ally_perspective":string,"enemy_perspective":string,"blind_spot":string,"executive_summary":string,"strengths":string[],"weaknesses":string[],"pvp_matchup_insight":string,"growth_roadmap":[{"title":string,"action":string,"impact":string}],"recommended_next_weapons":string[]}`;
 
   try {
     const endpoint = `${env.DEEPSEEK_API_BASE_URL.replace(/\/+$/, "")}/chat/completions`;
-    const res = await fetch(endpoint, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${env.DEEPSEEK_API_KEY}`,
-      },
-      body: JSON.stringify({
-        model: env.DEEPSEEK_MODEL,
-        reasoning_effort: "low",
-        temperature: 0.25,
-        max_tokens: 4096,
-        response_format: { type: "json_object" },
-        messages: [
-          { role: "system", content: systemPrompt },
-          {
-            role: "user",
-            content: `다음 캐릭터를 심층 분석해 한국어 JSON으로 반환해줘:\n${compactSummary}`,
-          },
-        ],
-      }),
-      signal: AbortSignal.timeout(55000),
-    });
+    let parsedReport: AiCharacterReport | null = null;
+    let lastErr: unknown = null;
 
-    if (!res.ok) {
-      throw new Error(`LLM HTTP ${res.status}`);
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const res = await fetch(endpoint, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${env.DEEPSEEK_API_KEY}`,
+          },
+          body: JSON.stringify({
+            model: env.DEEPSEEK_MODEL,
+            reasoning_effort: "low",
+            temperature: attempt === 0 ? 0.2 : 0.05,
+            max_tokens: 4096,
+            response_format: { type: "json_object" },
+            messages: [
+              { role: "system", content: systemPrompt },
+              {
+                role: "user",
+                content: `다음 캐릭터를 심층 분석해 유효한 한국어 JSON으로 반환해줘:\n${compactSummary}`,
+              },
+            ],
+          }),
+          signal: AbortSignal.timeout(55000),
+        });
+
+        if (!res.ok) {
+          throw new Error(`LLM HTTP ${res.status}`);
+        }
+
+        const json = (await res.json()) as {
+          choices?: Array<{ message?: { content?: string } }>;
+        };
+        const content = json.choices?.[0]?.message?.content ?? "";
+        parsedReport = aiReportSchema.parse(extractJson(content));
+        break;
+      } catch (e) {
+        lastErr = e;
+      }
     }
 
-    const json = (await res.json()) as {
-      choices?: Array<{ message?: { content?: string } }>;
-    };
-    const content = json.choices?.[0]?.message?.content ?? "";
-    const parsedReport = aiReportSchema.parse(extractJson(content));
+    if (!parsedReport) {
+      throw lastErr ?? new Error("Failed to parse AI report");
+    }
 
     reportCache.set(cacheKey, {
       createdAt: Date.now(),
