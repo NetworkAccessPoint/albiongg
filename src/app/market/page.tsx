@@ -28,7 +28,7 @@ export default async function MarketPage({
 
   const [snapshot, gold] = await Promise.all([
     getItemMarketSnapshot(region, item).catch(() => null),
-    getGoldHistory(region, 48).catch(() => []),
+    getGoldHistory(region, 168).catch(() => []),
   ]);
 
   return (

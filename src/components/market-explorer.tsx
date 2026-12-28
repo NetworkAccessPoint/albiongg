@@ -75,6 +75,97 @@ function formatAge(iso: string | null): string {
   return `${Math.round(hours / 24)}일 전`;
 }
 
+interface GoldSignal {
+  verdict: "매수 유리 (저점 구간)" | "분할 매수 / 무난" | "관망 권장 (고점 구간)" | "조정 대기 (하락세)";
+  badgeClass: string;
+  boxClass: string;
+  headline: string;
+  detail: string;
+  avg: number;
+  vsAvgPct: number;
+  rangePos: number;
+  momentumPct: number;
+}
+
+function analyzeGoldSignal(points: GoldPricePoint[]): GoldSignal {
+  const prices = points.map((p) => p.price);
+  const latest = prices[prices.length - 1];
+  const min = Math.min(...prices);
+  const max = Math.max(...prices);
+  const avg = prices.reduce((a, b) => a + b, 0) / prices.length;
+  const vsAvgPct = avg > 0 ? ((latest - avg) / avg) * 100 : 0;
+  const rangePos = max > min ? ((latest - min) / (max - min)) * 100 : 50;
+
+  const sliceSize = Math.max(2, Math.floor(prices.length / 4));
+  const recentSlice = prices.slice(-sliceSize);
+  const prevSlice = prices.slice(-sliceSize * 2, -sliceSize);
+  const recentAvg =
+    recentSlice.reduce((a, b) => a + b, 0) / recentSlice.length;
+  const prevAvg =
+    prevSlice.length > 0
+      ? prevSlice.reduce((a, b) => a + b, 0) / prevSlice.length
+      : avg;
+  const momentumPct = prevAvg > 0 ? ((recentAvg - prevAvg) / prevAvg) * 100 : 0;
+
+  if (rangePos <= 30 && vsAvgPct <= -0.5) {
+    return {
+      verdict: "매수 유리 (저점 구간)",
+      badgeClass: "badge-jade",
+      boxClass: "border-jade-500/40 bg-jade-500/10",
+      headline: "지금 사두기 좋은 구간입니다.",
+      detail:
+        "현재 골드 가격이 최근 평균보다 낮고 저점 부근에 머물고 있습니다. 프리미엄 연장용 골드 구매나 실버→골드 분할 매수에 유리한 타이밍입니다.",
+      avg,
+      vsAvgPct,
+      rangePos,
+      momentumPct,
+    };
+  }
+
+  if (rangePos >= 75 && vsAvgPct >= 0.5) {
+    return {
+      verdict: "관망 권장 (고점 구간)",
+      badgeClass: "badge-warn",
+      boxClass: "border-crimson-500/40 bg-crimson-500/10",
+      headline: "급하지 않다면 일단 지켜보는 편이 좋습니다.",
+      detail:
+        "현재 골드 가격이 최근 구간 상단(고점권)에서 거래 중입니다. 당장 프리미엄 결제가 급한 게 아니라면 추격 매수를 피하고 눌림목 조정을 기다려 보세요.",
+      avg,
+      vsAvgPct,
+      rangePos,
+      momentumPct,
+    };
+  }
+
+  if (momentumPct <= -0.8) {
+    return {
+      verdict: "조정 대기 (하락세)",
+      badgeClass: "badge-slate",
+      boxClass: "border-sky-500/40 bg-sky-500/10",
+      headline: "단기 하락 추세 — 바닥 확인 후 매수를 권장합니다.",
+      detail:
+        "최근 골드 시세가 내려가는 흐름입니다. 지금 전액 구매하기보다 하락세가 진정될 때까지 조금 더 기다렸다가 분할 매수하는 편이 안전합니다.",
+      avg,
+      vsAvgPct,
+      rangePos,
+      momentumPct,
+    };
+  }
+
+  return {
+    verdict: "분할 매수 / 무난",
+    badgeClass: "badge-amber",
+    boxClass: "border-amberforge-500/35 bg-amberforge-500/10",
+    headline: "평균가 부근의 보합권입니다.",
+    detail:
+      "뚜렷한 과열이나 급락 없이 최근 평균 근처에서 움직이고 있습니다. 프리미엄 구매 목적이라면 지금 사도 무난하고, 투자 목적이라면 소액 분할 매수를 권장합니다.",
+    avg,
+    vsAvgPct,
+    rangePos,
+    momentumPct,
+  };
+}
+
 function GoldChart({ points }: { points: GoldPricePoint[] }) {
   if (points.length < 2) {
     return (
@@ -83,6 +174,7 @@ function GoldChart({ points }: { points: GoldPricePoint[] }) {
       </p>
     );
   }
+  const signal = analyzeGoldSignal(points);
   const prices = points.map((p) => p.price);
   const min = Math.min(...prices);
   const max = Math.max(...prices);
@@ -95,6 +187,7 @@ function GoldChart({ points }: { points: GoldPricePoint[] }) {
   const W = 680;
   const H = 200;
   const pad = 16;
+  const avgY = H - pad - ((signal.avg - min) / span) * (H - pad * 2);
   const coords = points
     .map((p, i) => {
       const x = pad + (i / (points.length - 1)) * (W - pad * 2);
@@ -105,6 +198,51 @@ function GoldChart({ points }: { points: GoldPricePoint[] }) {
 
   return (
     <div className="space-y-4">
+      {/* Buy / Wait Recommendation Banner */}
+      <div className={`rounded-xl border p-4 sm:p-5 ${signal.boxClass}`}>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className={signal.badgeClass}>{signal.verdict}</span>
+            <h3 className="text-base font-extrabold text-slate-50">
+              {signal.headline}
+            </h3>
+          </div>
+          <span className="text-xs text-slate-300 tabular-nums">
+            구간 평균 {Math.round(signal.avg).toLocaleString("ko-KR")} 실버 대비{" "}
+            <b>
+              {signal.vsAvgPct >= 0 ? "+" : ""}
+              {signal.vsAvgPct.toFixed(2)}%
+            </b>
+          </span>
+        </div>
+        <p className="mt-2 text-xs leading-relaxed text-slate-200">
+          {signal.detail}
+        </p>
+        <div className="mt-3 flex flex-wrap gap-4 border-t border-white/10 pt-3 text-[11px] text-slate-300 tabular-nums">
+          <span>
+            구간 내 가격 위치:{" "}
+            <strong className="text-slate-100">
+              {Math.round(signal.rangePos)}%
+            </strong>{" "}
+            (0% 최저 ~ 100% 최고)
+          </span>
+          <span>
+            단기 추세:{" "}
+            <strong className="text-slate-100">
+              {signal.momentumPct >= 0.3
+                ? `상승 (+${signal.momentumPct.toFixed(2)}%)`
+                : signal.momentumPct <= -0.3
+                  ? `하락 (${signal.momentumPct.toFixed(2)}%)`
+                  : "보합"}
+            </strong>
+          </span>
+          <span className="text-slate-400">
+            ※ AODP 최근 시세 기반 참고 지표이며 패치·이벤트에 따라 변동될 수
+            있습니다.
+          </span>
+        </div>
+      </div>
+
       <div className="grid gap-3 sm:grid-cols-3">
         <div className="rounded-xl border border-obsidian-700 bg-obsidian-950 p-4">
           <p className="text-xs text-slate-400">현재 골드 시세 (1골드)</p>
@@ -136,13 +274,23 @@ function GoldChart({ points }: { points: GoldPricePoint[] }) {
             {min.toLocaleString("ko-KR")} ~ {max.toLocaleString("ko-KR")}
           </p>
           <p className="mt-1 text-xs text-slate-400">
-            표본 {points.length}개 시점 (AODP)
+            표본 {points.length}개 시점 (점선: 평균{" "}
+            {Math.round(signal.avg).toLocaleString("ko-KR")})
           </p>
         </div>
       </div>
 
       <div className="rounded-xl border border-obsidian-700 bg-obsidian-950 p-4">
         <svg viewBox={`0 0 ${W} ${H}`} className="h-52 w-full">
+          <line
+            x1={pad}
+            y1={avgY}
+            x2={W - pad}
+            y2={avgY}
+            stroke="#64748b"
+            strokeWidth="1"
+            strokeDasharray="4 4"
+          />
           <polyline
             fill="none"
             stroke="#f59e0b"
@@ -157,6 +305,10 @@ function GoldChart({ points }: { points: GoldPricePoint[] }) {
             {new Date(first.timestamp).toLocaleDateString("ko-KR", {
               timeZone: "Asia/Seoul",
             })}
+          </span>
+          <span className="text-slate-500">
+            점선: 구간 평균 ({Math.round(signal.avg).toLocaleString("ko-KR")}{" "}
+            실버)
           </span>
           <span>
             {new Date(latest.timestamp).toLocaleString("ko-KR", {
@@ -414,7 +566,7 @@ export function MarketExplorer({
   }, []);
 
   const loadGold = useCallback(async (r: AlbionRegion) => {
-    const res = await fetch(`/api/market/gold?region=${r}&count=48`, {
+    const res = await fetch(`/api/market/gold?region=${r}&count=168`, {
       cache: "no-store",
     });
     const json = (await res.json()) as {
