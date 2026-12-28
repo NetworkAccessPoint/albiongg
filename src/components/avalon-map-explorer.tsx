@@ -8,6 +8,7 @@ import {
   Copy,
   ExternalLink,
   Map as MapIcon,
+  Network,
   Plus,
   RotateCcw,
   Search,
@@ -16,6 +17,7 @@ import {
   X,
 } from "lucide-react";
 import avalonMapsData from "@/lib/albion/avalon-maps.json";
+import { AvalonPortalWorkspace } from "./avalon-portal-workspace";
 
 export interface AvalonZone {
   id: number;
@@ -70,7 +72,17 @@ function mapImageUrl(zoneName: string): string {
   return `https://www.albionmaps.com.br/mapsImg/${encodeURIComponent(zoneName)}.webp`;
 }
 
-export function AvalonMapExplorer() {
+export function AvalonMapExplorer({
+  initialMapId,
+}: {
+  initialMapId?: string | null;
+}) {
+  const [mainTab, setMainTab] = useState<"workspace" | "directory">(
+    initialMapId ? "workspace" : "directory",
+  );
+  const [externalAddZone, setExternalAddZone] = useState<AvalonZone | null>(
+    null,
+  );
   const [query, setQuery] = useState("");
   const [tierFilter, setTierFilter] = useState<number | "all">("all");
   const [hoOnly, setHoOnly] = useState(false);
@@ -245,6 +257,27 @@ export function AvalonMapExplorer() {
     setImgError(false);
   }
 
+  const similarZones = useMemo(() => {
+    if (!selectedZone) return [];
+    const target = selectedZone;
+    return ALL_ZONES.filter((z) => z.id !== target.id && z.tier === target.tier)
+      .map((z) => {
+        const score =
+          (z.isHo === target.isHo ? 3 : 0) -
+          Math.abs(z.hide - target.hide) -
+          Math.abs(z.ore - target.ore) -
+          Math.abs(z.fiber - target.fiber) -
+          Math.abs(z.wood - target.wood) -
+          Math.abs(z.stone - target.stone) -
+          Math.abs(z.largeGold - target.largeGold) * 2 -
+          Math.abs(z.smallGold - target.smallGold);
+        return { z, score };
+      })
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 6)
+      .map((x) => x.z);
+  }, [selectedZone]);
+
   return (
     <div className="space-y-6">
       <section className="frontier battle-hero">
@@ -252,15 +285,54 @@ export function AvalonMapExplorer() {
           ALBION · ROADS OF AVALON MAPPER
         </p>
         <h1 className="my-3 text-3xl font-extrabold text-slate-50">
-          아발론의 길 지도 · 포탈 경로 플래너
+          아발론의 길 지도 · 실시간 길드 포탈 맵
         </h1>
         <p className="max-w-2xl text-sm leading-relaxed text-slate-200">
-          아발론의 길 전체 <strong>400개 구역</strong>(T4 96 · T6 274 · T8 30)의
-          지형 지도, 은신처(HO), 황금·파란·초록 상자, 채집 스팟을 한국어로
-          검색·필터링하고, 길드 디스코드용 포탈 타이머 경로(<code>&lt;t:unix:R&gt;</code>)를
-          바로 생성하세요.
+          아발론의 길 전체 <strong>400개 구역</strong>(T4 96 · T6 274 · T8 30)
+          도감과 <strong>실시간 길드 공유 포탈 그래프</strong>, 최단 탈출 경로(Way
+          Out), 디스코드 웹훅 전송 및 <code>&lt;t:unix:R&gt;</code> 타이머를
+          지원합니다.
         </p>
       </section>
+
+      {/* Main Mode Switcher */}
+      <div className="flex flex-wrap gap-2 border-b border-obsidian-800 pb-3">
+        <button
+          type="button"
+          onClick={() => setMainTab("workspace")}
+          className={`inline-flex items-center gap-2 rounded-xl border px-4 py-2 text-sm font-bold transition ${
+            mainTab === "workspace"
+              ? "border-amberforge-400 bg-amberforge-500/20 text-amberforge-300"
+              : "border-obsidian-700 bg-obsidian-950 text-slate-300 hover:border-obsidian-500"
+          }`}
+        >
+          <Network className="h-4 w-4" />
+          실시간 포탈 맵 (길드 공유 · 그래프)
+        </button>
+        <button
+          type="button"
+          onClick={() => setMainTab("directory")}
+          className={`inline-flex items-center gap-2 rounded-xl border px-4 py-2 text-sm font-bold transition ${
+            mainTab === "directory"
+              ? "border-amberforge-400 bg-amberforge-500/20 text-amberforge-300"
+              : "border-obsidian-700 bg-obsidian-950 text-slate-300 hover:border-obsidian-500"
+          }`}
+        >
+          <MapIcon className="h-4 w-4" />
+          아발론 구역 도감 (400개)
+        </button>
+      </div>
+
+      {mainTab === "workspace" && (
+        <AvalonPortalWorkspace
+          initialMapId={initialMapId}
+          externalAddZone={externalAddZone}
+          onClearExternalAdd={() => setExternalAddZone(null)}
+        />
+      )}
+
+      {mainTab === "directory" && (
+        <>
 
       {/* Route Builder & Discord Portal Timetag Panel */}
       <section className="panel-surface space-y-3 p-4 sm:p-5">
@@ -646,14 +718,27 @@ export function AvalonMapExplorer() {
                     <MapIcon size={13} />
                     지도 보기
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => addToRoute(z)}
-                    className="inline-flex items-center gap-1 rounded-lg border border-obsidian-700 bg-obsidian-950 px-2.5 py-1 text-xs font-semibold text-slate-200 hover:border-amberforge-400 hover:text-amberforge-300"
-                  >
-                    <Plus size={12} />
-                    경로 추가
-                  </button>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setExternalAddZone(z);
+                        setMainTab("workspace");
+                      }}
+                      className="inline-flex items-center gap-1 rounded-lg border border-sky-500/40 bg-sky-500/10 px-2 py-1 text-[11px] font-semibold text-sky-300 hover:bg-sky-500/20"
+                    >
+                      <Network size={11} />
+                      그래프 추가
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => addToRoute(z)}
+                      className="inline-flex items-center gap-1 rounded-lg border border-obsidian-700 bg-obsidian-950 px-2 py-1 text-[11px] font-semibold text-slate-200 hover:border-amberforge-400 hover:text-amberforge-300"
+                    >
+                      <Plus size={11} />
+                      경로
+                    </button>
+                  </div>
                 </div>
               </article>
             );
@@ -782,8 +867,37 @@ export function AvalonMapExplorer() {
                 </a>
               </div>
             </div>
+
+            {/* Similar Zones (from AvalonTracker) */}
+            {similarZones.length > 0 && (
+              <div className="space-y-2 border-t border-obsidian-800 pt-3">
+                <p className="text-xs font-bold text-slate-300">
+                  비슷한 아발론 구역 (같은 T{selectedZone.tier} · 유사한 자원/상자 구성)
+                </p>
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                  {similarZones.map((sz) => (
+                    <button
+                      key={sz.id}
+                      type="button"
+                      onClick={() => openZoneModal(sz)}
+                      className="rounded-lg border border-obsidian-800 bg-obsidian-950 px-2.5 py-2 text-left text-xs transition hover:border-amberforge-400"
+                    >
+                      <p className="truncate font-bold text-slate-100">
+                        {sz.name}
+                      </p>
+                      <p className="mt-0.5 text-[10px] text-slate-400">
+                        황금 {sz.largeGold + sz.smallGold} · 파랑 {sz.rare} · 던전{" "}
+                        {sz.dungeons}
+                      </p>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         </div>
+      )}
+        </>
       )}
     </div>
   );

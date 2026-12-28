@@ -1,12 +1,22 @@
 import type { Metadata } from "next";
 import { AvalonMapExplorer } from "@/components/avalon-map-explorer";
 
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = {
-  title: "아발론의 길 지도 · 포탈 경로 플래너 · AlbionGG",
+  title: "아발론의 길 지도 · 실시간 길드 포탈 맵 · AlbionGG",
   description:
-    "알비온 온라인 아발론의 길 전체 400개 구역 지도, 티어·은신처(HO)·황금 상자·채집 스팟 필터링, 포탈 타이머 및 디스코드 경로 생성기",
+    "알비온 온라인 아발론의 길 전체 400개 구역 도감, 실시간 길드 공유 포탈 그래프, 최단 탈출 경로(Way Out), 디스코드 웹훅 전송 및 타이머",
 };
 
-export default function AvalonPage() {
-  return <AvalonMapExplorer />;
+export default async function AvalonPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ map?: string }>;
+}) {
+  const sp = await searchParams;
+  const initialMapId =
+    sp.map && /^[a-f0-9]{8,16}$/.test(sp.map) ? sp.map : null;
+
+  return <AvalonMapExplorer initialMapId={initialMapId} />;
 }
