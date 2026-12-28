@@ -682,6 +682,12 @@ export function AvalonPortalWorkspace({
       {/* Top Workspace Header + Guild Sync Controls */}
       <div className="panel-surface flex flex-wrap items-center justify-between gap-3 p-4">
         <div className="flex flex-wrap items-center gap-2">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/game-assets/avalon/avalon_chest.webp"
+            alt="아발론 맵"
+            className="size-7 rounded-md border border-obsidian-700 bg-obsidian-950 object-contain"
+          />
           <span className="text-sm font-extrabold text-slate-100">
             {state.name}
           </span>
@@ -935,6 +941,17 @@ export function AvalonPortalWorkspace({
                 <g
                   transform={`translate(${390 * (1 - zoom)}, ${220 * (1 - zoom)}) scale(${zoom})`}
                 >
+                  {/* Official Avalon Parchment Backdrop */}
+                  <image
+                    href="/game-assets/avalon/parchment_avalon.webp"
+                    x="0"
+                    y="0"
+                    width="780"
+                    height="440"
+                    preserveAspectRatio="xMidYMid slice"
+                    opacity="0.14"
+                  />
+
                   {/* Edges */}
                   {state.edges.map((e) => {
                     const a = nodeMap.get(e.from);

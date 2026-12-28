@@ -60,6 +60,15 @@ const PVP_STYLE: Record<
   black: { label: "블랙존", fill: "#a855f7", badge: "bg-purple-500/20 text-purple-300" },
 };
 
+const CITY_ICON_BY_NAME: Record<string, string> = {
+  Thetford: "/game-assets/world/city_swamp.webp",
+  Lymhurst: "/game-assets/world/city_forest.webp",
+  Bridgewatch: "/game-assets/world/city_steppe.webp",
+  Martlock: "/game-assets/world/city_highlands.webp",
+  "Fort Sterling": "/game-assets/world/city_mountains.webp",
+  Caerleon: "/game-assets/world/city_caerleon.webp",
+};
+
 const QUICK_LOCATIONS = [
   "Thetford",
   "Lymhurst",
@@ -653,6 +662,17 @@ export function WorldMapExplorer() {
               <g
                 transform={`translate(${500 * (1 - zoom)}, ${280 * (1 - zoom)}) scale(${zoom})`}
               >
+                {/* Official Albion World Map Texture Backdrop */}
+                <image
+                  href="/game-assets/world/worldmap.webp"
+                  x="0"
+                  y="0"
+                  width="1000"
+                  height="560"
+                  preserveAspectRatio="xMidYMid slice"
+                  opacity="0.22"
+                />
+
                 {/* Continent Silhouettes */}
                 <ellipse
                   cx="265"
@@ -733,20 +753,30 @@ export function WorldMapExplorer() {
                       className="cursor-pointer"
                       opacity={dimmed ? 0.22 : 1}
                     >
-                      <circle
-                        cx={z.x}
-                        cy={z.y}
-                        r={r}
-                        fill={
-                          isOrigin
-                            ? "#34d399"
-                            : isRec
-                              ? "#fbbf24"
-                              : PVP_STYLE[z.pvp].fill
-                        }
-                        stroke={isSelected ? "#ffffff" : "#0b0f19"}
-                        strokeWidth={isSelected || isOrigin ? 2 : 0.8}
-                      />
+                      {CITY_ICON_BY_NAME[z.name] ? (
+                        <image
+                          href={CITY_ICON_BY_NAME[z.name]}
+                          x={z.x - 11}
+                          y={z.y - 11}
+                          width={22}
+                          height={22}
+                        />
+                      ) : (
+                        <circle
+                          cx={z.x}
+                          cy={z.y}
+                          r={r}
+                          fill={
+                            isOrigin
+                              ? "#34d399"
+                              : isRec
+                                ? "#fbbf24"
+                                : PVP_STYLE[z.pvp].fill
+                          }
+                          stroke={isSelected ? "#ffffff" : "#0b0f19"}
+                          strokeWidth={isSelected || isOrigin ? 2 : 0.8}
+                        />
+                      )}
                       {(z.pvp === "city" || isOrigin || isSelected) && (
                         <text
                           x={z.x}

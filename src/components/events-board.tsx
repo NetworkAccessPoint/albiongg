@@ -11,7 +11,6 @@ import {
   Pickaxe,
   Search,
   Sparkles,
-  Swords,
 } from "lucide-react";
 
 const TIMEZONE_OPTIONS = [
@@ -71,11 +70,11 @@ const DAILY_CRAFT_CATEGORIES = [
 ];
 
 const SEASONAL_EVENTS = [
-  { name: "크리스마스 (엉클 프로스트의 귀환)", period: "매년 12월", reward: "크리스마스 전용 던전 · 눈덩이 · 한정 외형 · 우편 보상" },
-  { name: "할로윈 (할로우폴의 공포)", period: "매년 10월~11월", reward: "할로윈 전용 솔로/그룹 던전 · 한정 탈것 스킨" },
-  { name: "알비온 온라인 기념일", period: "매년 7월", reward: "기념일 케이크(명성 버프) · 크로마틱 탈것 · 한정 아바타" },
-  { name: "키퍼의 반란 (봄 축제)", period: "매년 4월", reward: "황금 달걀 수집 · 봄 토끼 탈것 · 한정 외형" },
-  { name: "부활절 (봄의 의식)", period: "매년 3~4월", reward: "부활절 보물 상자 · 초콜릿 버프 음식" },
+  { name: "크리스마스 (엉클 프로스트의 귀환)", period: "매년 12월", icon: "/game-assets/events/christmas.webp", reward: "크리스마스 전용 던전 · 눈덩이 · 한정 외형 · 우편 보상" },
+  { name: "할로윈 (할로우폴의 공포)", period: "매년 10월~11월", icon: "/game-assets/events/halloween.webp", reward: "할로윈 전용 솔로/그룹 던전 · 한정 탈것 스킨" },
+  { name: "알비온 온라인 기념일", period: "매년 7월", icon: "/game-assets/events/activity_chest.webp", reward: "기념일 케이크(명성 버프) · 크로마틱 탈것 · 한정 아바타" },
+  { name: "키퍼의 반란 (봄 축제)", period: "매년 4월", icon: "/game-assets/events/easter.webp", reward: "황금 달걀 수집 · 봄 토끼 탈것 · 한정 외형" },
+  { name: "부활절 (봄의 의식)", period: "매년 3~4월", icon: "/game-assets/events/easter.webp", reward: "부활절 보물 상자 · 초콜릿 버프 음식" },
 ];
 
 function formatClock(date: Date, tz: string): string {
@@ -297,8 +296,13 @@ export function EventsBoard({
       <div className="grid gap-4 md:grid-cols-3">
         <div className="panel-surface space-y-2 p-5">
           <div className="flex items-center justify-between text-xs text-amberforge-400">
-            <span className="inline-flex items-center gap-1.5 font-bold">
-              <Hammer size={14} />
+            <span className="inline-flex items-center gap-2 font-bold">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/game-assets/events/activity_chest.webp"
+                alt="일일 보너스"
+                className="size-7 rounded-md border border-obsidian-700 bg-obsidian-950 object-contain"
+              />
               일일 제작 보너스 · 점검 리셋
             </span>
             <span className="badge-amber">{resetInfo.label}</span>
@@ -321,8 +325,14 @@ export function EventsBoard({
 
         <div className="panel-surface space-y-2 p-5">
           <div className="flex items-center justify-between text-xs text-sky-400">
-            <span className="inline-flex items-center gap-1.5 font-bold">
-              <Swords size={14} />성 (Castle) · 전초기지 정산
+            <span className="inline-flex items-center gap-2 font-bold">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/game-assets/events/castle.webp"
+                alt="성 정산"
+                className="size-7 rounded-md border border-obsidian-700 bg-obsidian-950 object-contain"
+              />
+              성 (Castle) · 전초기지 정산
             </span>
             <span className="badge-slate">6시간 주기</span>
           </div>
@@ -349,8 +359,13 @@ export function EventsBoard({
 
         <div className="panel-surface space-y-2 p-5">
           <div className="flex items-center justify-between text-xs text-crimson-400">
-            <span className="inline-flex items-center gap-1.5 font-bold">
-              <Flame size={14} />
+            <span className="inline-flex items-center gap-2 font-bold">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/game-assets/events/faction_warfare.webp"
+                alt="도적 습격"
+                className="size-7 rounded-md border border-obsidian-700 bg-obsidian-950 object-contain"
+              />
               도적 습격 (Bandit Assault)
             </span>
             <span className="badge-warn">레드존 팩션전</span>
@@ -429,19 +444,31 @@ export function EventsBoard({
             {GATHERING_EVENTS.map((ev) => (
               <div
                 key={ev.name}
-                className="rounded-xl border border-obsidian-800 bg-obsidian-950 p-3.5 text-xs"
+                className="flex items-start gap-3 rounded-xl border border-obsidian-800 bg-obsidian-950 p-3.5 text-xs"
               >
-                <div className="flex items-center justify-between gap-2">
-                  <h3 className="font-extrabold text-slate-100">{ev.name}</h3>
-                  <span className="rounded bg-sky-500/15 px-1.5 py-0.5 text-[10px] font-bold text-sky-300">
-                    확률 {ev.chance}
-                  </span>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={
+                    ev.name.includes("추적")
+                      ? "/game-assets/events/tracking.webp"
+                      : "/game-assets/events/gatherer.webp"
+                  }
+                  alt={ev.name}
+                  className="size-10 shrink-0 rounded-lg border border-obsidian-700 bg-obsidian-900 object-contain p-1"
+                />
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="font-extrabold text-slate-100">{ev.name}</h3>
+                    <span className="rounded bg-sky-500/15 px-1.5 py-0.5 text-[10px] font-bold text-sky-300">
+                      {ev.chance}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-[11px] text-slate-400">{ev.resource}</p>
+                  <p className="mt-1 font-semibold text-jade-400">{ev.bonus}</p>
+                  <p className="mt-0.5 text-[11px] text-slate-400">
+                    지속 {ev.duration} · 쿨다운 {ev.cooldown}
+                  </p>
                 </div>
-                <p className="mt-1 text-[11px] text-slate-400">{ev.resource}</p>
-                <p className="mt-1.5 font-semibold text-jade-400">{ev.bonus}</p>
-                <p className="mt-1 text-[11px] text-slate-400">
-                  지속 {ev.duration} · 쿨다운 {ev.cooldown}
-                </p>
               </div>
             ))}
           </div>
@@ -490,17 +517,25 @@ export function EventsBoard({
             {SEASONAL_EVENTS.map((ev) => (
               <div
                 key={ev.name}
-                className="rounded-xl border border-obsidian-800 bg-obsidian-950 p-4 text-xs"
+                className="flex items-start gap-3.5 rounded-xl border border-obsidian-800 bg-obsidian-950 p-4 text-xs"
               >
-                <div className="flex items-center justify-between gap-2">
-                  <h3 className="text-sm font-extrabold text-amberforge-300">
-                    {ev.name}
-                  </h3>
-                  <span className="badge-slate">{ev.period}</span>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={ev.icon}
+                  alt={ev.name}
+                  className="size-12 shrink-0 rounded-xl border border-obsidian-700 bg-obsidian-900 object-contain p-1"
+                />
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="text-sm font-extrabold text-amberforge-300">
+                      {ev.name}
+                    </h3>
+                    <span className="badge-slate">{ev.period}</span>
+                  </div>
+                  <p className="mt-1.5 leading-relaxed text-slate-300">
+                    {ev.reward}
+                  </p>
                 </div>
-                <p className="mt-2 leading-relaxed text-slate-300">
-                  {ev.reward}
-                </p>
               </div>
             ))}
           </div>

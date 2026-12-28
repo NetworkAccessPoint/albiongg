@@ -257,24 +257,32 @@ export function MobsExplorer() {
                 className="panel-surface flex flex-col justify-between gap-3 p-4 text-left transition hover:border-amberforge-400/60"
               >
                 <div className="space-y-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <span
-                      className={`rounded border px-2 py-0.5 text-[10px] font-bold ${typeBadgeClass(m.type)}`}
-                    >
-                      {m.type}
-                    </span>
-                    <span className="text-[11px] font-semibold text-slate-400">
-                      {m.faction}
-                    </span>
-                  </div>
-
-                  <div>
-                    <h3 className="text-sm font-extrabold text-slate-50">
-                      {m.nameKo}
-                    </h3>
-                    <p className="text-[11px] text-slate-400">
-                      {m.contents.join(" · ")}
-                    </p>
+                  <div className="flex items-start gap-3">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={`/game-assets/mobs/${m.id}.webp`}
+                      alt={m.nameKo}
+                      loading="lazy"
+                      className="size-14 shrink-0 rounded-xl border border-obsidian-700 bg-obsidian-950 object-cover"
+                    />
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <span
+                          className={`rounded border px-2 py-0.5 text-[10px] font-bold ${typeBadgeClass(m.type)}`}
+                        >
+                          {m.type}
+                        </span>
+                        <span className="text-[11px] font-semibold text-slate-400">
+                          {m.faction}
+                        </span>
+                      </div>
+                      <h3 className="truncate text-sm font-extrabold text-slate-50">
+                        {m.nameKo}
+                      </h3>
+                      <p className="truncate text-[11px] text-slate-400">
+                        {m.contents.join(" · ")}
+                      </p>
+                    </div>
                   </div>
 
                   <div className="flex flex-wrap gap-1 text-[10px]">
@@ -314,20 +322,28 @@ export function MobsExplorer() {
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-3 border-b border-obsidian-800 pb-3">
-              <div>
-                <div className="flex items-center gap-2">
-                  <span
-                    className={`rounded border px-2 py-0.5 text-xs font-bold ${typeBadgeClass(selectedMob.type)}`}
-                  >
-                    {selectedMob.type}
-                  </span>
-                  <span className="text-xs text-slate-400">
-                    {selectedMob.faction} · {selectedMob.contents.join(", ")}
-                  </span>
+              <div className="flex items-center gap-3.5">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={`/game-assets/mobs/${selectedMob.id}.webp`}
+                  alt={selectedMob.nameKo}
+                  className="size-16 shrink-0 rounded-xl border border-obsidian-700 bg-obsidian-950 object-cover"
+                />
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span
+                      className={`rounded border px-2 py-0.5 text-xs font-bold ${typeBadgeClass(selectedMob.type)}`}
+                    >
+                      {selectedMob.type}
+                    </span>
+                    <span className="text-xs text-slate-400">
+                      {selectedMob.faction} · {selectedMob.contents.join(", ")}
+                    </span>
+                  </div>
+                  <h2 className="mt-1.5 text-xl font-extrabold text-slate-50">
+                    {selectedMob.nameKo}
+                  </h2>
                 </div>
-                <h2 className="mt-1.5 text-xl font-extrabold text-slate-50">
-                  {selectedMob.nameKo}
-                </h2>
               </div>
               <button
                 type="button"
