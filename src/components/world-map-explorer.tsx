@@ -62,13 +62,20 @@ const PVP_STYLE: Record<
   black: { label: "블랙존", fill: "#c084fc", badge: "bg-purple-500/20 text-purple-300" },
 };
 
-const BIOME_COLOR: Record<ZoneBiome, string> = {
-  숲: "#22c55e",
-  늪: "#84cc16",
-  스텝: "#eab308",
-  고원: "#a3e635",
-  산: "#94a3b8",
-  안개: "#c084fc",
+const BIOME_TERRAIN_FILL: Record<ZoneBiome, string> = {
+  숲: "#2c4a21",
+  늪: "#595c26",
+  스텝: "#a88b50",
+  고원: "#566b38",
+  산: "#8e9eb2",
+  안개: "#4c3568",
+};
+
+const TIER_DOT_COLOR: Record<number, string> = {
+  5: "#38bdf8",
+  6: "#f59e0b",
+  7: "#f97316",
+  8: "#ef4444",
 };
 
 const CITY_ICON_BY_NAME: Record<string, string> = {
@@ -195,10 +202,10 @@ export function WorldMapExplorer() {
     "all",
   );
 
-  // Continent view: Royal (aligned to real worldmap.webp!) vs Outlands (real world.xml coordinates!)
-  const [continentView, setContinentView] = useState<"royal" | "outlands">(
-    "royal",
-  );
+  // Continent view: Royal (aligned to real worldmap.webp!) vs Outlands (full biome terrain + portals!)
+  const [continentView, setContinentView] = useState<
+    "all" | "royal" | "outlands"
+  >("all");
   const [zoom, setZoom] = useState(1);
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
@@ -283,11 +290,13 @@ export function WorldMapExplorer() {
 
   const visibleZones = useMemo(
     () =>
-      WORLD_MAP_ZONES.filter((z) =>
-        continentView === "royal"
-          ? z.continent === "로얄 대륙"
-          : z.continent === "아웃랜드",
-      ),
+      continentView === "all"
+        ? WORLD_MAP_ZONES
+        : WORLD_MAP_ZONES.filter((z) =>
+            continentView === "royal"
+              ? z.continent === "로얄 대륙"
+              : z.continent === "아웃랜드",
+          ),
     [continentView],
   );
 
@@ -299,21 +308,30 @@ export function WorldMapExplorer() {
     for (const z of visibleZones) {
       for (const nid of z.neighbors) {
         if (!visibleSet.has(nid)) continue;
+        const nb = WORLD_ZONE_BY_ID.get(nid);
+        // Skip long cross-continent portal warp lines in "all" view so continents stay crisp
+        if (!nb || nb.continent !== z.continent) continue;
         const key = z.id < nid ? `${z.id}-${nid}` : `${nid}-${z.id}`;
         if (seen.has(key)) continue;
         seen.add(key);
-        const nb = WORLD_ZONE_BY_ID.get(nid);
-        if (nb) edges.push({ a: z, b: nb });
+        edges.push({ a: z, b: nb });
       }
     }
     return edges;
   }, [visibleZones]);
 
-  const getXY = (z: WorldZoneDetail) =>
-    continentView === "royal" ? { x: z.rx, y: z.ry } : { x: z.ox, y: z.oy };
+  const getXY = (z: WorldZoneDetail) => {
+    if (continentView === "royal") return { x: z.rx, y: z.ry };
+    if (continentView === "outlands") return { x: z.ox, y: z.oy };
+    // "all": Royal on left (0..512), Outlands on right (530..1070)
+    return z.continent === "로얄 대륙"
+      ? { x: z.rx, y: z.ry }
+      : { x: z.ox + 530, y: z.oy + 20 };
+  };
 
-  const svgW = continentView === "royal" ? 512 : 540;
-  const svgH = continentView === "royal" ? 580 : 540;
+  const svgW =
+    continentView === "all" ? 1070 : continentView === "royal" ? 512 : 540;
+  const svgH = continentView === "outlands" ? 540 : 580;
 
   return (
     <div className="space-y-6">
@@ -684,7 +702,18 @@ export function WorldMapExplorer() {
         <div className="space-y-4 lg:col-span-7">
           <section className="panel-surface space-y-3 p-4">
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-              <div className="flex gap-1.5">
+              <div className="flex flex-wrap gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setContinentView("all")}
+                  className={`rounded-lg border px-3 py-1.5 font-bold ${
+                    continentView === "all"
+                      ? "border-amberforge-400 bg-amberforge-500/20 text-amberforge-300"
+                      : "border-obsidian-700 bg-obsidian-950 text-slate-300"
+                  }`}
+                >
+                  전체 월드 (418)
+                </button>
                 <button
                   type="button"
                   onClick={() => setContinentView("royal")}
@@ -737,15 +766,82 @@ export function WorldMapExplorer() {
                 transform={`translate(${(svgW / 2) * (1 - zoom)}, ${(svgH / 2) * (1 - zoom)}) scale(${zoom})`}
               >
                 {/* Real Royal Continent Terrain Texture aligned pixel-for-pixel to world.xml! */}
-                {continentView === "royal" && (
-                  <image
-                    href="/game-assets/world/worldmap.webp"
-                    x="0"
-                    y="-444"
-                    width="512"
-                    height="1024"
-                    opacity="0.92"
-                  />
+                {(continentView === "royal" || continentView === "all") && (
+                  <g>
+                    <clipPath id="royal-clip">
+                      <rect x="0" y="0" width="512" height="580" />
+                    </clipPath>
+                    <image
+                      href="/game-assets/world/worldmap.webp"
+                      x="0"
+                      y="-444"
+                      width="512"
+                      height="1024"
+                      opacity="0.92"
+                      clipPath="url(#royal-clip)"
+                    />
+                    {continentView === "all" && (
+                      <text
+                        x="256"
+                        y="24"
+                        textAnchor="middle"
+                        fontSize="13"
+                        fontWeight="800"
+                        fill="#e2e8f0"
+                      >
+                        로얄 대륙 (ROYAL CONTINENT)
+                      </text>
+                    )}
+                  </g>
+                )}
+
+                {/* Authentic Outlands (Black Zone) Biome Landmass rendered from 284 official world.xml coordinates */}
+                {(continentView === "outlands" || continentView === "all") && (
+                  <g>
+                    {/* Coastline glow */}
+                    {WORLD_MAP_ZONES.filter((z) => z.continent === "아웃랜드").map(
+                      (z) => {
+                        const pos = getXY(z);
+                        return (
+                          <circle
+                            key={`coast-${z.id}`}
+                            cx={pos.x}
+                            cy={pos.y}
+                            r="26"
+                            fill="#1b3142"
+                          />
+                        );
+                      },
+                    )}
+                    {/* Biome terrain fill */}
+                    {WORLD_MAP_ZONES.filter((z) => z.continent === "아웃랜드").map(
+                      (z) => {
+                        const pos = getXY(z);
+                        return (
+                          <circle
+                            key={`land-${z.id}`}
+                            cx={pos.x}
+                            cy={pos.y}
+                            r="20"
+                            fill={BIOME_TERRAIN_FILL[z.biome]}
+                            opacity="0.9"
+                          />
+                        );
+                      },
+                    )}
+                    {continentView === "all" && (
+                      <text
+                        x="800"
+                        y="24"
+                        textAnchor="middle"
+                        fontSize="13"
+                        fontWeight="800"
+                        fill="#d8b4fe"
+                      >
+                        아웃랜드 · 블랙존 (OUTLANDS)
+                      </text>
+                    )}
+                  </g>
                 )}
 
                 {/* Real road connection edges from world.xml */}
@@ -759,10 +855,8 @@ export function WorldMapExplorer() {
                       y1={pa.y}
                       x2={pb.x}
                       y2={pb.y}
-                      stroke={
-                        continentView === "royal" ? "#ffffff" : "#475569"
-                      }
-                      strokeOpacity={continentView === "royal" ? 0.25 : 0.45}
+                      stroke="#ffffff"
+                      strokeOpacity="0.26"
                       strokeWidth="1"
                     />
                   );
@@ -787,6 +881,7 @@ export function WorldMapExplorer() {
                     }
                     const pa = getXY(za);
                     const pb = getXY(zb);
+                    const isPortalJump = za.continent !== zb.continent;
                     return (
                       <line
                         key={`route-${fromId}-${toId}`}
@@ -794,8 +889,9 @@ export function WorldMapExplorer() {
                         y1={pa.y}
                         x2={pb.x}
                         y2={pb.y}
-                        stroke="#34d399"
+                        stroke={isPortalJump ? "#38bdf8" : "#34d399"}
                         strokeWidth="3"
+                        strokeDasharray={isPortalJump ? "6 4" : undefined}
                         strokeLinecap="round"
                       />
                     );
@@ -809,6 +905,8 @@ export function WorldMapExplorer() {
                   const isRec = mode === "recommend" && recIds.has(z.id);
                   const isFiltered = mode === "explore" && filteredIds.has(z.id);
                   const isOnRoute = activeRouteIds.includes(z.id);
+                  const isPortal = z.name.includes("Portal");
+                  const isRest = z.name.includes("Rest");
                   const dimmed =
                     (mode === "explore" && !isFiltered) ||
                     (mode === "recommend" &&
@@ -824,14 +922,14 @@ export function WorldMapExplorer() {
                         ? 6.5
                         : isRec
                           ? 6
-                          : 3.8;
+                          : 3.6;
 
                   const fill = isOrigin
                     ? "#34d399"
                     : isRec
                       ? "#fbbf24"
-                      : continentView === "outlands" && z.pvp === "black"
-                        ? BIOME_COLOR[z.biome]
+                      : z.pvp === "black"
+                        ? (TIER_DOT_COLOR[z.tier] ?? "#c084fc")
                         : PVP_STYLE[z.pvp].fill;
 
                   return (
@@ -839,7 +937,7 @@ export function WorldMapExplorer() {
                       key={z.id}
                       onClick={() => setSelectedId(z.id)}
                       className="cursor-pointer"
-                      opacity={dimmed ? 0.28 : 1}
+                      opacity={dimmed ? 0.32 : 1}
                     >
                       {CITY_ICON_BY_NAME[z.name] ? (
                         <image
@@ -849,12 +947,20 @@ export function WorldMapExplorer() {
                           width={26}
                           height={26}
                         />
+                      ) : isPortal ? (
+                        <image
+                          href="/game-assets/world/portal.webp"
+                          x={pos.x - 11}
+                          y={pos.y - 11}
+                          width={22}
+                          height={22}
+                        />
                       ) : (
                         <circle
                           cx={pos.x}
                           cy={pos.y}
                           r={r}
-                          fill={fill}
+                          fill={isRest ? "#f59e0b" : fill}
                           stroke={isSelected || isOnRoute ? "#ffffff" : "#0b0f19"}
                           strokeWidth={isSelected || isOrigin ? 2 : 0.9}
                         />
@@ -864,7 +970,7 @@ export function WorldMapExplorer() {
                           x={pos.x}
                           y={pos.y - r - 4}
                           textAnchor="middle"
-                          fontSize={z.pvp === "city" ? "9.5" : "8.5"}
+                          fontSize={z.pvp === "city" ? "9" : "8.5"}
                           fontWeight="800"
                           fill={
                             isOrigin
