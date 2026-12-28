@@ -36,21 +36,37 @@ export function BattleListTable({
 
   return (
     <section className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-lg font-bold text-slate-100">{title}</h2>
-        {selected.length >= 2 && (
-          <button
-            type="button"
-            onClick={() =>
-              router.push(`/battles?region=${region}&ids=${selected.join(",")}`)
-            }
-            className="btn-forge inline-flex items-center gap-1.5 px-3.5 py-2 text-xs"
-          >
-            <Layers size={14} />
-            선택한 {selected.length}개 전투 합산 분석 (Multi-Battle)
-          </button>
-        )}
-      </div>
+      <h2 className="text-lg font-bold text-slate-100">{title}</h2>
+      {items.length > 0 && (
+        <div className="sticky top-[57px] z-10 flex min-h-12 flex-wrap items-center gap-3 bg-obsidian-950 px-2 py-1 text-xs lg:top-[71px]">
+          <span role="status" className="text-slate-300">
+            {selected.length} / 5 선택
+          </span>
+          {selected.length > 0 && (
+            <button
+              type="button"
+              className="py-2 text-slate-300 underline"
+              onClick={() => setSelected([])}
+            >
+              선택 해제
+            </button>
+          )}
+          {selected.length >= 2 && (
+            <button
+              type="button"
+              onClick={() =>
+                router.push(
+                  `/battles?region=${region}&ids=${selected.join(",")}`,
+                )
+              }
+              className="btn-forge inline-flex items-center gap-1.5 ml-auto px-2 py-2 text-xs"
+            >
+              <Layers size={14} />
+              {selected.length}개 합산 분석
+            </button>
+          )}
+        </div>
+      )}
 
       {items.length === 0 ? (
         <p className="panel-surface p-6 text-sm text-slate-400">
@@ -58,11 +74,14 @@ export function BattleListTable({
           변경해 보세요.
         </p>
       ) : (
-        <div className="panel-surface overflow-x-auto">
+        <div className="panel-surface battle-list overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead>
               <tr className="border-b border-obsidian-700 bg-obsidian-950/80 text-[11px] text-slate-400">
-                <th className="w-9 px-3 py-3 text-center" title="멀티배틀 합산 선택 (최대 5개)">
+                <th
+                  className="w-9 px-3 py-3 text-center"
+                  title="멀티배틀 합산 선택 (최대 5개)"
+                >
                   합산
                 </th>
                 <th className="px-4 py-3">시각 (KST)</th>
@@ -88,8 +107,9 @@ export function BattleListTable({
                         type="checkbox"
                         aria-label={`전투 ${b.id} 멀티배틀 선택`}
                         checked={checked}
+                        disabled={!checked && selected.length >= 5}
                         onChange={() => toggle(b.id)}
-                        className="h-3.5 w-3.5 cursor-pointer accent-amberforge-500"
+                        className="size-5 cursor-pointer disabled:opacity-40 accent-amberforge-500"
                       />
                     </td>
                     <td className="whitespace-nowrap px-4 py-3 text-slate-400">
@@ -114,15 +134,19 @@ export function BattleListTable({
                     </td>
                     <td className="px-4 py-3 text-right font-extrabold text-sky-300">
                       {b.playerCount}
+                      <span className="lg:hidden">명</span>
                     </td>
                     <td className="px-4 py-3 text-right font-extrabold text-crimson-400">
                       {b.totalKills}
+                      <span className="lg:hidden">킬</span>
                     </td>
                     <td className="px-4 py-3 text-right font-extrabold text-amberforge-300">
+                      <span className="lg:hidden">명성 </span>
                       {formatFame(b.totalFame)}
                     </td>
                     <td className="px-4 py-3 text-right">
                       <Link
+                        aria-label={`전투 ${b.id} 상세`}
                         prefetch={false}
                         href={`/battles?region=${b.region}&id=${b.id}`}
                         className="inline-flex items-center gap-1 font-bold text-amberforge-400 hover:underline"
@@ -138,7 +162,7 @@ export function BattleListTable({
         </div>
       )}
       <p className="text-[11px] text-slate-500">
-        ※ 2개 이상 체크하면 여러 배틀 ID를 하나로 묶어 통합 ZvZ 리포트(Multi-Battle)로 분석할 수 있습니다.
+        2~5개 전투를 선택해 합산할 수 있습니다.
       </p>
     </section>
   );

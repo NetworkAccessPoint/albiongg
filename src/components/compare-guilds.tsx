@@ -173,7 +173,10 @@ export function CompareGuilds({
         </section>
       )}
       {left && <BattleChart key={left.key} guild={left} feed={feed} />}
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div
+        id="roster"
+        className="flex flex-wrap items-center justify-between gap-3"
+      >
         <h3 className="font-bold">참가 명단</h3>
         <input
           className="w-full rounded-lg border border-obsidian-600 bg-obsidian-950 px-3 py-2 text-sm sm:w-64"

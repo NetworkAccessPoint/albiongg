@@ -159,7 +159,9 @@ function SideComparisonBanner({ sides }: { sides: BattleSideSummary[] }) {
     },
   ];
 
-  const aWon = sideA.kills > sideB.kills || (sideA.kills === sideB.kills && sideA.fame >= sideB.fame);
+  const aWon =
+    sideA.kills > sideB.kills ||
+    (sideA.kills === sideB.kills && sideA.fame >= sideB.fame);
 
   return (
     <section className="rounded-xl border border-obsidian-700 bg-obsidian-950/90 p-4 sm:p-5">
@@ -249,10 +251,7 @@ function KillTimelineChart({
   const W = 680;
   const H = 170;
   const pad = 18;
-  const maxCum = Math.max(
-    1,
-    ...timeline.map((b) => Math.max(b.cumA, b.cumB)),
-  );
+  const maxCum = Math.max(1, ...timeline.map((b) => Math.max(b.cumA, b.cumB)));
   const maxBar = Math.max(
     1,
     ...timeline.map((b) => b.sideAKills + b.sideBKills),
@@ -369,7 +368,9 @@ function MvpHighlight({
   suffix?: string;
 }) {
   return (
-    <div className={`rounded-xl border bg-obsidian-950/80 p-3.5 ${borderClass}`}>
+    <div
+      className={`rounded-xl border bg-obsidian-950/80 p-3.5 ${borderClass}`}
+    >
       <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">
         {icon}
         <span>{label}</span>
@@ -400,7 +401,9 @@ function MvpHighlight({
               {card.alliance ? `[${card.alliance}] ` : ""}
               {card.guild}
             </p>
-            <p className={`mt-0.5 text-base font-extrabold tabular-nums ${accentClass}`}>
+            <p
+              className={`mt-0.5 text-base font-extrabold tabular-nums ${accentClass}`}
+            >
               {fmtCompact(card.value)}
               {suffix}
             </p>
@@ -474,7 +477,8 @@ function GroupBreakdownTable({
             setQuery(e.target.value);
             setPage(0);
           }}
-          placeholder="검색..."
+          aria-label={title + " 검색"}
+          placeholder="이름 검색"
           className="w-36 rounded-md border border-obsidian-700 bg-obsidian-900 px-2.5 py-1 text-xs text-slate-100"
         />
       </div>
@@ -557,14 +561,7 @@ function GroupBreakdownTable({
 }
 
 type PlayerSortKey =
-  | "kills"
-  | "assists"
-  | "deaths"
-  | "kd"
-  | "damage"
-  | "heal"
-  | "ip"
-  | "killFame";
+  "kills" | "assists" | "deaths" | "kd" | "damage" | "heal" | "ip" | "killFame";
 
 export function BattleAnalyticsBoard({
   region,
@@ -668,7 +665,10 @@ export function BattleAnalyticsBoard({
   }, [analytics.players, playerQuery, guildFilter, sideFilter, playerSort]);
 
   const pPageSize = 15;
-  const pTotalPages = Math.max(1, Math.ceil(filteredPlayers.length / pPageSize));
+  const pTotalPages = Math.max(
+    1,
+    Math.ceil(filteredPlayers.length / pPageSize),
+  );
   const pSlice: BattlePlayerRow[] = filteredPlayers.slice(
     playerPage * pPageSize,
     (playerPage + 1) * pPageSize,
@@ -714,7 +714,7 @@ export function BattleAnalyticsBoard({
   );
 
   return (
-    <div className="space-y-6">
+    <div id="overview" className="space-y-6">
       {/* Side A vs Side B Coalition Comparison */}
       <SideComparisonBanner sides={analytics.sides} />
 
@@ -762,7 +762,7 @@ export function BattleAnalyticsBoard({
       </div>
 
       {/* Alliance & Guild Breakdown Tables */}
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div id="standings" className="grid gap-4 lg:grid-cols-2">
         <GroupBreakdownTable title="연합별 성적" rows={analytics.alliances} />
         <GroupBreakdownTable
           title="길드별 성적"
@@ -772,12 +772,15 @@ export function BattleAnalyticsBoard({
       </div>
 
       {/* Role & Weapon Composition Summary */}
-      <section className="rounded-xl border border-obsidian-700 bg-obsidian-950/80 p-4 sm:p-5">
+      <section
+        id="composition"
+        className="rounded-xl border border-obsidian-700 bg-obsidian-950/80 p-4 sm:p-5"
+      >
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div>
             <h3 className="flex items-center gap-2 text-sm font-extrabold text-slate-100">
               <Users className="h-4 w-4 text-amberforge-400" />
-              역할별 무기 조합 (Players Composition)
+              역할별 무기 조합
             </h3>
             <p className="mt-0.5 text-xs text-slate-400">
               진영·연합·길드별로 탱커·힐러·지원·딜러 비중과 무기 구성을
@@ -790,7 +793,9 @@ export function BattleAnalyticsBoard({
             onChange={(e) => setCompGroup(e.target.value)}
             className="rounded-lg border border-obsidian-700 bg-obsidian-900 px-3 py-1.5 text-xs text-slate-100"
           >
-            <option value="all">전체 참가자 ({analytics.players.length}명)</option>
+            <option value="all">
+              전체 참가자 ({analytics.players.length}명)
+            </option>
             <optgroup label="진영별">
               {analytics.sides.map((s) => (
                 <option key={`s:${s.side}`} value={`side:${s.side}`}>
@@ -895,10 +900,13 @@ export function BattleAnalyticsBoard({
       </section>
 
       {/* Player Leaderboard with 6-slot Gear + DMG/HEAL Progress Bars + Assists */}
-      <section className="rounded-xl border border-obsidian-700 bg-obsidian-950/80 p-4 sm:p-5">
+      <section
+        id="ranking"
+        className="rounded-xl border border-obsidian-700 bg-obsidian-950/80 p-4 sm:p-5"
+      >
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2.5">
           <h3 className="text-sm font-extrabold text-slate-100">
-            플레이어 랭킹 보드 ({filteredPlayers.length}명)
+            플레이어 랭킹 ({filteredPlayers.length}명)
           </h3>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -911,6 +919,7 @@ export function BattleAnalyticsBoard({
                   setPlayerQuery(e.target.value);
                   setPlayerPage(0);
                 }}
+                aria-label="플레이어·무기 검색"
                 placeholder="플레이어·무기 검색"
                 className="w-40 rounded-lg border border-obsidian-700 bg-obsidian-900 py-1.5 pl-8 pr-2.5 text-xs text-slate-100"
               />
@@ -1083,7 +1092,10 @@ export function BattleAnalyticsBoard({
 
       {/* Clickable Detailed Killboard */}
       {sortedKillFeed.length > 0 && (
-        <section className="rounded-xl border border-obsidian-700 bg-obsidian-950/80 p-4 sm:p-5">
+        <section
+          id="killboard"
+          className="rounded-xl border border-obsidian-700 bg-obsidian-950/80 p-4 sm:p-5"
+        >
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 className="flex items-center gap-2 text-sm font-extrabold text-slate-100">
@@ -1127,13 +1139,23 @@ export function BattleAnalyticsBoard({
                 className="flex w-full flex-wrap items-center justify-between gap-2 px-2 py-2.5 text-left text-xs transition hover:bg-obsidian-900/70"
               >
                 <div className="flex min-w-0 items-center gap-2">
-                  <MiniGearSlot slot={k.killer.gear.mainHand} size={26} label="킬러 무기" />
-                  <span className="font-bold text-jade-400">{k.killer.name}</span>
+                  <MiniGearSlot
+                    slot={k.killer.gear.mainHand}
+                    size={26}
+                    label="킬러 무기"
+                  />
+                  <span className="font-bold text-jade-400">
+                    {k.killer.name}
+                  </span>
                   <span className="text-[10px] text-slate-500">
                     ({k.killer.guild})
                   </span>
                   <Swords className="h-3 w-3 shrink-0 text-slate-500" />
-                  <MiniGearSlot slot={k.victim.gear.mainHand} size={26} label="희생자 무기" />
+                  <MiniGearSlot
+                    slot={k.victim.gear.mainHand}
+                    size={26}
+                    label="희생자 무기"
+                  />
                   <span className="font-bold text-crimson-400">
                     {k.victim.name}
                   </span>

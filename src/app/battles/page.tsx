@@ -51,7 +51,8 @@ export default async function Battles({
   const parsed = params.safeParse({
     region: sp.region,
     id: typeof sp.id === "string" && sp.id.trim() !== "" ? sp.id : undefined,
-    ids: typeof sp.ids === "string" && sp.ids.trim() !== "" ? sp.ids : undefined,
+    ids:
+      typeof sp.ids === "string" && sp.ids.trim() !== "" ? sp.ids : undefined,
     guild: typeof sp.guild === "string" ? sp.guild : undefined,
     range: sp.range,
     sort: sp.sort,
@@ -182,79 +183,85 @@ export default async function Battles({
 
   return (
     <div className="space-y-6">
-      <section className="frontier battle-hero">
-        <p className="text-xs tracking-[.25em] text-amberforge-400">
-          ALBION · GUILD BATTLE BOARD
-        </p>
-        <h1 className="my-3 text-3xl font-bold">길드 전투 분석</h1>
-        <p className="mb-6 text-sm text-slate-200">
-          진영 대결(A vs B), 분 단위 킬 타임라인, 풀 6슬롯 장비·딜/힐 게이지,
-          상세 킬보드, 멀티 배틀 합산까지 한눈에 분석하세요.
-        </p>
-
-        <div className="grid max-w-4xl gap-3 md:grid-cols-2">
-          <form
-            key={`guild-${region}-${guild ?? ""}`}
-            action="/battles"
-            className="search-bar flex flex-wrap gap-2 p-2"
-          >
-            <select
-              aria-label="서버"
-              name="region"
-              defaultValue={region}
-              className="rounded-lg bg-obsidian-950 p-2.5 text-xs"
+      <section
+        className={
+          mergedSummary ? "battle-search" : "frontier battle-hero battle-search"
+        }
+      >
+        <h1 className={mergedSummary ? "sr-only" : "mb-4 text-3xl font-bold"}>
+          길드 전투 분석
+        </h1>
+        <details open={!mergedSummary}>
+          <summary className="cursor-pointer py-2 text-sm font-bold text-amberforge-300">
+            길드명 또는 전투 ID로 검색
+          </summary>
+          <div className="grid max-w-4xl grid-cols-1 gap-3 md:grid-cols-2">
+            <form
+              key={`guild-${region}-${guild ?? ""}`}
+              action="/battles"
+              className="search-bar flex items-center gap-1 p-1.5 sm:gap-2 sm:p-2"
             >
-              {Object.entries(regions).map(([value, name]) => (
-                <option key={value} value={value}>
-                  {name}
-                </option>
-              ))}
-            </select>
-            <input
-              required
-              aria-label="길드 이름"
-              name="guild"
-              maxLength={64}
-              defaultValue={guild}
-              placeholder="길드 이름으로 최근 전투 검색"
-              className="min-w-32 flex-1 rounded-lg border border-obsidian-700 bg-obsidian-950 px-3 py-2 text-xs"
-            />
-            <button className="btn-forge px-4 py-2 text-xs font-bold text-obsidian-950">
-              길드 검색
-            </button>
-          </form>
+              <select
+                aria-label="서버"
+                name="region"
+                defaultValue={region}
+                className="rounded-lg bg-obsidian-950 p-2.5 text-xs"
+              >
+                {Object.entries(regions).map(([value, name]) => (
+                  <option key={value} value={value}>
+                    {name}
+                  </option>
+                ))}
+              </select>
+              <input
+                required
+                aria-label="길드 이름"
+                name="guild"
+                maxLength={64}
+                defaultValue={guild}
+                placeholder="길드 이름"
+                className="min-w-0 flex-1 rounded-lg border border-obsidian-700 bg-obsidian-950 px-3 py-2 text-xs"
+              />
+              <button className="btn-forge min-h-11 shrink-0 px-2 py-2 text-xs sm:px-4 font-bold text-obsidian-950">
+                길드 검색
+              </button>
+            </form>
 
-          <form
-            key={`id-${region}-${ids ?? id ?? ""}`}
-            action="/battles"
-            className="search-bar flex flex-wrap gap-2 p-2"
-          >
-            <select
-              aria-label="서버"
-              name="region"
-              defaultValue={region}
-              className="rounded-lg bg-obsidian-950 p-2.5 text-xs"
+            <form
+              key={`id-${region}-${ids ?? id ?? ""}`}
+              action="/battles"
+              className="search-bar flex items-center gap-1 p-1.5 sm:gap-2 sm:p-2"
             >
-              {Object.entries(regions).map(([value, name]) => (
-                <option key={value} value={value}>
-                  {name}
-                </option>
-              ))}
-            </select>
-            <input
-              required
-              aria-label="전투 ID"
-              name="ids"
-              maxLength={80}
-              defaultValue={ids ?? id}
-              placeholder="전투 ID (쉼표로 여러 개 합산 가능)"
-              className="min-w-28 flex-1 rounded-lg border border-obsidian-700 bg-obsidian-950 px-3 py-2 text-xs"
-            />
-            <button className="btn-forge px-4 py-2 text-xs font-bold text-obsidian-950">
-              전투 조회
-            </button>
-          </form>
-        </div>
+              <select
+                aria-label="서버"
+                name="region"
+                defaultValue={region}
+                className="rounded-lg bg-obsidian-950 p-2.5 text-xs"
+              >
+                {Object.entries(regions).map(([value, name]) => (
+                  <option key={value} value={value}>
+                    {name}
+                  </option>
+                ))}
+              </select>
+              <input
+                required
+                aria-label="전투 ID"
+                name="ids"
+                maxLength={80}
+                defaultValue={ids ?? id}
+                placeholder="전투 ID"
+                className="min-w-0 flex-1 rounded-lg border border-obsidian-700 bg-obsidian-950 px-3 py-2 text-xs"
+              />
+              <button className="btn-forge min-h-11 shrink-0 px-2 py-2 text-xs sm:px-4 font-bold text-obsidian-950">
+                전투 조회
+              </button>
+            </form>
+          </div>
+          <p className="mt-2 text-xs text-slate-300">
+            전투 ID를 쉼표로 구분하면 최대 5개까지 합산할 수 있습니다.
+          </p>
+        </details>
       </section>
 
       {/* Filter Bar when browsing battles */}
@@ -352,6 +359,7 @@ export default async function Battles({
 
       {guildResult?.guild && (
         <BattleListTable
+          key={JSON.stringify([region, guild, range, sort, minPlayers])}
           title={`${regions[region]} · ${guildResult.guild.name} 최근 전투 (${guildResult.battles.length}건)`}
           items={guildResult.battles}
         />
@@ -359,13 +367,14 @@ export default async function Battles({
 
       {!hasBattleSelection && !guild && (
         <BattleListTable
+          key={JSON.stringify([region, guild, range, sort, minPlayers])}
           title={`${regions[region]} 서버 ${range === "week" ? "최근 7일" : "최근 24시간"} 전투 (${minPlayers > 0 ? `${minPlayers}명+ · ` : ""}${sort === "recent" ? "최신순" : "명성순"})`}
           items={topBattles}
         />
       )}
 
       {mergedSummary && analytics && (
-        <section className="panel-surface space-y-6 p-4 sm:p-6">
+        <section className="panel-surface battle-report space-y-5 p-2.5 sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="text-xl font-extrabold text-slate-50">
@@ -387,7 +396,8 @@ export default async function Battles({
                   {mergedSummary.totalKills}킬
                 </strong>{" "}
                 (분석 이벤트 {analytics.totalEventsParsed}건) · 길드{" "}
-                {analytics.guilds.length}개 · 연합 {analytics.alliances.length}개
+                {analytics.guilds.length}개 · 연합 {analytics.alliances.length}
+                개
               </p>
             </div>
             <div className="flex items-center gap-2">
@@ -403,9 +413,26 @@ export default async function Battles({
             </div>
           </div>
 
-          <BattleAnalyticsBoard region={region} analytics={analytics} />
+          <nav
+            aria-label="전투 분석 바로가기"
+            className="battle-jumps sticky z-20 grid grid-cols-4 rounded-lg border border-amberforge-400/30 bg-obsidian-950 shadow-lg sm:grid-cols-8"
+          >
+            <a href="#overview">개요</a>
+            <a href="#standings">성적</a>
+            <a href="#composition">조합</a>
+            <a href="#ranking">랭킹</a>
+            {analytics.killFeed.length > 0 && <a href="#killboard">킬보드</a>}
+            <a href="#duel">맞대결</a>
+            <a href="#roster">명단</a>
+            <a href="#kill-feed">로그</a>
+          </nav>
+          <BattleAnalyticsBoard
+            key={region + mergedSummary.ids.join(",")}
+            region={region}
+            analytics={analytics}
+          />
 
-          <div className="border-t border-obsidian-800 pt-6">
+          <div id="duel" className="border-t border-obsidian-800 pt-3">
             <h3 className="mb-4 text-base font-extrabold text-slate-100">
               길드 1:1 맞대결 · 교전 로그
             </h3>
