@@ -12,8 +12,10 @@ import {
   ZoomOut,
 } from "lucide-react";
 import {
-  estimateHops,
+  computeAllHopsFrom,
+  findShortestWorldPath,
   WORLD_MAP_ZONES,
+  WORLD_ZONE_BY_ID,
   type ResourceType,
   type WorldZoneDetail,
   type ZoneBiome,
@@ -57,7 +59,16 @@ const PVP_STYLE: Record<
   blue: { label: "블루존", fill: "#38bdf8", badge: "bg-sky-500/20 text-sky-300" },
   yellow: { label: "옐로존", fill: "#eab308", badge: "bg-yellow-500/20 text-yellow-300" },
   red: { label: "레드존", fill: "#ef4444", badge: "bg-crimson-500/20 text-crimson-300" },
-  black: { label: "블랙존", fill: "#a855f7", badge: "bg-purple-500/20 text-purple-300" },
+  black: { label: "블랙존", fill: "#c084fc", badge: "bg-purple-500/20 text-purple-300" },
+};
+
+const BIOME_COLOR: Record<ZoneBiome, string> = {
+  숲: "#22c55e",
+  늪: "#84cc16",
+  스텝: "#eab308",
+  고원: "#a3e635",
+  산: "#94a3b8",
+  안개: "#c084fc",
 };
 
 const CITY_ICON_BY_NAME: Record<string, string> = {
@@ -83,7 +94,7 @@ const QUICK_LOCATIONS = [
 
 function scoreZoneForContent(
   zone: WorldZoneDetail,
-  origin: WorldZoneDetail,
+  hops: number,
   content: DesiredContent,
   risk: "safe" | "red" | "black",
 ): { score: number; hops: number; reason: string } | null {
@@ -91,8 +102,7 @@ function scoreZoneForContent(
   if (risk === "safe" && (zone.pvp === "red" || zone.pvp === "black")) return null;
   if (risk === "red" && zone.pvp === "black") return null;
 
-  const hops = estimateHops(origin, zone);
-  let score = 100 - hops * 7;
+  let score = 100 - hops * 6;
   let reason = "";
 
   const resDensity = (type: ResourceType) =>
@@ -110,7 +120,7 @@ function scoreZoneForContent(
       score += zone.tier * 9;
       if (zone.pvp === "black") score += 22;
       else if (zone.pvp === "red") score += 14;
-      reason = `T${zone.tier} ${zone.faction} 몹 · 출발지 기준 약 ${hops}홉`;
+      reason = `T${zone.tier} ${zone.faction} · 실제 ${hops}홉 거리`;
       break;
     }
     case "high_tier_bz": {
@@ -167,7 +177,7 @@ export function WorldMapExplorer() {
   // Recommender state
   const [originId, setOriginId] = useState(
     () =>
-      WORLD_MAP_ZONES.find((z) => z.name === "Bridgewatch")?.id ??
+      WORLD_MAP_ZONES.find((z) => z.name === "Caerleon")?.id ??
       WORLD_MAP_ZONES[0]?.id ??
       "",
   );
@@ -185,17 +195,22 @@ export function WorldMapExplorer() {
     "all",
   );
 
-  // Map view & selection
-  const [continentFocus, setContinentFocus] = useState<
-    "all" | "royal" | "outlands"
-  >("all");
+  // Continent view: Royal (aligned to real worldmap.webp!) vs Outlands (real world.xml coordinates!)
+  const [continentView, setContinentView] = useState<"royal" | "outlands">(
+    "royal",
+  );
   const [zoom, setZoom] = useState(1);
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
   const originZone = useMemo(
-    () =>
-      WORLD_MAP_ZONES.find((z) => z.id === originId) ?? WORLD_MAP_ZONES[0],
+    () => WORLD_ZONE_BY_ID.get(originId) ?? WORLD_MAP_ZONES[0],
     [originId],
+  );
+
+  // Real BFS hop distances from current location
+  const hopsFromOrigin = useMemo(
+    () => (originZone ? computeAllHopsFrom(originZone.id) : new Map<string, number>()),
+    [originZone],
   );
 
   const originMatches = useMemo(() => {
@@ -216,11 +231,13 @@ export function WorldMapExplorer() {
       reason: string;
     }> = [];
     for (const z of WORLD_MAP_ZONES) {
-      const r = scoreZoneForContent(z, originZone, desiredContent, risk);
+      const hops = hopsFromOrigin.get(z.id);
+      if (hops === undefined) continue;
+      const r = scoreZoneForContent(z, hops, desiredContent, risk);
       if (r) scored.push({ zone: z, ...r });
     }
     return scored.sort((a, b) => b.score - a.score).slice(0, 8);
-  }, [originZone, desiredContent, risk]);
+  }, [originZone, hopsFromOrigin, desiredContent, risk]);
 
   const filteredZones = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -233,7 +250,11 @@ export function WorldMapExplorer() {
         !z.resources.some((r) => r.type === resourceFilter)
       )
         return false;
-      if (q && !z.name.toLowerCase().includes(q) && !z.region.toLowerCase().includes(q))
+      if (
+        q &&
+        !z.name.toLowerCase().includes(q) &&
+        !z.region.toLowerCase().includes(q)
+      )
         return false;
       return true;
     });
@@ -249,16 +270,50 @@ export function WorldMapExplorer() {
   );
 
   const selectedZone = useMemo(
-    () => WORLD_MAP_ZONES.find((z) => z.id === selectedId) ?? null,
+    () => (selectedId ? WORLD_ZONE_BY_ID.get(selectedId) ?? null : null),
     [selectedId],
   );
 
-  const viewBox =
-    continentFocus === "royal"
-      ? "20 35 470 490"
-      : continentFocus === "outlands"
-        ? "505 35 480 490"
-        : "0 0 1000 560";
+  // Real BFS shortest path between origin and selected zone
+  const activeRouteIds = useMemo(() => {
+    if (!originZone || !selectedZone || originZone.id === selectedZone.id)
+      return [];
+    return findShortestWorldPath(originZone.id, selectedZone.id) ?? [];
+  }, [originZone, selectedZone]);
+
+  const visibleZones = useMemo(
+    () =>
+      WORLD_MAP_ZONES.filter((z) =>
+        continentView === "royal"
+          ? z.continent === "로얄 대륙"
+          : z.continent === "아웃랜드",
+      ),
+    [continentView],
+  );
+
+  // Unique road edges within the visible continent
+  const visibleEdges = useMemo(() => {
+    const visibleSet = new Set(visibleZones.map((z) => z.id));
+    const seen = new Set<string>();
+    const edges: Array<{ a: WorldZoneDetail; b: WorldZoneDetail }> = [];
+    for (const z of visibleZones) {
+      for (const nid of z.neighbors) {
+        if (!visibleSet.has(nid)) continue;
+        const key = z.id < nid ? `${z.id}-${nid}` : `${nid}-${z.id}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        const nb = WORLD_ZONE_BY_ID.get(nid);
+        if (nb) edges.push({ a: z, b: nb });
+      }
+    }
+    return edges;
+  }, [visibleZones]);
+
+  const getXY = (z: WorldZoneDetail) =>
+    continentView === "royal" ? { x: z.rx, y: z.ry } : { x: z.ox, y: z.oy };
+
+  const svgW = continentView === "royal" ? 512 : 540;
+  const svgH = continentView === "royal" ? 580 : 540;
 
   return (
     <div className="space-y-6">
@@ -286,9 +341,10 @@ export function WorldMapExplorer() {
           월드맵 · 내 위치 기반 컨텐츠 추천
         </h1>
         <p className="max-w-2xl text-sm leading-relaxed text-slate-200">
-          로얄 대륙과 아웃랜드 전체 <strong>{WORLD_MAP_ZONES.length}개 구역</strong>을
-          탐색하고, <strong>현재 내 위치와 하고 싶은 컨텐츠</strong>를 고르면
-          이동 거리와 자원·티어 효율을 따져 최적의 구역을 추천해 드립니다.
+          공식 월드 데이터(<code>world.xml</code>)의 실제 좌표와 도로 연결망을
+          반영한 <strong>{WORLD_MAP_ZONES.length}개 구역</strong> 월드맵입니다.
+          현재 위치와 하고 싶은 컨텐츠를 선택하면 실제 최단 홉 경로와 함께
+          최적의 사냥터·채집지를 추천합니다.
         </p>
       </section>
 
@@ -349,6 +405,9 @@ export function WorldMapExplorer() {
                           onClick={() => {
                             setOriginId(z.id);
                             setOriginSearch("");
+                            setContinentView(
+                              z.continent === "아웃랜드" ? "outlands" : "royal",
+                            );
                           }}
                           className="flex w-full items-center justify-between px-3 py-2 text-left text-xs text-slate-200 hover:bg-obsidian-800"
                         >
@@ -370,7 +429,14 @@ export function WorldMapExplorer() {
                       <button
                         key={name}
                         type="button"
-                        onClick={() => setOriginId(found.id)}
+                        onClick={() => {
+                          setOriginId(found.id);
+                          setContinentView(
+                            found.continent === "아웃랜드"
+                              ? "outlands"
+                              : "royal",
+                          );
+                        }}
                         className={`rounded border px-2 py-0.5 text-[10px] font-semibold ${
                           originId === found.id
                             ? "border-amberforge-400 bg-amberforge-500/20 text-amberforge-300"
@@ -440,13 +506,12 @@ export function WorldMapExplorer() {
                 <p className="flex items-center justify-between text-xs font-extrabold text-slate-100">
                   <span>추천 구역 TOP {recommendations.length}</span>
                   <span className="text-[11px] font-normal text-slate-400">
-                    클릭 시 지도 하이라이트
+                    실제 도로 최단 홉 기준
                   </span>
                 </p>
                 {recommendations.length === 0 ? (
                   <p className="py-4 text-center text-xs text-slate-500">
-                    선택한 위험도 조건에 맞는 구역이 없습니다. 위험도를 넓혀
-                    보세요.
+                    선택한 위험도 조건에 맞는 구역이 없습니다.
                   </p>
                 ) : (
                   <div className="max-h-72 space-y-1.5 overflow-y-auto pr-1">
@@ -456,7 +521,7 @@ export function WorldMapExplorer() {
                         type="button"
                         onClick={() => {
                           setSelectedId(rec.zone.id);
-                          setContinentFocus(
+                          setContinentView(
                             rec.zone.continent === "아웃랜드"
                               ? "outlands"
                               : "royal",
@@ -487,7 +552,7 @@ export function WorldMapExplorer() {
                           </p>
                         </div>
                         <span className="shrink-0 rounded bg-obsidian-900 px-2 py-1 text-[11px] font-bold text-sky-300 tabular-nums">
-                          약 {rec.hops}홉
+                          {rec.hops}홉
                         </span>
                       </button>
                     ))}
@@ -535,7 +600,7 @@ export function WorldMapExplorer() {
                   className="rounded-lg border border-obsidian-700 bg-obsidian-950 px-2.5 py-1.5 text-slate-100"
                 >
                   <option value="all">모든 티어</option>
-                  {[4, 5, 6, 7, 8].map((t) => (
+                  {[3, 4, 5, 6, 7, 8].map((t) => (
                     <option key={t} value={t}>
                       T{t}
                     </option>
@@ -550,13 +615,11 @@ export function WorldMapExplorer() {
                   className="rounded-lg border border-obsidian-700 bg-obsidian-950 px-2.5 py-1.5 text-slate-100"
                 >
                   <option value="all">모든 바이옴</option>
-                  {(["숲", "늪", "스텝", "고원", "산", "안개"] as const).map(
-                    (b) => (
-                      <option key={b} value={b}>
-                        {b}
-                      </option>
-                    ),
-                  )}
+                  {(["숲", "늪", "스텝", "고원", "산"] as const).map((b) => (
+                    <option key={b} value={b}>
+                      {b}
+                    </option>
+                  ))}
                 </select>
                 <select
                   aria-label="자원"
@@ -578,7 +641,11 @@ export function WorldMapExplorer() {
               </div>
 
               <p className="text-[11px] text-slate-400">
-                필터 일치: <strong className="text-slate-100">{filteredZones.length}</strong>개 구역
+                필터 일치:{" "}
+                <strong className="text-slate-100">
+                  {filteredZones.length}
+                </strong>
+                개 구역
               </p>
 
               <div className="max-h-80 space-y-1 overflow-y-auto pr-1">
@@ -586,7 +653,12 @@ export function WorldMapExplorer() {
                   <button
                     key={z.id}
                     type="button"
-                    onClick={() => setSelectedId(z.id)}
+                    onClick={() => {
+                      setSelectedId(z.id);
+                      setContinentView(
+                        z.continent === "아웃랜드" ? "outlands" : "royal",
+                      );
+                    }}
                     className={`flex w-full items-center justify-between rounded-lg border px-2.5 py-2 text-left transition ${
                       selectedId === z.id
                         ? "border-amberforge-400 bg-amberforge-500/15"
@@ -608,31 +680,33 @@ export function WorldMapExplorer() {
           )}
         </aside>
 
-        {/* RIGHT PANEL: Interactive SVG World Map + Selected Zone Summary */}
+        {/* RIGHT PANEL: Real-Coordinate World Map + Selected Zone Summary */}
         <div className="space-y-4 lg:col-span-7">
           <section className="panel-surface space-y-3 p-4">
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
               <div className="flex gap-1.5">
-                {(
-                  [
-                    ["all", "전체 월드"],
-                    ["royal", "로얄 대륙"],
-                    ["outlands", "아웃랜드 (블랙존)"],
-                  ] as const
-                ).map(([k, label]) => (
-                  <button
-                    key={k}
-                    type="button"
-                    onClick={() => setContinentFocus(k)}
-                    className={`rounded-lg border px-2.5 py-1 font-semibold ${
-                      continentFocus === k
-                        ? "border-amberforge-400 bg-amberforge-500/20 text-amberforge-300"
-                        : "border-obsidian-700 bg-obsidian-950 text-slate-300"
-                    }`}
-                  >
-                    {label}
-                  </button>
-                ))}
+                <button
+                  type="button"
+                  onClick={() => setContinentView("royal")}
+                  className={`rounded-lg border px-3 py-1.5 font-bold ${
+                    continentView === "royal"
+                      ? "border-amberforge-400 bg-amberforge-500/20 text-amberforge-300"
+                      : "border-obsidian-700 bg-obsidian-950 text-slate-300"
+                  }`}
+                >
+                  로얄 대륙 (134)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setContinentView("outlands")}
+                  className={`rounded-lg border px-3 py-1.5 font-bold ${
+                    continentView === "outlands"
+                      ? "border-purple-400 bg-purple-500/20 text-purple-300"
+                      : "border-obsidian-700 bg-obsidian-950 text-slate-300"
+                  }`}
+                >
+                  아웃랜드 · 블랙존 (284)
+                </button>
               </div>
 
               <div className="flex items-center gap-1">
@@ -647,7 +721,7 @@ export function WorldMapExplorer() {
                 <button
                   type="button"
                   aria-label="확대"
-                  onClick={() => setZoom((z) => Math.min(1.6, z + 0.15))}
+                  onClick={() => setZoom((z) => Math.min(1.8, z + 0.15))}
                   className="rounded border border-obsidian-700 p-1 text-slate-300 hover:text-white"
                 >
                   <ZoomIn size={13} />
@@ -656,135 +730,152 @@ export function WorldMapExplorer() {
             </div>
 
             <svg
-              viewBox={viewBox}
-              className="h-[420px] w-full rounded-xl border border-obsidian-800 bg-[#080c15]"
+              viewBox={`0 0 ${svgW} ${svgH}`}
+              className="h-[520px] w-full rounded-xl border border-obsidian-800 bg-[#0d1821]"
             >
               <g
-                transform={`translate(${500 * (1 - zoom)}, ${280 * (1 - zoom)}) scale(${zoom})`}
+                transform={`translate(${(svgW / 2) * (1 - zoom)}, ${(svgH / 2) * (1 - zoom)}) scale(${zoom})`}
               >
-                {/* Official Albion World Map Texture Backdrop */}
-                <image
-                  href="/game-assets/world/worldmap.webp"
-                  x="0"
-                  y="0"
-                  width="1000"
-                  height="560"
-                  preserveAspectRatio="xMidYMid slice"
-                  opacity="0.22"
-                />
-
-                {/* Continent Silhouettes */}
-                <ellipse
-                  cx="265"
-                  cy="285"
-                  rx="215"
-                  ry="225"
-                  fill="#0f172a"
-                  stroke="#334155"
-                  strokeWidth="1.5"
-                />
-                <text
-                  x="265"
-                  y="48"
-                  textAnchor="middle"
-                  fontSize="13"
-                  fontWeight="800"
-                  fill="#94a3b8"
-                >
-                  로얄 대륙 (ROYAL CONTINENT)
-                </text>
-
-                <ellipse
-                  cx="745"
-                  cy="285"
-                  rx="225"
-                  ry="230"
-                  fill="#130d1d"
-                  stroke="#4c1d95"
-                  strokeWidth="1.5"
-                />
-                <text
-                  x="745"
-                  y="48"
-                  textAnchor="middle"
-                  fontSize="13"
-                  fontWeight="800"
-                  fill="#c084fc"
-                >
-                  아웃랜드 (OUTLANDS · BLACK ZONE)
-                </text>
-
-                {/* Route line from Origin to Selected Zone */}
-                {originZone && selectedZone && originZone.id !== selectedZone.id && (
-                  <line
-                    x1={originZone.x}
-                    y1={originZone.y}
-                    x2={selectedZone.x}
-                    y2={selectedZone.y}
-                    stroke="#34d399"
-                    strokeWidth="2.5"
-                    strokeDasharray="6 4"
+                {/* Real Royal Continent Terrain Texture aligned pixel-for-pixel to world.xml! */}
+                {continentView === "royal" && (
+                  <image
+                    href="/game-assets/world/worldmap.webp"
+                    x="0"
+                    y="-444"
+                    width="512"
+                    height="1024"
+                    opacity="0.92"
                   />
                 )}
 
-                {/* Zone Dots */}
-                {WORLD_MAP_ZONES.map((z) => {
+                {/* Real road connection edges from world.xml */}
+                {visibleEdges.map(({ a, b }) => {
+                  const pa = getXY(a);
+                  const pb = getXY(b);
+                  return (
+                    <line
+                      key={`${a.id}-${b.id}`}
+                      x1={pa.x}
+                      y1={pa.y}
+                      x2={pb.x}
+                      y2={pb.y}
+                      stroke={
+                        continentView === "royal" ? "#ffffff" : "#475569"
+                      }
+                      strokeOpacity={continentView === "royal" ? 0.25 : 0.45}
+                      strokeWidth="1"
+                    />
+                  );
+                })}
+
+                {/* Active Real BFS Route Polyline */}
+                {activeRouteIds.length >= 2 &&
+                  activeRouteIds.slice(0, -1).map((fromId, i) => {
+                    const toId = activeRouteIds[i + 1];
+                    const za = WORLD_ZONE_BY_ID.get(fromId);
+                    const zb = WORLD_ZONE_BY_ID.get(toId);
+                    if (!za || !zb) return null;
+                    if (
+                      (continentView === "royal" &&
+                        (za.continent !== "로얄 대륙" ||
+                          zb.continent !== "로얄 대륙")) ||
+                      (continentView === "outlands" &&
+                        (za.continent !== "아웃랜드" ||
+                          zb.continent !== "아웃랜드"))
+                    ) {
+                      return null;
+                    }
+                    const pa = getXY(za);
+                    const pb = getXY(zb);
+                    return (
+                      <line
+                        key={`route-${fromId}-${toId}`}
+                        x1={pa.x}
+                        y1={pa.y}
+                        x2={pb.x}
+                        y2={pb.y}
+                        stroke="#34d399"
+                        strokeWidth="3"
+                        strokeLinecap="round"
+                      />
+                    );
+                  })}
+
+                {/* Real-Coordinate Zone Nodes */}
+                {visibleZones.map((z) => {
+                  const pos = getXY(z);
                   const isOrigin = originZone?.id === z.id;
                   const isSelected = selectedId === z.id;
                   const isRec = mode === "recommend" && recIds.has(z.id);
                   const isFiltered = mode === "explore" && filteredIds.has(z.id);
+                  const isOnRoute = activeRouteIds.includes(z.id);
                   const dimmed =
                     (mode === "explore" && !isFiltered) ||
-                    (mode === "recommend" && !isRec && !isOrigin && z.pvp !== "city");
+                    (mode === "recommend" &&
+                      !isRec &&
+                      !isOrigin &&
+                      !isOnRoute &&
+                      z.pvp !== "city");
 
                   const r =
                     isOrigin || isSelected
-                      ? 8
+                      ? 7.5
                       : z.pvp === "city"
                         ? 6.5
                         : isRec
                           ? 6
-                          : 3.6;
+                          : 3.8;
+
+                  const fill = isOrigin
+                    ? "#34d399"
+                    : isRec
+                      ? "#fbbf24"
+                      : continentView === "outlands" && z.pvp === "black"
+                        ? BIOME_COLOR[z.biome]
+                        : PVP_STYLE[z.pvp].fill;
 
                   return (
                     <g
                       key={z.id}
                       onClick={() => setSelectedId(z.id)}
                       className="cursor-pointer"
-                      opacity={dimmed ? 0.22 : 1}
+                      opacity={dimmed ? 0.28 : 1}
                     >
                       {CITY_ICON_BY_NAME[z.name] ? (
                         <image
                           href={CITY_ICON_BY_NAME[z.name]}
-                          x={z.x - 11}
-                          y={z.y - 11}
-                          width={22}
-                          height={22}
+                          x={pos.x - 13}
+                          y={pos.y - 13}
+                          width={26}
+                          height={26}
                         />
                       ) : (
                         <circle
-                          cx={z.x}
-                          cy={z.y}
+                          cx={pos.x}
+                          cy={pos.y}
                           r={r}
-                          fill={
-                            isOrigin
-                              ? "#34d399"
-                              : isRec
-                                ? "#fbbf24"
-                                : PVP_STYLE[z.pvp].fill
-                          }
-                          stroke={isSelected ? "#ffffff" : "#0b0f19"}
-                          strokeWidth={isSelected || isOrigin ? 2 : 0.8}
+                          fill={fill}
+                          stroke={isSelected || isOnRoute ? "#ffffff" : "#0b0f19"}
+                          strokeWidth={isSelected || isOrigin ? 2 : 0.9}
                         />
                       )}
-                      {(z.pvp === "city" || isOrigin || isSelected) && (
+                      {(z.pvp === "city" || isOrigin || isSelected || isRec) && (
                         <text
-                          x={z.x}
-                          y={z.y - r - 4}
+                          x={pos.x}
+                          y={pos.y - r - 4}
                           textAnchor="middle"
-                          fontSize="9.5"
+                          fontSize={z.pvp === "city" ? "9.5" : "8.5"}
                           fontWeight="800"
-                          fill={isOrigin ? "#6ee7b7" : "#f8fafc"}
+                          fill={
+                            isOrigin
+                              ? "#6ee7b7"
+                              : isRec
+                                ? "#fde047"
+                                : "#f8fafc"
+                          }
+                          stroke="#05080f"
+                          strokeWidth="2.5"
+                          paintOrder="stroke"
                         >
                           {z.name}
                         </text>
@@ -799,11 +890,11 @@ export function WorldMapExplorer() {
             <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-400">
               <span className="inline-flex items-center gap-1">
                 <span className="inline-block size-2.5 rounded-full bg-jade-400" />
-                내 위치
+                내 위치 / 실제 최단 경로
               </span>
               <span className="inline-flex items-center gap-1">
                 <span className="inline-block size-2.5 rounded-full bg-amberforge-400" />
-                추천 구역 / 도시
+                추천 구역
               </span>
               <span className="inline-flex items-center gap-1">
                 <span className="inline-block size-2.5 rounded-full bg-sky-400" />
@@ -824,7 +915,7 @@ export function WorldMapExplorer() {
             </div>
           </section>
 
-          {/* Selected Zone Detail Card */}
+          {/* Selected Zone Detail Card + Real Route Steps */}
           {selectedZone && (
             <section className="panel-surface space-y-3 p-4">
               <div className="flex flex-wrap items-start justify-between gap-2">
@@ -846,10 +937,10 @@ export function WorldMapExplorer() {
                 </div>
 
                 <div className="flex items-center gap-2">
-                  {originZone && (
-                    <span className="inline-flex items-center gap-1 rounded-lg border border-sky-500/40 bg-sky-500/15 px-2.5 py-1 text-xs font-bold text-sky-300">
-                      <Navigation size={12} />내 위치에서 약{" "}
-                      {estimateHops(originZone, selectedZone)}홉
+                  {activeRouteIds.length >= 2 && (
+                    <span className="inline-flex items-center gap-1 rounded-lg border border-jade-500/40 bg-jade-500/15 px-2.5 py-1 text-xs font-bold text-jade-300">
+                      <Navigation size={12} />
+                      실제 {activeRouteIds.length - 1}홉
                     </span>
                   )}
                   <button
@@ -861,6 +952,15 @@ export function WorldMapExplorer() {
                   </button>
                 </div>
               </div>
+
+              {activeRouteIds.length >= 2 && (
+                <div className="rounded-lg border border-jade-500/30 bg-jade-500/5 px-3 py-2 text-[11px] text-slate-200">
+                  <strong className="text-jade-300">최단 이동 경로:</strong>{" "}
+                  {activeRouteIds
+                    .map((id) => WORLD_ZONE_BY_ID.get(id)?.name ?? id)
+                    .join(" → ")}
+                </div>
+              )}
 
               <div className="grid gap-3 sm:grid-cols-3 text-xs">
                 <div className="rounded-lg border border-obsidian-800 bg-obsidian-950 p-3">
