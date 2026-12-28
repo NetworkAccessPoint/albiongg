@@ -1,3 +1,4 @@
+import { CharacterSearchForm } from "@/components/character-search-panel";
 import { GuildCrest } from "@/components/heraldry";
 import { Loadout } from "@/components/loadout";
 import { Bookmark } from "@/components/bookmarks";
@@ -362,9 +363,11 @@ export default async function Live({
   );
   return (
     <div className="space-y-5">
-      <Link href="/" className="text-sm text-amberforge-400">
-        ← 다시 검색
-      </Link>
+      <CharacterSearchForm
+        key={`${region}:${q}`}
+        initialName={q}
+        initialRegion={region}
+      />
       <h1 className="text-xl font-bold">{q} · 공개 전적</h1>
       {found.map((result, i) => {
         const r = targets[i];

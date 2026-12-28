@@ -444,6 +444,10 @@ body {
   box-shadow: 0 -3px 18px #e9b44f70;
 }
 .saved-button {
+  min-height: 44px;
+  min-width: 44px;
+  justify-content: center;
+  white-space: nowrap;
   font-size: 14px;
   border: 1px solid #685136;
   border-radius: 4px;
@@ -716,13 +720,6 @@ details:nth-child(3) .weapon-medal {
     grid-template-columns: auto 1fr 18px;
     padding: 14px;
   }
-  .site-header nav a {
-    font-size: 13px;
-    height: 56px;
-  }
-  .site-header nav svg {
-    display: none;
-  }
   .brand-mark {
     font-size: 19px;
   }
@@ -737,8 +734,7 @@ details:nth-child(3) .weapon-medal {
   .saved-button {
     padding: 7px;
   }
-  .site-header > div,
-  .site-header nav {
+  .site-header > div {
     gap: 14px;
   }
   .frontier {
@@ -768,7 +764,7 @@ details:nth-child(3) .weapon-medal {
   }
   .character-search button {
     width: 46px;
-    height: 42px;
+    height: 44px;
   }
   .character-search button span,
   .server-select svg:first-child {
@@ -802,11 +798,16 @@ details:nth-child(3) .weapon-medal {
   }
 }
 @media (max-width: 370px) {
-  .site-header > div,
-  .site-header nav {
+  .site-header > div {
     gap: 9px;
   }
   .standard {
     display: none;
   }
+}
+
+/* Keep the decorative corners inside the dialog's scrollable area. */
+dialog.panel-surface::after {
+  right: 0;
+  bottom: 0;
 }

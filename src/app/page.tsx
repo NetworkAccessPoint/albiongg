@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { CharacterSearchPanel } from "@/components/character-search-panel";
 import { HomeLiveDashboard } from "@/components/home-live-dashboard";
 import { searchCharacters } from "@/lib/albion/character-service";
@@ -6,17 +7,29 @@ import { getLiveMetaBuilds } from "@/lib/albion/meta-builds";
 
 export const dynamic = "force-dynamic";
 
-export default async function LandingPage() {
-  const [fixtures, battles, meta] = await Promise.all([
-    searchCharacters(""),
+async function LiveDashboard() {
+  const [battles, meta] = await Promise.all([
     getRecentTopBattles("asia", 8).catch(() => []),
     getLiveMetaBuilds("asia", "all", "weapon", "all").catch(() => null),
   ]);
 
+  return <HomeLiveDashboard battles={battles} topMeta={meta?.items ?? []} />;
+}
+
+export default async function LandingPage() {
+  const fixtures = await searchCharacters("");
   return (
     <>
       <CharacterSearchPanel initialFixtures={fixtures} />
-      <HomeLiveDashboard battles={battles} topMeta={meta?.items ?? []} />
+      <Suspense
+        fallback={
+          <p role="status" className="mt-8 text-sm text-slate-400">
+            실시간 메타와 전투 기록을 불러오는 중…
+          </p>
+        }
+      >
+        <LiveDashboard />
+      </Suspense>
     </>
   );
 }
