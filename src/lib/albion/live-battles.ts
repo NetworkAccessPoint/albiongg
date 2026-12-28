@@ -85,32 +85,48 @@ function normalizeBattles(
 export async function getRecentTopBattles(
   region: AlbionRegion = "asia",
   limit = 10,
+  options?: {
+    range?: "day" | "week";
+    sort?: "totalfame" | "recent";
+    minPlayers?: number;
+  },
 ): Promise<LiveBattleItem[]> {
-  const key = `top_battles:${region}:${limit}`;
+  const range = options?.range ?? "day";
+  const sort = options?.sort ?? "totalfame";
+  const minPlayers = options?.minPlayers ?? 0;
+  const fetchLimit = minPlayers > 0 ? Math.max(limit, 30) : limit;
+  const key = `top_battles:${region}:${range}:${sort}:${fetchLimit}`;
   const cached = battleCache.get(key);
+  let items: LiveBattleItem[] | null = null;
+
   if (cached && Date.now() - cached.fetchedAt < CACHE_TTL_MS) {
-    return cached.items;
+    items = cached.items;
+  } else {
+    const dbHit = await getDbCache<LiveBattleItem[]>(key);
+    if (dbHit && Array.isArray(dbHit.payload) && dbHit.payload.length > 0) {
+      battleCache.set(key, { fetchedAt: Date.now(), items: dbHit.payload });
+      items = dbHit.payload;
+    }
   }
 
-  const dbHit = await getDbCache<LiveBattleItem[]>(key);
-  if (dbHit && Array.isArray(dbHit.payload) && dbHit.payload.length > 0) {
-    battleCache.set(key, { fetchedAt: Date.now(), items: dbHit.payload });
-    return dbHit.payload;
+  if (!items) {
+    const url = `https://${HOSTS[region]}.albiononline.com/api/gameinfo/battles?range=${range}&limit=${fetchLimit}&sort=${sort}`;
+    const res = await fetch(url, {
+      signal: AbortSignal.timeout(8000),
+      redirect: "error",
+      cache: "no-store",
+    });
+    if (!res.ok) return cached?.items ?? [];
+    items = normalizeBattles(region, await res.json());
+    battleCache.set(key, { fetchedAt: Date.now(), items });
+    if (items.length > 0) {
+      await setDbCache(key, "top_battles", items, 10 * 60 * 1000);
+    }
   }
 
-  const url = `https://${HOSTS[region]}.albiononline.com/api/gameinfo/battles?range=day&limit=${limit}&sort=totalfame`;
-  const res = await fetch(url, {
-    signal: AbortSignal.timeout(8000),
-    redirect: "error",
-    cache: "no-store",
-  });
-  if (!res.ok) return cached?.items ?? [];
-  const items = normalizeBattles(region, await res.json());
-  battleCache.set(key, { fetchedAt: Date.now(), items });
-  if (items.length > 0) {
-    await setDbCache(key, "top_battles", items, 10 * 60 * 1000);
-  }
-  return items;
+  return items
+    .filter((b) => b.playerCount >= minPlayers)
+    .slice(0, limit);
 }
 
 export async function searchGuildRecentBattles(

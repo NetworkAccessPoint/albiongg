@@ -30,10 +30,13 @@ const player = z.object({
   Name: z.string(),
   GuildName: z.string().nullish(),
   GuildId: z.string().nullish(),
+  AllianceName: z.string().nullish(),
   KillFame: z.number().nullish(),
   DeathFame: z.number().nullish(),
   Equipment: equipment.nullish(),
   AverageItemPower: z.number().nullish(),
+  DamageDone: z.number().nullish(),
+  SupportHealingDone: z.number().nullish(),
 });
 const event = z.object({
   EventId: z.number().int().positive(),
