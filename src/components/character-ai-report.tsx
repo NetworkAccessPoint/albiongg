@@ -6,11 +6,16 @@ import {
   AlertTriangle,
   ArrowRight,
   Bot,
+  Check,
   CheckCircle2,
   Compass,
+  Copy,
+  Eye,
   RefreshCw,
+  Shield,
   Sparkles,
   Swords,
+  Users,
 } from "lucide-react";
 import type { AiCharacterReport } from "@/app/api/characters/ai-analyze/route";
 import type { AlbionRegion } from "@/lib/albion/types";
@@ -64,6 +69,25 @@ export function CharacterAiReport({
   const [model, setModel] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+
+  async function handleCopySummary() {
+    if (!report) return;
+    const text = [
+      `[AlbionGG AI 평판 리포트 — ${name}]`,
+      `유형: ${report.archetype_title} (${report.overall_grade})`,
+      report.public_tags?.length ? `태그: ${report.public_tags.join(" ")}` : "",
+      report.ally_perspective ? `• 아군이 보는 나: ${report.ally_perspective}` : "",
+      report.enemy_perspective ? `• 적이 보는 나: ${report.enemy_perspective}` : "",
+      report.blind_spot ? `• 내가 모르는 숨은 특징: ${report.blind_spot}` : "",
+      `${window.location.origin}/characters/${region}/${encodeURIComponent(name)}`,
+    ]
+      .filter(Boolean)
+      .join("\n");
+    await navigator.clipboard.writeText(text).catch(() => {});
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2500);
+  }
 
   async function runAiAnalysis(force = false) {
     setLoading(true);
@@ -267,15 +291,84 @@ export function CharacterAiReport({
                   {report.archetype_title}
                 </h3>
               </div>
-              {model && (
-                <span className="font-mono text-[11px] text-slate-400">
-                  {model}
-                </span>
+              <div className="flex items-center gap-2">
+                {model && (
+                  <span className="font-mono text-[11px] text-slate-400">
+                    {model}
+                  </span>
+                )}
+                <button
+                  type="button"
+                  onClick={handleCopySummary}
+                  className="inline-flex items-center gap-1 rounded-lg border border-amberforge-500/40 bg-obsidian-950/80 px-2.5 py-1 text-[11px] font-semibold text-amberforge-300 hover:bg-amberforge-500/20"
+                >
+                  {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                  {copied ? "평판 카드 복사됨!" : "평판 카드 복사"}
+                </button>
+              </div>
+              {report.public_tags && report.public_tags.length > 0 && (
+                <div className="flex w-full flex-wrap gap-1.5 pt-1">
+                  {report.public_tags.map((tag, idx) => (
+                    <span
+                      key={idx}
+                      className="rounded-full border border-amberforge-400/40 bg-obsidian-950/80 px-2.5 py-0.5 text-[11px] font-bold text-amberforge-300"
+                    >
+                      {tag.startsWith("#") ? tag : `#${tag}`}
+                    </span>
+                  ))}
+                </div>
               )}
               <p className="w-full text-xs leading-relaxed text-slate-200">
                 {report.executive_summary}
               </p>
             </div>
+
+            {/* How Others See Me (남들이 보는 나) */}
+            {(report.ally_perspective ||
+              report.enemy_perspective ||
+              report.blind_spot) && (
+              <div className="space-y-3 rounded-xl border border-sky-500/30 bg-sky-500/5 p-4">
+                <h4 className="flex items-center gap-1.5 text-xs font-extrabold text-sky-300">
+                  <Eye className="h-4 w-4" />
+                  남들이 보는 {name} — 외부 시선 리포트
+                </h4>
+                <div className="grid gap-3 md:grid-cols-3">
+                  {report.ally_perspective && (
+                    <div className="rounded-lg border border-obsidian-700/80 bg-obsidian-950/75 p-3 text-xs">
+                      <p className="flex items-center gap-1.5 font-bold text-jade-400">
+                        <Users className="h-3.5 w-3.5" />
+                        아군 · 길드원이 보는 나
+                      </p>
+                      <p className="mt-1.5 leading-relaxed text-slate-200">
+                        {report.ally_perspective}
+                      </p>
+                    </div>
+                  )}
+                  {report.enemy_perspective && (
+                    <div className="rounded-lg border border-obsidian-700/80 bg-obsidian-950/75 p-3 text-xs">
+                      <p className="flex items-center gap-1.5 font-bold text-crimson-400">
+                        <Shield className="h-3.5 w-3.5" />
+                        적 · 상대방이 보는 나
+                      </p>
+                      <p className="mt-1.5 leading-relaxed text-slate-200">
+                        {report.enemy_perspective}
+                      </p>
+                    </div>
+                  )}
+                  {report.blind_spot && (
+                    <div className="rounded-lg border border-obsidian-700/80 bg-obsidian-950/75 p-3 text-xs">
+                      <p className="flex items-center gap-1.5 font-bold text-amberforge-300">
+                        <Sparkles className="h-3.5 w-3.5" />
+                        본인은 잘 모르는 숨은 특징
+                      </p>
+                      <p className="mt-1.5 leading-relaxed text-slate-200">
+                        {report.blind_spot}
+                      </p>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
 
             <div className="grid gap-4 md:grid-cols-2">
               <div className="rounded-xl border border-jade-500/30 bg-jade-500/5 p-4">

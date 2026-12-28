@@ -16,6 +16,10 @@ const reqSchema = z.object({
 const aiReportSchema = z.object({
   archetype_title: z.string().min(2).max(200),
   overall_grade: z.string().min(1).max(80),
+  public_tags: z.array(z.string().min(2).max(40)).min(2).max(6).optional(),
+  ally_perspective: z.string().min(10).max(600).optional(),
+  enemy_perspective: z.string().min(10).max(600).optional(),
+  blind_spot: z.string().min(10).max(600).optional(),
   executive_summary: z.string().min(10).max(2000),
   strengths: z.array(z.string().min(2).max(400)).min(1).max(6),
   weaknesses: z.array(z.string().min(2).max(400)).min(1).max(6),
@@ -69,6 +73,17 @@ function buildFallbackReport(
           : "PvP 교전 중심 전투가",
     overall_grade:
       pveTotal + killFame > 300_000_000 ? "베테랑" : "중급 성장 구간",
+    public_tags: [
+      pveTotal > 100_000_000 ? "#파밍_베테랑" : "#성장형_모험가",
+      craftingTotal > 10_000_000 ? "#자급자족_제작러" : "#실전파_전투가",
+      `#${topWeapon.split(" ")[0]}_장인`,
+    ],
+    ally_perspective:
+      "아군과 길드원 입장에서는 꾸준한 파밍과 활동량으로 팀의 허리를 받쳐주는 성실한 멤버로 비칩니다.",
+    enemy_perspective:
+      "상대방 입장에서는 주력 무기 숙련도가 높아 정면 각을 주면 까다롭지만, 이탈 타이밍을 노리면 빈틈을 파고들 수 있는 상대로 보입니다.",
+    blind_spot:
+      "본인은 평소 스타일에 익숙해져 놓치기 쉽지만, 누적 PvE·경제 기반에 비해 PvP 생존 세팅 투자만 조금 보완해도 체감 전투력이 크게 올라갈 잠재력이 있습니다.",
     executive_summary: `${name} 캐릭터는 누적 PvE 명성 ${(pveTotal / 1_000_000).toFixed(1)}M, 제작 명성 ${(craftingTotal / 1_000_000).toFixed(1)}M, PvP 킬/데스 명성비 ${ratio}를 기록 중입니다. 주력 무기(${topWeapon})를 기반으로 안정적인 경제·전투 밸런스를 갖추고 있으며, 최근 교전 표본을 토대로 취약 매치업을 보완하면 승률을 더 끌어올릴 수 있습니다.`,
     strengths: [
       `누적 PvE 명성 ${(pveTotal / 1_000_000).toFixed(1)}M 기반의 탄탄한 기본 스펙`,
@@ -213,8 +228,8 @@ export async function POST(request: Request) {
     `자주 당한 무기: ${diedList || "표본 없음"}`,
   ].join("\n");
 
-  const systemPrompt = `너는 알비온 온라인 전문 데이터 애널리스트다. 실제 수치만 근거로 한국어 순수 JSON만 출력하라:
-{"archetype_title":string,"overall_grade":string,"executive_summary":string,"strengths":string[],"weaknesses":string[],"pvp_matchup_insight":string,"growth_roadmap":[{"title":string,"action":string,"impact":string}],"recommended_next_weapons":string[]}`;
+  const systemPrompt = `너는 알비온 온라인 전문 데이터 애널리스트다. 실제 수치만 근거로 한국어 순수 JSON만 출력하라. 특히 '남들이 이 플레이어를 어떻게 보는지'(아군/길드원의 시선, 적/상대방의 시선, 본인은 잘 모르는 숨은 특징, 재미있고 정확한 해시태그 별명)를 생생하게 담아라:
+{"archetype_title":string,"overall_grade":string,"public_tags":string[],"ally_perspective":string,"enemy_perspective":string,"blind_spot":string,"executive_summary":string,"strengths":string[],"weaknesses":string[],"pvp_matchup_insight":string,"growth_roadmap":[{"title":string,"action":string,"impact":string}],"recommended_next_weapons":string[]}`;
 
   try {
     const endpoint = `${env.DEEPSEEK_API_BASE_URL.replace(/\/+$/, "")}/chat/completions`;
