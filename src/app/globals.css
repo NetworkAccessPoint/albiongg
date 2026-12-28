@@ -976,3 +976,14 @@ body:has(.atlas dialog[open]) { overflow: hidden; }
   .atlas :is(select, input[type="search"]) { font-size: 16px; }
   .atlas .frontier p { font-size: 12px; }
 }
+
+.avalon .grid > *, .avalon select { min-width: 0; max-width: 100%; }
+.avalon :is(article, details, dialog) button { min-height: 36px; }
+.avalon details[open] { padding-bottom: 12px; }
+.avalon :is(article, dialog) { overflow-wrap: anywhere; }
+.avalon dialog .panel-surface { overflow: visible; }
+@media (max-width: 639px) {
+  .avalon select { padding-inline: 6px; font-size: 14px; }
+  .avalon select[aria-label="정렬"] { grid-column: 1 / -1; }
+  .avalon .panel-surface { padding-inline: 12px; }
+}

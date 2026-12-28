@@ -1,3 +1,4 @@
+import { TodayBonuses } from "@/components/today-bonuses";
 import { Suspense } from "react";
 import { CharacterSearchPanel } from "@/components/character-search-panel";
 import { HomeLiveDashboard } from "@/components/home-live-dashboard";
@@ -21,6 +22,7 @@ export default async function LandingPage() {
   return (
     <>
       <CharacterSearchPanel initialFixtures={fixtures} />
+      <TodayBonuses />
       <Suspense
         fallback={
           <p role="status" className="mt-8 text-sm text-slate-400">
