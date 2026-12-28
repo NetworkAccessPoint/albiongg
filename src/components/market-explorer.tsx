@@ -6,6 +6,7 @@ import {
   Calculator,
   Coins,
   Globe2,
+  Hammer,
   RefreshCw,
   Search,
   TrendingUp,
@@ -14,6 +15,7 @@ import gearKo from "@/lib/albion/gear-ko.json";
 import weaponsKo from "@/lib/albion/weapons-ko.json";
 import type { GoldPricePoint, ItemMarketSnapshot } from "@/lib/albion/market";
 import type { AlbionRegion } from "@/lib/albion/types";
+import { CraftingCalculator } from "./crafting-calculator";
 import { RefiningCalculator } from "./refining-calculator";
 
 interface CatalogItem {
@@ -333,7 +335,7 @@ export function MarketExplorer({
   initialSnapshot: ItemMarketSnapshot | null;
   initialGold: GoldPricePoint[];
 }) {
-  const [tab, setTab] = useState<"prices" | "gold" | "calc">("prices");
+  const [tab, setTab] = useState<"prices" | "gold" | "refine" | "craft">("prices");
   const [region, setRegion] = useState<AlbionRegion>(initialRegion);
   const [itemId, setItemId] = useState(initialItem);
   const [tier, setTier] = useState(() => {
@@ -475,15 +477,27 @@ export function MarketExplorer({
           </button>
           <button
             type="button"
-            onClick={() => setTab("calc")}
+            onClick={() => setTab("refine")}
             className={`inline-flex items-center gap-2 rounded-xl border px-4 py-2 text-sm font-bold transition ${
-              tab === "calc"
+              tab === "refine"
                 ? "border-amberforge-400 bg-amberforge-500/20 text-amberforge-300"
                 : "border-obsidian-700 bg-obsidian-950 text-slate-300"
             }`}
           >
             <Calculator className="h-4 w-4" />
             제련 계산기
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab("craft")}
+            className={`inline-flex items-center gap-2 rounded-xl border px-4 py-2 text-sm font-bold transition ${
+              tab === "craft"
+                ? "border-amberforge-400 bg-amberforge-500/20 text-amberforge-300"
+                : "border-obsidian-700 bg-obsidian-950 text-slate-300"
+            }`}
+          >
+            <Hammer className="h-4 w-4" />
+            제작 계산기
           </button>
         </div>
 
@@ -719,7 +733,7 @@ export function MarketExplorer({
         </section>
       )}
 
-      {tab === "calc" && (
+      {tab === "refine" && (
         <RefiningCalculator
           region={region}
           onCompareCityPrice={(refinedId) => {
@@ -727,6 +741,20 @@ export function MarketExplorer({
             const m = /^T(\d+)_/.exec(refinedId);
             if (m) setTier(Number(m[1]));
             const em = /@(\d+)$/.exec(refinedId);
+            setEnchant(em ? Number(em[1]) : 0);
+            setTab("prices");
+          }}
+        />
+      )}
+
+      {tab === "craft" && (
+        <CraftingCalculator
+          region={region}
+          onCompareCityPrice={(craftedId) => {
+            setItemId(craftedId);
+            const m = /^T(\d+)_/.exec(craftedId);
+            if (m) setTier(Number(m[1]));
+            const em = /@(\d+)$/.exec(craftedId);
             setEnchant(em ? Number(em[1]) : 0);
             setTab("prices");
           }}
