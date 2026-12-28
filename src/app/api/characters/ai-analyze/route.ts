@@ -14,23 +14,23 @@ const reqSchema = z.object({
 });
 
 const aiReportSchema = z.object({
-  archetype_title: z.string().min(2).max(120),
-  overall_grade: z.string().min(2).max(60),
-  executive_summary: z.string().min(10).max(1200),
-  strengths: z.array(z.string().min(2).max(300)).min(2).max(5),
-  weaknesses: z.array(z.string().min(2).max(300)).min(2).max(5),
-  pvp_matchup_insight: z.string().min(10).max(800),
+  archetype_title: z.string().min(2).max(200),
+  overall_grade: z.string().min(1).max(80),
+  executive_summary: z.string().min(10).max(2000),
+  strengths: z.array(z.string().min(2).max(400)).min(1).max(6),
+  weaknesses: z.array(z.string().min(2).max(400)).min(1).max(6),
+  pvp_matchup_insight: z.string().min(10).max(1500),
   growth_roadmap: z
     .array(
       z.object({
-        title: z.string().min(2).max(80),
-        action: z.string().min(5).max(300),
-        impact: z.string().min(3).max(200),
+        title: z.string().min(2).max(120),
+        action: z.string().min(5).max(500),
+        impact: z.string().min(3).max(300),
       }),
     )
-    .min(2)
-    .max(4),
-  recommended_next_weapons: z.array(z.string().min(2).max(160)).min(2).max(4),
+    .min(1)
+    .max(5),
+  recommended_next_weapons: z.array(z.string().min(2).max(200)).min(1).max(6),
 });
 
 export type AiCharacterReport = z.infer<typeof aiReportSchema>;
@@ -227,7 +227,7 @@ export async function POST(request: Request) {
       body: JSON.stringify({
         model: env.DEEPSEEK_MODEL,
         temperature: 0.25,
-        max_tokens: 2400,
+        max_tokens: 4096,
         response_format: { type: "json_object" },
         messages: [
           { role: "system", content: systemPrompt },
