@@ -14,6 +14,7 @@ import gearKo from "@/lib/albion/gear-ko.json";
 import weaponsKo from "@/lib/albion/weapons-ko.json";
 import type { GoldPricePoint, ItemMarketSnapshot } from "@/lib/albion/market";
 import type { AlbionRegion } from "@/lib/albion/types";
+import { RefiningCalculator } from "./refining-calculator";
 
 interface CatalogItem {
   baseCode: string;
@@ -321,194 +322,6 @@ function GoldChart({ points }: { points: GoldPricePoint[] }) {
   );
 }
 
-function CraftingCalculator() {
-  const [materialCost, setMaterialCost] = useState(120000);
-  const [artifactCost, setArtifactCost] = useState(0);
-  const [sellPrice, setSellPrice] = useState(195000);
-  const [quantity, setQuantity] = useState(10);
-  const [rrr, setRrr] = useState(36.7); // Royal city bonus without focus: 24.8%, with focus: 47.9%, refining city w/o focus: 36.7%, w/ focus: 53.9%
-  const [stationFee, setStationFee] = useState(4500);
-  const [premium, setPremium] = useState(true);
-
-  const presets = [
-    { label: "일반 도시 (15.2%)", val: 15.2 },
-    { label: "제작 보너스 도시 (24.8%)", val: 24.8 },
-    { label: "제련 보너스 도시 (36.7%)", val: 36.7 },
-    { label: "보너스 + 집중력 제작 (47.9%)", val: 47.9 },
-    { label: "보너스 + 집중력 제련 (53.9%)", val: 53.9 },
-  ];
-
-  const effectiveMaterialPerItem = materialCost * (1 - rrr / 100);
-  const totalCostPerItem =
-    effectiveMaterialPerItem + artifactCost + stationFee;
-  const taxRate = premium ? 0.065 : 0.105; // 4% tax + 2.5% setup vs 8% + 2.5%
-  const netRevenuePerItem = sellPrice * (1 - taxRate);
-  const profitPerItem = Math.round(netRevenuePerItem - totalCostPerItem);
-  const totalProfit = profitPerItem * quantity;
-  const roi =
-    totalCostPerItem > 0 ? (profitPerItem / totalCostPerItem) * 100 : 0;
-
-  return (
-    <div className="space-y-5">
-      <div className="panel-surface space-y-4 p-5">
-        <div>
-          <h2 className="text-base font-bold text-slate-100">
-            제련 · 제작 수익 계산기 (자원 반환율 RRR 반영)
-          </h2>
-          <p className="mt-1 text-xs text-slate-400">
-            도시 제작/제련 보너스, 집중력 반환율, 아티팩트 비용(반환 제외),
-            시장 세금 및 등록비를 반영해 개당 순수익과 수익률(ROI)을 계산합니다.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap gap-2">
-          {presets.map((p) => (
-            <button
-              key={p.label}
-              type="button"
-              onClick={() => setRrr(p.val)}
-              className={`rounded-lg border px-3 py-1.5 text-xs font-semibold transition ${
-                Math.abs(rrr - p.val) < 0.05
-                  ? "border-amberforge-400 bg-amberforge-500/20 text-amberforge-300"
-                  : "border-obsidian-700 bg-obsidian-950 text-slate-300 hover:border-obsidian-500"
-              }`}
-            >
-              {p.label}
-            </button>
-          ))}
-        </div>
-
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          <label className="space-y-1 text-xs">
-            <span className="text-slate-400">1개당 기본 재료비 (반환 대상)</span>
-            <input
-              type="number"
-              min={0}
-              value={materialCost}
-              onChange={(e) => setMaterialCost(Number(e.target.value) || 0)}
-              className="w-full rounded-lg border border-obsidian-700 bg-obsidian-950 px-3 py-2 text-sm text-slate-100"
-            />
-          </label>
-          <label className="space-y-1 text-xs">
-            <span className="text-slate-400">1개당 아티팩트/하트 비용 (반환 X)</span>
-            <input
-              type="number"
-              min={0}
-              value={artifactCost}
-              onChange={(e) => setArtifactCost(Number(e.target.value) || 0)}
-              className="w-full rounded-lg border border-obsidian-700 bg-obsidian-950 px-3 py-2 text-sm text-slate-100"
-            />
-          </label>
-          <label className="space-y-1 text-xs">
-            <span className="text-slate-400">예상 판매가 (1개)</span>
-            <input
-              type="number"
-              min={0}
-              value={sellPrice}
-              onChange={(e) => setSellPrice(Number(e.target.value) || 0)}
-              className="w-full rounded-lg border border-obsidian-700 bg-obsidian-950 px-3 py-2 text-sm text-slate-100"
-            />
-          </label>
-          <label className="space-y-1 text-xs">
-            <span className="text-slate-400">자원 반환율 RRR (%)</span>
-            <input
-              type="number"
-              step="0.1"
-              min={0}
-              max={80}
-              value={rrr}
-              onChange={(e) => setRrr(Number(e.target.value) || 0)}
-              className="w-full rounded-lg border border-obsidian-700 bg-obsidian-950 px-3 py-2 text-sm text-slate-100"
-            />
-          </label>
-          <label className="space-y-1 text-xs">
-            <span className="text-slate-400">1개당 제작소 이용료</span>
-            <input
-              type="number"
-              min={0}
-              value={stationFee}
-              onChange={(e) => setStationFee(Number(e.target.value) || 0)}
-              className="w-full rounded-lg border border-obsidian-700 bg-obsidian-950 px-3 py-2 text-sm text-slate-100"
-            />
-          </label>
-          <label className="space-y-1 text-xs">
-            <span className="text-slate-400">제작 수량 (개)</span>
-            <input
-              type="number"
-              min={1}
-              value={quantity}
-              onChange={(e) =>
-                setQuantity(Math.max(1, Number(e.target.value) || 1))
-              }
-              className="w-full rounded-lg border border-obsidian-700 bg-obsidian-950 px-3 py-2 text-sm text-slate-100"
-            />
-          </label>
-        </div>
-
-        <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-slate-300">
-          <input
-            type="checkbox"
-            checked={premium}
-            onChange={(e) => setPremium(e.target.checked)}
-            className="accent-amberforge-500"
-          />
-          프리미엄 적용 (판매 세금 4% + 등록비 2.5% = 6.5% / 미적용 시 10.5%)
-        </label>
-      </div>
-
-      {/* Results */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="panel-surface p-4">
-          <p className="text-xs text-slate-400">실질 원가 (1개)</p>
-          <p className="mt-1 text-xl font-bold text-slate-100 tabular-nums">
-            {Math.round(totalCostPerItem).toLocaleString("ko-KR")}
-          </p>
-          <p className="mt-1 text-[11px] text-slate-400">
-            반환 반영 재료비{" "}
-            {Math.round(effectiveMaterialPerItem).toLocaleString("ko-KR")}
-          </p>
-        </div>
-        <div className="panel-surface p-4">
-          <p className="text-xs text-slate-400">세후 실수령액 (1개)</p>
-          <p className="mt-1 text-xl font-bold text-slate-100 tabular-nums">
-            {Math.round(netRevenuePerItem).toLocaleString("ko-KR")}
-          </p>
-          <p className="mt-1 text-[11px] text-slate-400">
-            세금·수수료 {(taxRate * 100).toFixed(1)}% 차감
-          </p>
-        </div>
-        <div className="panel-surface p-4">
-          <p className="text-xs text-slate-400">1개당 순수익</p>
-          <p
-            className={`mt-1 text-xl font-extrabold tabular-nums ${
-              profitPerItem >= 0 ? "text-jade-400" : "text-crimson-400"
-            }`}
-          >
-            {profitPerItem >= 0 ? "+" : ""}
-            {profitPerItem.toLocaleString("ko-KR")}
-          </p>
-          <p className="mt-1 text-[11px] text-slate-400 tabular-nums">
-            수익률 (ROI) {roi >= 0 ? "+" : ""}
-            {roi.toFixed(1)}%
-          </p>
-        </div>
-        <div className="panel-surface p-4">
-          <p className="text-xs text-slate-400">총 예상 순수익 ({quantity}개)</p>
-          <p
-            className={`mt-1 text-xl font-extrabold tabular-nums ${
-              totalProfit >= 0 ? "text-jade-400" : "text-crimson-400"
-            }`}
-          >
-            {totalProfit >= 0 ? "+" : ""}
-            {totalProfit.toLocaleString("ko-KR")}
-          </p>
-          <p className="mt-1 text-[11px] text-slate-400">실버 기준</p>
-        </div>
-      </div>
-    </div>
-  );
-}
-
 export function MarketExplorer({
   initialRegion,
   initialItem,
@@ -670,7 +483,7 @@ export function MarketExplorer({
             }`}
           >
             <Calculator className="h-4 w-4" />
-            제련 · 제작 계산기
+            제련 계산기
           </button>
         </div>
 
@@ -906,7 +719,19 @@ export function MarketExplorer({
         </section>
       )}
 
-      {tab === "calc" && <CraftingCalculator />}
+      {tab === "calc" && (
+        <RefiningCalculator
+          region={region}
+          onCompareCityPrice={(refinedId) => {
+            setItemId(refinedId);
+            const m = /^T(\d+)_/.exec(refinedId);
+            if (m) setTier(Number(m[1]));
+            const em = /@(\d+)$/.exec(refinedId);
+            setEnchant(em ? Number(em[1]) : 0);
+            setTab("prices");
+          }}
+        />
+      )}
     </div>
   );
 }
