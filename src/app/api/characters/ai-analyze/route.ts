@@ -185,36 +185,36 @@ export async function POST(request: Request) {
     });
   }
 
-  const dataSummary = {
-    character: profile.character.name,
-    region: profile.character.region,
-    guild: profile.character.guild?.name ?? "무소속",
-    alliance: profile.character.guild?.allianceTag ?? null,
-    sampledCombatEvents: raw.sampledEvents ?? 0,
-    fameRatio: raw.fameRatio ?? null,
-    combatSummary: profile.snapshot.combatSummary,
-    lifetimeBreakdown: lifetime,
-    preferredWeapons: profile.analysis.preferredWeapons.slice(0, 6),
-    topKilledWeapons: raw.topKilledWeapons ?? [],
-    topDiedToWeapons: raw.topDiedToWeapons ?? [],
-    likelyContentModes: profile.analysis.likelyContentModes,
-  };
+  const compactWeapons = profile.analysis.preferredWeapons
+    .slice(0, 5)
+    .map(
+      (w) =>
+        `${w.weaponName}(${w.usageCount}회, ${w.killCount}킬/${w.deathCount}데스, IP ${w.avgItemPower ?? "미확인"})`,
+    )
+    .join(", ");
+  const killedList = (
+    (raw.topKilledWeapons as Array<{ weapon: string; count: number }>) ?? []
+  )
+    .map((w) => `${w.weapon}×${w.count}`)
+    .join(", ");
+  const diedList = (
+    (raw.topDiedToWeapons as Array<{ weapon: string; count: number }>) ?? []
+  )
+    .map((w) => `${w.weapon}×${w.count}`)
+    .join(", ");
 
-  const systemPrompt = `너는 알비온 온라인(Albion Online) 최고 수준의 데이터 애널리스트이자 PvP/PvE/경제 코치다.
-주어진 실제 게임 공식 API 데이터(누적 PvE 세부 명성, 제작/채집/농사/낚시 명성, 최근 최대 100여 건의 PvP 교전 무기별 K/D·IP, 처치/사망 무기 상성)를 바탕으로 날카롭고 실용적인 한국어 캐릭터 심층 분석 리포트를 작성하라.
-반드시 아래 JSON 스키마만 순수 JSON으로 출력하라 (마크다운 설명문 금지, 없는 수치를 지어내지 말 것):
-{
-  "archetype_title": "플레이어 핵심 정체성을 한 줄로 표현 (예: 아웃랜드·아발론 중심 제작 병행 하이브리드 파이터)",
-  "overall_grade": "경험치·명성 기반 등급 (예: 베테랑 / 상급 파이터 / 중급 성장형 등)",
-  "executive_summary": "실제 수치를 인용한 3~4문장 종합 진단",
-  "strengths": ["데이터 근거가 있는 구체적 강점 3~4개"],
-  "weaknesses": ["데이터 근거가 있는 구체적 약점 및 개선 포인트 3~4개"],
-  "pvp_matchup_insight": "자주 처치한 무기 vs 자주 당한 무기 패턴과 실전 대처 전략",
-  "growth_roadmap": [
-    { "title": "단계 제목", "action": "구체적 실행 방법", "impact": "기대 효과" }
-  ],
-  "recommended_next_weapons": ["이 캐릭터의 성향과 스펙에 잘 맞는 추천 무기/빌드 2~3개"]
-}`;
+  const compactSummary = [
+    `캐릭터: ${profile.character.name} (${profile.character.region}, 길드: ${profile.character.guild?.name ?? "무소속"})`,
+    `누적 PvE: ${Math.round((lifetime.pveTotal ?? 0) / 1e6)}M (아웃랜드 ${Math.round((lifetime.pveOutlands ?? 0) / 1e6)}M, 아발론 ${Math.round((lifetime.pveAvalon ?? 0) / 1e6)}M, 미스트 ${Math.round((lifetime.pveMists ?? 0) / 1e6)}M, 헬게이트 ${Math.round((lifetime.pveHellgate ?? 0) / 1e6)}M)`,
+    `경제/생활: 제작 ${Math.round((lifetime.craftingTotal ?? 0) / 1e6)}M, 농사 ${Math.round((lifetime.farmingFame ?? 0) / 1e6)}M, 채집 ${Math.round((lifetime.gatheringTotal ?? 0) / 1e6)}M`,
+    `PvP: 킬명성 ${Math.round(profile.snapshot.combatSummary.killFame / 1e6)}M, 데스명성 ${Math.round(profile.snapshot.combatSummary.deathFame / 1e6)}M, 명성비 ${raw.fameRatio ?? "미확인"}, 최근 표본 ${raw.sampledEvents ?? 0}건 (솔로 ${profile.snapshot.combatSummary.soloKills}킬 / 소규모 ${profile.snapshot.combatSummary.smallScaleKills}킬 / ZvZ ${profile.snapshot.combatSummary.zvzKills}킬 / ${profile.snapshot.combatSummary.deathsCount}데스)`,
+    `주력 무기: ${compactWeapons || "없음"}`,
+    `자주 처치한 무기: ${killedList || "표본 없음"}`,
+    `자주 당한 무기: ${diedList || "표본 없음"}`,
+  ].join("\n");
+
+  const systemPrompt = `너는 알비온 온라인 전문 데이터 애널리스트다. 실제 수치만 근거로 한국어 순수 JSON만 출력하라:
+{"archetype_title":string,"overall_grade":string,"executive_summary":string,"strengths":string[],"weaknesses":string[],"pvp_matchup_insight":string,"growth_roadmap":[{"title":string,"action":string,"impact":string}],"recommended_next_weapons":string[]}`;
 
   try {
     const endpoint = `${env.DEEPSEEK_API_BASE_URL.replace(/\/+$/, "")}/chat/completions`;
@@ -226,14 +226,15 @@ export async function POST(request: Request) {
       },
       body: JSON.stringify({
         model: env.DEEPSEEK_MODEL,
+        reasoning_effort: "low",
         temperature: 0.25,
-        max_tokens: 4096,
+        max_tokens: 2400,
         response_format: { type: "json_object" },
         messages: [
           { role: "system", content: systemPrompt },
           {
             role: "user",
-            content: `다음 알비온 온라인 캐릭터 데이터를 심층 분석해 JSON으로 반환해줘:\n${JSON.stringify(dataSummary)}`,
+            content: `다음 캐릭터를 심층 분석해 한국어 JSON으로 반환해줘:\n${compactSummary}`,
           },
         ],
       }),
