@@ -14,27 +14,39 @@ const reqSchema = z.object({
 });
 
 const aiReportSchema = z.object({
-  archetype_title: z.string().min(2).max(200),
-  overall_grade: z.string().min(1).max(80),
-  public_tags: z.array(z.string().min(2).max(40)).min(2).max(6).optional(),
-  ally_perspective: z.string().min(10).max(600).optional(),
-  enemy_perspective: z.string().min(10).max(600).optional(),
-  blind_spot: z.string().min(10).max(600).optional(),
-  executive_summary: z.string().min(10).max(2000),
-  strengths: z.array(z.string().min(2).max(400)).min(1).max(6),
-  weaknesses: z.array(z.string().min(2).max(400)).min(1).max(6),
-  pvp_matchup_insight: z.string().min(10).max(1500),
+  archetype_title: z.string().min(1),
+  overall_grade: z.string().min(1),
+  public_tags: z
+    .array(z.string().min(1))
+    .transform((arr) => arr.slice(0, 6))
+    .optional(),
+  ally_perspective: z.string().min(1).optional(),
+  enemy_perspective: z.string().min(1).optional(),
+  blind_spot: z.string().min(1).optional(),
+  executive_summary: z.string().min(1),
+  strengths: z
+    .array(z.string().min(1))
+    .min(1)
+    .transform((arr) => arr.slice(0, 6)),
+  weaknesses: z
+    .array(z.string().min(1))
+    .min(1)
+    .transform((arr) => arr.slice(0, 6)),
+  pvp_matchup_insight: z.string().min(1),
   growth_roadmap: z
     .array(
       z.object({
-        title: z.string().min(2).max(120),
-        action: z.string().min(5).max(500),
-        impact: z.string().min(3).max(300),
+        title: z.string().min(1),
+        action: z.string().min(1),
+        impact: z.string().min(1),
       }),
     )
     .min(1)
-    .max(5),
-  recommended_next_weapons: z.array(z.string().min(2).max(200)).min(1).max(6),
+    .transform((arr) => arr.slice(0, 5)),
+  recommended_next_weapons: z
+    .array(z.string().min(1))
+    .min(1)
+    .transform((arr) => arr.slice(0, 6)),
 });
 
 export type AiCharacterReport = z.infer<typeof aiReportSchema>;
