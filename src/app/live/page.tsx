@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { CharacterRecords } from "@/components/character-records";
 import { CharacterSearchForm } from "@/components/character-search-panel";
 import { GuildCrest } from "@/components/heraldry";
@@ -410,9 +411,6 @@ export default async function Live({
   const { q, region, battle } = query.data;
   const targets: AlbionRegion[] =
     region === "all" ? ["asia", "europe", "americas"] : [region];
-  const found = await Promise.allSettled(
-    targets.map((r) => searchPlayers(r, q)),
-  );
   return (
     <div className="character-report space-y-5">
       <CharacterSearchForm
@@ -421,63 +419,85 @@ export default async function Live({
         initialRegion={region}
       />
       <h1 className="sr-only">{q} · 공개 전적</h1>
-      {found.map((result, i) => {
-        const r = targets[i];
-        if (result.status === "rejected")
-          return (
-            <p key={r} className="panel-surface p-4 text-sm">
-              {regions[r]} 서버 조회 실패 ·{" "}
-              <Link
-                prefetch={false}
-                className="text-amberforge-400"
-                href={path(r, q)}
-              >
-                다시 조회
-              </Link>
+      {targets.map((r) => (
+        <Suspense
+          key={`${r}:${q}:${battle ?? ""}`}
+          fallback={
+            <p
+              role="status"
+              className="panel-surface p-4 text-sm text-slate-300"
+            >
+              {regions[r]} 서버 전적 조회 중…
             </p>
-          );
-        const { exact, candidates } = result.value;
-        if (!exact)
-          return (
-            <div key={r} className="panel-surface space-y-3 p-4 text-sm">
-              <p className="text-slate-400">
-                {regions[r]} 서버에서 정확히 일치하는 캐릭터를 찾지 못했습니다.
-              </p>
-              {candidates.length > 0 && (
-                <div className="space-y-2">
-                  <p className="text-xs font-semibold text-amberforge-400">
-                    유사한 캐릭터 후보 ({candidates.length}명)
-                  </p>
-                  <div className="flex flex-wrap gap-2">
-                    {candidates.map((cand) => (
-                      <Link
-                        key={cand.Id}
-                        prefetch={false}
-                        href={path(r, cand.Name)}
-                        className="rounded-lg border border-obsidian-700 bg-obsidian-950 px-3 py-1.5 text-xs text-slate-200 transition hover:border-amberforge-500/60 hover:text-amberforge-400"
-                      >
-                        <span className="font-semibold">{cand.Name}</span>
-                        {cand.GuildName ? (
-                          <span className="ml-1.5 text-slate-400">
-                            [{cand.GuildName}]
-                          </span>
-                        ) : null}
-                      </Link>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>
-          );
-        return (
-          <Report
-            key={r}
+          }
+        >
+          <RegionReport
             region={r}
-            person={exact}
+            q={q}
             battle={region === "all" ? undefined : battle}
           />
-        );
-      })}
+        </Suspense>
+      ))}
     </div>
   );
+}
+
+async function RegionReport({
+  region,
+  q,
+  battle,
+}: {
+  region: AlbionRegion;
+  q: string;
+  battle?: number;
+}) {
+  const result = await searchPlayers(region, q).catch(() => null);
+  if (!result)
+    return (
+      <p className="panel-surface p-4 text-sm">
+        {regions[region]} 서버 조회 실패 ·{" "}
+        <Link
+          prefetch={false}
+          className="text-amberforge-400"
+          href={path(region, q)}
+        >
+          다시 조회
+        </Link>
+      </p>
+    );
+  const { exact, candidates } = result;
+  if (!exact)
+    return (
+      <div className="panel-surface space-y-3 p-4 text-sm">
+        <p className="text-slate-400">
+          {regions[region]} 서버에서 정확히 일치하는 캐릭터를 찾지 못했습니다.
+        </p>
+        {candidates.length > 0 && (
+          <div className="space-y-2">
+            <p className="text-xs font-semibold text-amberforge-400">
+              유사한 캐릭터 후보 ({candidates.length}명)
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {candidates.map((cand) => (
+                <Link
+                  key={cand.Id}
+                  prefetch={false}
+                  href={path(region, cand.Name)}
+                  className="rounded-lg border border-obsidian-700 bg-obsidian-950 px-3 py-1.5 text-xs text-slate-200 transition hover:border-amberforge-500/60 hover:text-amberforge-400"
+                >
+                  <span className="font-semibold">{cand.Name}</span>
+                  {cand.GuildName ? (
+                    <span className="ml-1.5 text-slate-400">
+                      [{cand.GuildName}]
+                    </span>
+                  ) : null}
+                </Link>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+    );
+
+  return <Report region={region} person={exact} battle={battle} />;
 }

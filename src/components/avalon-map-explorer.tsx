@@ -17,7 +17,15 @@ import {
 } from "lucide-react";
 import aliases from "@/lib/albion/avalon-map-aliases.json";
 import avalonMapsData from "@/lib/albion/avalon-maps.json";
-import { AvalonPortalWorkspace } from "./avalon-portal-workspace";
+import dynamic from "next/dynamic";
+
+const AvalonPortalWorkspace = dynamic(
+  () => import("./avalon-portal-workspace").then((m) => m.AvalonPortalWorkspace),
+  {
+    ssr: false,
+    loading: () => <p role="status">포탈 맵을 불러오는 중…</p>,
+  },
+);
 
 export interface AvalonZone {
   id: number;

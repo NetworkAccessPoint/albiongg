@@ -458,6 +458,7 @@ body {
   color: #e9c26b;
 }
 .frontier {
+  --banner: url(/citadel.webp);
   position: relative;
   isolation: isolate;
   min-height: clamp(385px, 31vw, 530px);
@@ -474,7 +475,7 @@ body {
   background:
     linear-gradient(90deg, #090908bf, #120d09ab 34%, transparent 62%),
     linear-gradient(0deg, #0c0907bf, transparent 34%),
-    url(/citadel.webp) center 30% / cover;
+    var(--banner) center 30% / cover;
   box-shadow:
     inset 0 -1px #be9350,
     inset 0 -5px #170f0a,
@@ -738,13 +739,14 @@ details:nth-child(3) .weapon-medal {
     gap: 14px;
   }
   .frontier {
+    --banner: var(--mobile-banner);
     min-height: 390px;
     justify-content: flex-end;
   }
   .frontier::before {
     background:
       linear-gradient(0deg, #100d0b 2%, #100d0bde 34%, transparent 79%),
-      url(/citadel.webp) 78% top/auto 76% no-repeat #100d0b;
+      var(--banner) 78% top/auto 76% no-repeat #100d0b;
   }
   .hero-copy {
     padding: 146px 0 28px;
@@ -820,7 +822,7 @@ dialog.panel-surface::after {
   padding: 2rem 0;
 }
 .frontier.battle-search::before {
-  background: linear-gradient(90deg, #0c0907eb, #0c09076b), url(/citadel.webp) center 32% / cover;
+  background: linear-gradient(90deg, #0c0907eb, #0c09076b), var(--banner) center 32% / cover;
 }
 .battle-search input,
 .battle-search select {
@@ -921,7 +923,7 @@ dialog.panel-surface::after {
 }
 .frontier.build-banner::before {
   background: linear-gradient(90deg, #100c08ed, #100c0888 55%, #100c0833),
-    url(/citadel.webp) center 36% / cover;
+    var(--banner) center 36% / cover;
 }
 .frontier.build-banner h1 {
   font-size: clamp(26px, 3vw, 36px);

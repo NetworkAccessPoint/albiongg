@@ -91,3 +91,15 @@ test("Avalon previews and enlarged maps retain the source link and load local im
     page.getByRole("link", { name: /Avalon Travelers/ }),
   ).toHaveCount(2);
 });
+
+test("directory opens the portal workspace on demand and returns to the list", async ({
+  page,
+}) => {
+  await page.goto("/avalon");
+  await page.getByRole("button", { name: /실시간 포탈 맵/ }).click();
+  await expect(
+    page.getByRole("button", { name: /길드 공유 맵 생성/ }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: /아발론 구역 도감/ }).click();
+  await expect(page.getByPlaceholder(/구역명 부분 검색/)).toBeVisible();
+});

@@ -17,11 +17,33 @@ import {
 } from "lucide-react";
 import type { GoldPricePoint } from "@/lib/albion/market";
 import type { AlbionRegion } from "@/lib/albion/types";
-import { CraftingCalculator } from "./crafting-calculator";
-import { EnchantCalculator } from "./enchant-calculator";
-import { HideoutBonusPanel } from "./hideout-bonus-panel";
-import { IslandPlanner } from "./island-planner";
+import dynamic from "next/dynamic";
 import { RefiningCalculator } from "./refining-calculator";
+
+function loadingTool() {
+  return (
+    <p role="status" className="panel-surface p-4 text-sm">
+      계산기를 불러오는 중…
+    </p>
+  );
+}
+
+const CraftingCalculator = dynamic(
+  () => import("./crafting-calculator").then((m) => m.CraftingCalculator),
+  { loading: loadingTool },
+);
+const EnchantCalculator = dynamic(
+  () => import("./enchant-calculator").then((m) => m.EnchantCalculator),
+  { loading: loadingTool },
+);
+const HideoutBonusPanel = dynamic(
+  () => import("./hideout-bonus-panel").then((m) => m.HideoutBonusPanel),
+  { loading: loadingTool },
+);
+const IslandPlanner = dynamic(
+  () => import("./island-planner").then((m) => m.IslandPlanner),
+  { loading: loadingTool },
+);
 
 type EconomyTab =
   "refine" | "craft" | "enchant" | "island" | "hideout" | "gold";

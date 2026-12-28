@@ -47,3 +47,21 @@ test("desktop navigation fits and home search still shows fixture profiles", asy
   await page.getByRole("button", { name: "캐릭터 검색" }).click();
   await expect(page.getByTestId("character-result-KaelenVane")).toBeVisible();
 });
+
+test("all-server lookup keeps the editable form and returns three independent results", async ({
+  page,
+}) => {
+  await page.goto("/live?region=all&q=AlbionExample", { waitUntil: "commit" });
+  await expect(page.getByLabel("정확한 캐릭터 이름")).toHaveValue(
+    "AlbionExample",
+  );
+  await expect(page.getByLabel("리전 선택")).toHaveValue("all");
+  await expect(page.locator(".character-report > .panel-surface")).toHaveCount(
+    3,
+    { timeout: 20000 },
+  );
+  await expect(page.locator(".character-report > [role=status]")).toHaveCount(
+    0,
+    { timeout: 20000 },
+  );
+});
