@@ -1,12 +1,14 @@
 import gearLabels from "./gear-ko.json";
 import {
+  extendedHistory,
   findPlayer,
-  history,
+  playerDetail,
   uniqueEvents,
   weaponLabel,
   type Equipment,
   type Fighter,
   type KillEvent,
+  type PlayerDetail,
 } from "./gameinfo";
 import type {
   AlbionRegion,
@@ -71,6 +73,7 @@ export function buildLiveSnapshotFromGameinfo(
   person: Fighter,
   rawEvents: KillEvent[],
   fetchedAt: Date = new Date(),
+  detail: PlayerDetail | null = null,
 ): NormalizedCharacterSnapshot {
   const events = uniqueEvents(rawEvents).filter(
     (e) => e.Killer.Id === person.Id || e.Victim.Id === person.Id,
@@ -211,6 +214,40 @@ export function buildLiveSnapshotFromGameinfo(
         ) / 10
       : null;
 
+  const ls = detail?.LifetimeStatistics;
+  const pveTotal = ls?.PvE?.Total ?? 0;
+  const gatheringTotal = ls?.Gathering?.All?.Total ?? 0;
+  const craftingTotal = ls?.Crafting?.Total ?? 0;
+  const farmingFame = ls?.FarmingFame ?? 0;
+  const fishingFame = ls?.FishingFame ?? 0;
+
+  // Aggregate opponent weapons player killed vs died to
+  const killedWeapons = new Map<string, number>();
+  const diedToWeapons = new Map<string, number>();
+  for (const e of events) {
+    if (e.Killer.Id === person.Id) {
+      const oppW = e.Victim.Equipment?.MainHand?.Type?.replace(/^T\d+_/, "").replace(/@\d+$/, "");
+      if (oppW && !oppW.includes("_TOOL_")) {
+        const label = weaponLabel(oppW);
+        killedWeapons.set(label, (killedWeapons.get(label) ?? 0) + 1);
+      }
+    } else if (e.Victim.Id === person.Id) {
+      const oppW = e.Killer.Equipment?.MainHand?.Type?.replace(/^T\d+_/, "").replace(/@\d+$/, "");
+      if (oppW && !oppW.includes("_TOOL_")) {
+        const label = weaponLabel(oppW);
+        diedToWeapons.set(label, (diedToWeapons.get(label) ?? 0) + 1);
+      }
+    }
+  }
+  const topKilledWeapons = [...killedWeapons.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 5)
+    .map(([weapon, count]) => ({ weapon, count }));
+  const topDiedToWeapons = [...diedToWeapons.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 5)
+    .map(([weapon, count]) => ({ weapon, count }));
+
   return {
     externalId: person.Id,
     name: person.Name,
@@ -218,33 +255,33 @@ export function buildLiveSnapshotFromGameinfo(
     isFixture: false,
     fixtureNotice: null,
     source: "albion-gameinfo-api",
-    sourceVersion: "gameinfo-live-v1",
+    sourceVersion: "gameinfo-live-v2",
     fetchedAt: fetchedAt.toISOString(),
-    freshnessState: "partial",
-    windowDays: 14,
+    freshnessState: detail ? "fresh" : "partial",
+    windowDays: 30,
     guild:
       person.GuildName && person.GuildId
         ? {
             externalId: person.GuildId,
             name: person.GuildName,
             region,
-            allianceTag: null,
+            allianceTag: detail?.AllianceName || null,
             memberCount: null,
             focusSummary: null,
             roleInGuild: null,
           }
         : null,
     combatSummary: {
-      killFame: clampPgInt(person.KillFame),
-      deathFame: clampPgInt(person.DeathFame),
-      pveFame: 0,
-      gatheringFame: 0,
+      killFame: clampPgInt(detail?.KillFame ?? person.KillFame),
+      deathFame: clampPgInt(detail?.DeathFame ?? person.DeathFame),
+      pveFame: clampPgInt(pveTotal),
+      gatheringFame: clampPgInt(gatheringTotal),
       soloKills,
       smallScaleKills,
       zvzKills,
       deathsCount,
       avgPartySize,
-      activeDays14d: Math.min(14, activeDayKeys.size),
+      activeDays14d: Math.min(30, activeDayKeys.size),
     },
     loadouts,
     missingFields: [
@@ -255,6 +292,22 @@ export function buildLiveSnapshotFromGameinfo(
     rawPayload: {
       sampledEvents: events.length,
       source: "albion-gameinfo-api",
+      fameRatio: detail?.FameRatio ?? null,
+      lifetime: {
+        pveTotal,
+        pveRoyal: ls?.PvE?.Royal ?? 0,
+        pveOutlands: ls?.PvE?.Outlands ?? 0,
+        pveAvalon: ls?.PvE?.Avalon ?? 0,
+        pveMists: ls?.PvE?.Mists ?? 0,
+        pveHellgate: ls?.PvE?.Hellgate ?? 0,
+        pveCorrupted: ls?.PvE?.CorruptedDungeon ?? 0,
+        gatheringTotal,
+        craftingTotal,
+        farmingFame,
+        fishingFame,
+      },
+      topKilledWeapons,
+      topDiedToWeapons,
     },
   };
 }
@@ -265,6 +318,15 @@ export async function fetchLiveCharacterSnapshot(
 ): Promise<NormalizedCharacterSnapshot | null> {
   const person = await findPlayer(region, name);
   if (!person) return null;
-  const { events } = await history(region, person);
-  return buildLiveSnapshotFromGameinfo(region, person, events);
+  const [detail, hist] = await Promise.all([
+    playerDetail(region, person.Id),
+    extendedHistory(region, person),
+  ]);
+  return buildLiveSnapshotFromGameinfo(
+    region,
+    person,
+    hist.events,
+    new Date(),
+    detail,
+  );
 }

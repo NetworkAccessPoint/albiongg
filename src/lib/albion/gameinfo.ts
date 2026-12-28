@@ -48,10 +48,59 @@ const event = z.object({
 export type KillEvent = z.infer<typeof event>;
 export type Fighter = z.infer<typeof player>;
 
+const numOrZero = z.number().nullish().transform((v) => (typeof v === "number" && Number.isFinite(v) ? v : 0));
+
+const playerDetailSchema = z.object({
+  Id: id,
+  Name: z.string(),
+  GuildId: z.string().nullish(),
+  GuildName: z.string().nullish(),
+  AllianceName: z.string().nullish(),
+  KillFame: numOrZero,
+  DeathFame: numOrZero,
+  FameRatio: z.number().nullish(),
+  LifetimeStatistics: z
+    .object({
+      PvE: z
+        .object({
+          Total: numOrZero,
+          Royal: numOrZero,
+          Outlands: numOrZero,
+          Avalon: numOrZero,
+          Hellgate: numOrZero,
+          CorruptedDungeon: numOrZero,
+          Mists: numOrZero,
+        })
+        .nullish(),
+      Gathering: z
+        .object({
+          All: z
+            .object({
+              Total: numOrZero,
+              Royal: numOrZero,
+              Outlands: numOrZero,
+              Avalon: numOrZero,
+            })
+            .nullish(),
+        })
+        .nullish(),
+      Crafting: z
+        .object({
+          Total: numOrZero,
+        })
+        .nullish(),
+      FarmingFame: numOrZero,
+      FishingFame: numOrZero,
+    })
+    .nullish(),
+});
+
+export type PlayerDetail = z.output<typeof playerDetailSchema>;
+
 async function request<T>(
   region: AlbionRegion,
   path: string,
-  schema: z.ZodType<T>,
+  schema: z.ZodType<T, z.ZodTypeDef, unknown>,
 ) {
   const url = `https://${hosts[region]}.albiononline.com/api/gameinfo/${path}`;
   const res = await fetch(url, {
@@ -98,6 +147,41 @@ export async function searchPlayers(
 export async function findPlayer(region: AlbionRegion, name: string) {
   const { exact } = await searchPlayers(region, name);
   return exact ?? undefined;
+}
+
+export async function playerDetail(
+  region: AlbionRegion,
+  playerId: string,
+): Promise<PlayerDetail | null> {
+  const safeId = id.parse(playerId);
+  return request(region, "players/" + safeId, playerDetailSchema).catch(
+    () => null,
+  );
+}
+
+export async function extendedHistory(region: AlbionRegion, person: Fighter) {
+  const base = "players/" + id.parse(person.Id);
+  const endpoints = [
+    base + "/kills?limit=51&offset=0",
+    base + "/deaths?limit=51&offset=0",
+    base + "/topkills?range=month&limit=10",
+    base + "/solokills?range=month&limit=10",
+  ];
+  const results = await Promise.allSettled(
+    endpoints.map((ep) =>
+      request(region, ep, z.unknown()).then(parseEventsResilient),
+    ),
+  );
+  const all = results.flatMap((r) => (r.status === "fulfilled" ? r.value : []));
+  return {
+    events: uniqueEvents(
+      all.filter((e) => e.Killer.Id === person.Id || e.Victim.Id === person.Id),
+    ),
+    missing: [
+      results[0].status === "rejected" ? "킬" : "",
+      results[1].status === "rejected" ? "데스" : "",
+    ].filter(Boolean),
+  };
 }
 
 export async function history(region: AlbionRegion, person: Fighter) {

@@ -1,4 +1,5 @@
 import { BattleLog } from "@/components/battle-log";
+import { CharacterAiReport } from "@/components/character-ai-report";
 import { guild, player } from "@/lib/albion/battles";
 import { ItemIcon } from "@/components/item-icon";
 import type { ItemSlot } from "@/lib/albion/item-glyph";
@@ -60,7 +61,7 @@ export default async function CharacterProfilePage({
   }
 
   const decodedName = decodeURIComponent(name);
-  const allowLive = source === "live";
+  const allowLive = source !== "fixture";
   const profile = await syncAndGetCharacterProfile(
     region as AlbionRegion,
     decodedName,
@@ -223,6 +224,38 @@ export default async function CharacterProfilePage({
       </section>
 
       {character.isFixture && character.guild?.name === guild && character.name === player && <BattleLog />}
+      {!character.isFixture && (
+        <CharacterAiReport
+          region={character.region}
+          name={character.name}
+          coachHref={coachHref}
+          sampledEvents={Number(
+            (snapshot.rawPayload as Record<string, unknown> | undefined)
+              ?.sampledEvents ?? 0,
+          )}
+          fameRatio={
+            typeof (snapshot.rawPayload as Record<string, unknown> | undefined)
+              ?.fameRatio === "number"
+              ? ((snapshot.rawPayload as Record<string, unknown>)
+                  .fameRatio as number)
+              : null
+          }
+          lifetime={
+            ((snapshot.rawPayload as Record<string, unknown> | undefined)
+              ?.lifetime as Record<string, number>) ?? {}
+          }
+          topKilledWeapons={
+            ((snapshot.rawPayload as Record<string, unknown> | undefined)
+              ?.topKilledWeapons as Array<{ weapon: string; count: number }>) ??
+            []
+          }
+          topDiedToWeapons={
+            ((snapshot.rawPayload as Record<string, unknown> | undefined)
+              ?.topDiedToWeapons as Array<{ weapon: string; count: number }>) ??
+            []
+          }
+        />
+      )}
       {/* Deterministic Playstyle Analysis + Missing Data Warnings */}
       <section className="grid gap-6 lg:grid-cols-3">
         <div className="panel-surface space-y-4 p-5 lg:col-span-2">
