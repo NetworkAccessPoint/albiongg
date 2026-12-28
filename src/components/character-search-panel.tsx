@@ -157,65 +157,65 @@ export function CharacterSearchPanel({
       <div className="mt-8">
         <Bookmarks />
       </div>
-      <div className="ledger">
+      <div className={hasSearched ? "ledger" : "ledger ledger-single"}>
         <BattleLog />
-        <aside id="profiles">
-          <h2 className="flex items-center gap-2 text-xl font-bold">
-            <ScrollText className="text-amberforge-400" size={21} />
-            {hasSearched ? "캐릭터 검색 결과" : "빌드 코칭"}
-          </h2>
-          {!results.length && (
-            <p className="panel-surface p-6">일치하는 캐릭터가 없습니다.</p>
-          )}
-          {results.map((hit) => {
-            const url = `/characters/${hit.region}/${encodeURIComponent(hit.name)}`;
-            return (
-              <article key={url} className="parchment">
-                <span className="seal">
-                  {hit.isFixture ? "예시 캐릭터" : "캐릭터"}
-                </span>
-                <h3>{hit.name}</h3>
-                <p>{hit.guildName ?? "무소속"}</p>
-                {hasSearched && (
+        {hasSearched && (
+          <aside id="profiles">
+            <h2 className="flex items-center gap-2 text-xl font-bold">
+              <ScrollText className="text-amberforge-400" size={21} />
+              캐릭터 검색 결과
+            </h2>
+            {!results.length && (
+              <p className="panel-surface p-6">일치하는 캐릭터가 없습니다.</p>
+            )}
+            {results.map((hit) => {
+              const url = `/characters/${hit.region}/${encodeURIComponent(hit.name)}`;
+              return (
+                <article key={url} className="parchment">
+                  <span className="seal">
+                    {hit.isFixture ? "예시 캐릭터" : "캐릭터"}
+                  </span>
+                  <h3>{hit.name}</h3>
+                  <p>{hit.guildName ?? "무소속"}</p>
                   <p>
                     데이터 ·{" "}
                     {
                       {
                         fresh: "최신",
-                        partial: "일부 누락",
+                        partial: "일부 제한",
                         stale: "갱신 필요",
                         unknown: "미확인",
                       }[hit.freshnessState]
                     }
                   </p>
-                )}
-                <p className="mt-3 text-sm font-semibold">
-                  {hit.primaryWeapon?.split(" (")[0] ?? "무기 미확인"} ·{" "}
-                  {
-                    { asia: "아시아", americas: "아메리카", europe: "유럽" }[
-                      hit.region
-                    ]
-                  }
-                </p>
-                <div className="mt-6 flex flex-wrap items-center gap-4 text-sm font-bold">
-                  <Link
-                    href={url}
-                    data-testid={`character-result-${hit.name}`}
-                    className="red-button"
-                  >
-                    프로필 보기
-                  </Link>
-                  <Link
-                    href={url + "/coach"}
-                    className="inline-flex items-center gap-1 hover:underline"
-                  >
-                    코칭 받기 <ArrowRight size={15} />
-                  </Link>
-                </div>
-              </article>
-            );
-          })}
-        </aside>
+                  <p className="mt-3 text-sm font-semibold">
+                    {hit.primaryWeapon?.split(" (")[0] ?? "무기 미확인"} ·{" "}
+                    {
+                      { asia: "아시아", americas: "아메리카", europe: "유럽" }[
+                        hit.region
+                      ]
+                    }
+                  </p>
+                  <div className="mt-6 flex flex-wrap items-center gap-4 text-sm font-bold">
+                    <Link
+                      href={url}
+                      data-testid={`character-result-${hit.name}`}
+                      className="red-button"
+                    >
+                      프로필 보기
+                    </Link>
+                    <Link
+                      href={url + "/coach"}
+                      className="inline-flex items-center gap-1 hover:underline"
+                    >
+                      코칭 받기 <ArrowRight size={15} />
+                    </Link>
+                  </div>
+                </article>
+              );
+            })}
+          </aside>
+        )}
       </div>
     </>
   );

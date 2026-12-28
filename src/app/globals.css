@@ -610,6 +610,9 @@ body {
   align-items: start;
   margin-top: 38px;
 }
+.ledger.ledger-single {
+  grid-template-columns: 1fr;
+}
 .ledger h2 {
   font-size: 23px;
   letter-spacing: -0.03em;
