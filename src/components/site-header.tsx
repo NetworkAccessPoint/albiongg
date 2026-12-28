@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BookOpen, Coins, Search, Swords, Star, Wrench, X } from "lucide-react";
+import { BookOpen, Coins, Compass, Search, Swords, Star, Wrench, X } from "lucide-react";
 import { useRef } from "react";
 import { Bookmarks } from "./bookmarks";
 import { VisitorCounter } from "./visitor-counter";
@@ -58,6 +58,13 @@ export function SiteHeader() {
           >
             <Swords size={17} />
             길드 전투
+          </Link>
+          <Link
+            href="/avalon"
+            aria-current={path.startsWith("/avalon") ? "page" : undefined}
+          >
+            <Compass size={16} />
+            아발론 지도
           </Link>
           <Link
             href="/builder"

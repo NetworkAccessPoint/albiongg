@@ -245,10 +245,10 @@ export async function battleEvents(
   totalKills?: number,
 ) {
   const collected = new Map<number, KillEvent>();
-  const maxEvents = Math.min(500, totalKills ? Math.max(50, totalKills) : 500);
+  const maxEvents = Math.min(1500, totalKills ? Math.max(50, totalKills) : 1500);
   const pageSize = 50;
-  const batchSize = 3;
-  const deadline = Date.now() + 12_000;
+  const batchSize = 5;
+  const deadline = Date.now() + 20_000;
 
   // Fetch pages in small parallel batches bounded by time budget and retain successful pages on partial failures.
   for (let offset = 0; offset < maxEvents; offset += pageSize * batchSize) {
