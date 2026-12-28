@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Search, Swords, Star, X } from "lucide-react";
+import { BookOpen, Search, Swords, Star, X } from "lucide-react";
 import { useRef } from "react";
 import { Bookmarks } from "./bookmarks";
 
@@ -26,10 +26,21 @@ export function SiteHeader() {
         <nav className="flex items-stretch gap-5 sm:gap-9">
           <Link
             href="/"
-            aria-current={path !== "/battles" ? "page" : undefined}
+            aria-current={
+              path !== "/battles" && !path.startsWith("/builds")
+                ? "page"
+                : undefined
+            }
           >
             <Search size={16} />
             캐릭터 검색
+          </Link>
+          <Link
+            href="/builds"
+            aria-current={path.startsWith("/builds") ? "page" : undefined}
+          >
+            <BookOpen size={16} />
+            빌드 추천
           </Link>
           <Link
             href="/battles"

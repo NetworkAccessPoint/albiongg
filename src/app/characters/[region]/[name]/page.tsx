@@ -23,16 +23,21 @@ export const dynamic = "force-dynamic";
 const VALID_REGIONS = new Set(["americas", "europe", "asia"]);
 
 const REGION_LABEL: Record<string, string> = {
-  asia: "아시아 (Asia)",
-  americas: "아메리카 (Americas)",
-  europe: "유럽 (Europe)",
+  asia: "아시아",
+  americas: "아메리카",
+  europe: "유럽",
 };
 
 const FRESHNESS_BADGE: Record<string, { label: string; className: string }> = {
-  fresh: { label: "신선도: 최신", className: "badge-jade" },
-  partial: { label: "신선도: 일부 누락 (Partial)", className: "badge-amber" },
-  stale: { label: "신선도: 갱신 필요 (Stale)", className: "badge-warn" },
-  unknown: { label: "신선도: 미확인", className: "badge-slate" },
+  fresh: { label: "최신 데이터", className: "badge-jade" },
+  partial: { label: "일부 데이터 제한", className: "badge-amber" },
+  stale: { label: "갱신 필요", className: "badge-warn" },
+  unknown: { label: "상태 미확인", className: "badge-slate" },
+};
+
+const SOURCE_LABEL: Record<string, string> = {
+  "albion-gameinfo-api": "알비온 공식 API (실시간)",
+  "fixture-albion-provider": "예시 샘플 데이터",
 };
 
 function formatFame(value: number): string {
@@ -121,8 +126,10 @@ export default async function CharacterProfilePage({
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <Shield className="h-3.5 w-3.5 text-slate-500" />
-                출처: <code className="font-mono">{snapshot.source}</code> (
-                {snapshot.sourceVersion})
+                출처:{" "}
+                <span>
+                  {SOURCE_LABEL[snapshot.source] ?? snapshot.source}
+                </span>
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <Clock className="h-3.5 w-3.5 text-slate-500" />
@@ -207,7 +214,10 @@ export default async function CharacterProfilePage({
             </span>
           </p>
           <p className="mt-1 text-xs text-slate-400">
-            전투 중심 · 채집 비중 낮음
+            {snapshot.combatSummary.pveFame === 0 &&
+            snapshot.combatSummary.gatheringFame === 0
+              ? "공개 킬보드 API 미제공 항목"
+              : "전투 중심 · 채집 비중 낮음"}
           </p>
         </div>
       </section>

@@ -15,6 +15,12 @@ import type {
 } from "./types";
 
 const GEAR_NAMES: Record<string, string> = gearLabels;
+const MAX_PG_INT = 2_147_483_647;
+
+function clampPgInt(value: number | null | undefined): number {
+  if (typeof value !== "number" || !Number.isFinite(value)) return 0;
+  return Math.min(MAX_PG_INT, Math.max(0, Math.round(value)));
+}
 
 function inferWeaponLine(code: string): string {
   if (/AXE|BEARPAWS|HALBERD|SCYTHE/.test(code)) return "도끼";
@@ -229,8 +235,8 @@ export function buildLiveSnapshotFromGameinfo(
           }
         : null,
     combatSummary: {
-      killFame: Math.round(person.KillFame ?? 0),
-      deathFame: Math.round(person.DeathFame ?? 0),
+      killFame: clampPgInt(person.KillFame),
+      deathFame: clampPgInt(person.DeathFame),
       pveFame: 0,
       gatheringFame: 0,
       soloKills,

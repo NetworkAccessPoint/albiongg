@@ -26,7 +26,12 @@ interface CoachWorkspaceProps {
 const TARGET_CONTENT_OPTIONS = [
   "미스트 (솔로)",
   "소규모 로밍 (2~5인)",
+  "스태틱 던전 (솔로/그룹)",
   "오염된 던전 (1v1)",
+  "아발론 로드",
+  "ZvZ / 길드 대규모 전투",
+  "헬게이트 (2v2 / 5v5)",
+  "솔로 오픈월드 파밍",
   "미스트 솔로 및 소규모 로밍 겸용",
 ];
 
@@ -195,7 +200,7 @@ export function CoachWorkspace({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="space-y-1">
           <Link
-            href={`/characters/${character.region}/${encodeURIComponent(character.name)}`}
+            href={`/characters/${character.region}/${encodeURIComponent(character.name)}${character.isFixture ? "" : "?source=live"}`}
             className="inline-flex items-center gap-1.5 text-xs text-slate-400 hover:text-amberforge-400"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
@@ -208,7 +213,7 @@ export function CoachWorkspace({
 
         <div className="flex flex-wrap items-center gap-2">
           <span className="badge-amber">
-            AI 모드: {aiProviderMode === "fake" ? "데모" : "DeepSeek 호환"}
+            AI 코치: {aiProviderMode === "fake" ? "데모" : "실시간 AI"}
           </span>
           <span className="badge-slate">
             분석 신뢰도 {analysis.confidence.toFixed(2)}
@@ -221,7 +226,7 @@ export function CoachWorkspace({
         <aside className="space-y-4 lg:col-span-4">
           <div className="panel-surface space-y-3 p-4">
             <h2 className="text-sm font-bold text-slate-100">
-              캐릭터 컨텍스트 요약
+              캐릭터 요약
             </h2>
             <p className="text-xs leading-relaxed text-slate-300">
               {analysis.summaryKo}
@@ -247,9 +252,9 @@ export function CoachWorkspace({
                 </span>
               </div>
               <div className="flex justify-between">
-                <span className="text-slate-400">스냅샷 출처</span>
-                <span className="font-mono text-[11px] text-slate-300">
-                  {snapshot.sourceVersion}
+                <span className="text-slate-400">데이터 출처</span>
+                <span className="text-slate-300">
+                  {character.isFixture ? "예시 샘플" : "알비온 공식 API"}
                 </span>
               </div>
             </div>
@@ -258,7 +263,7 @@ export function CoachWorkspace({
           <div className="rounded-xl border border-amberforge-500/35 bg-amberforge-500/5 p-4">
             <div className="flex items-center gap-1.5 text-xs font-bold text-amberforge-400">
               <AlertTriangle className="h-4 w-4" />
-              <span>누락 데이터 경고</span>
+              <span>참고 사항 (미수집 데이터)</span>
             </div>
             <ul className="mt-2 list-disc space-y-1.5 pl-4 text-xs text-slate-300">
               {analysis.missingDataWarnings.map((w, idx) => (
@@ -290,7 +295,7 @@ export function CoachWorkspace({
             <div className="flex items-center gap-2">
               <Sparkles className="h-4 w-4 text-amberforge-400" />
               <h2 className="text-sm font-bold text-slate-100">
-                1단계: 목표 및 확인된 선호 입력
+                1단계: 목표 및 플레이 성향 입력
               </h2>
             </div>
 

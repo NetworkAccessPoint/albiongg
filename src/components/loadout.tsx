@@ -5,6 +5,13 @@ import type { Equipment, loadouts } from "@/lib/albion/gameinfo";
 import { weaponLabel } from "@/lib/albion/gameinfo";
 import labels from "@/lib/albion/gear-ko.json";
 
+const QUALITY_LABEL: Record<number, string> = {
+  1: "일반",
+  2: "우수",
+  3: "뛰어남",
+  4: "걸작",
+  5: "명작",
+};
 const slots = {
   Bag: "가방",
   Head: "머리",
@@ -196,7 +203,9 @@ export function Loadout({ records }: { records: ReturnType<typeof loadouts> }) {
                 </span>
                 <span title={item?.Type}>{name ?? "—"}</span>
                 <span className="ml-auto shrink-0 text-xs text-slate-400">
-                  {item?.Quality ? "품질 " + item.Quality : ""}
+                  {item?.Quality
+                    ? (QUALITY_LABEL[item.Quality] ?? `품질 ${item.Quality}`)
+                    : ""}
                 </span>
               </div>
             );

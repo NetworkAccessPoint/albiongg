@@ -16,9 +16,9 @@ const DIFFICULTY_LABEL: Record<string, { label: string; className: string }> = {
 };
 
 const EVIDENCE_SOURCE_LABEL: Record<string, string> = {
-  character_analysis: "캐릭터 분석 신호",
-  game_knowledge: "게임 지식 레코드",
-  user_preference: "확인된 사용자 선호",
+  character_analysis: "캐릭터 전적 분석",
+  game_knowledge: "빌드 데이터베이스",
+  user_preference: "입력한 선호 조건",
 };
 
 interface RecommendationViewProps {
@@ -37,7 +37,7 @@ export function RecommendationView({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <p className="text-xs font-medium uppercase tracking-wider text-amberforge-400">
-              플레이어 아키타입
+              플레이어 성향
             </p>
             <h2 className="mt-1 text-lg font-bold text-slate-100">
               {recommendation.player_archetype}

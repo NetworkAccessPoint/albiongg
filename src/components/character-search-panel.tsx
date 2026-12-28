@@ -129,14 +129,24 @@ export function CharacterSearchPanel({
               <span>{loading ? "검색 중" : "검색"}</span>
             </button>
           </form>
-          <Link
-            href="/battles"
-            className="mt-5 inline-flex items-center gap-2 text-sm font-semibold text-amberforge-300 hover:underline"
-          >
-            <Swords size={16} />
-            전투 ID로 조회
-            <ArrowRight size={15} />
-          </Link>
+          <div className="mt-5 flex flex-wrap items-center gap-5">
+            <Link
+              href="/builds"
+              className="inline-flex items-center gap-2 text-sm font-semibold text-amberforge-300 hover:underline"
+            >
+              <ScrollText size={16} />
+              콘텐츠별 추천 빌드
+              <ArrowRight size={15} />
+            </Link>
+            <Link
+              href="/battles"
+              className="inline-flex items-center gap-2 text-sm font-semibold text-amberforge-300 hover:underline"
+            >
+              <Swords size={16} />
+              전투 ID로 조회
+              <ArrowRight size={15} />
+            </Link>
+          </div>
           {error && (
             <p role="alert" className="text-crimson-400">
               {error}
