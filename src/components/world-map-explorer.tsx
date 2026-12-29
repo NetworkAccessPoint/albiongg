@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Castle, Flag, Pickaxe, Skull, Tent,
   Compass,
@@ -284,6 +285,36 @@ export function WorldMapExplorer() {
   const mapPanel = useRef<HTMLElement>(null);
   const viewport = useRef<HTMLDivElement>(null);
   const [zoom, setZoom] = useState(1);
+  const drag = useRef<{ id: number; x: number; y: number; left: number; top: number } | null>(null);
+  const dragged = useRef(false);
+
+  useEffect(() => {
+    const frame = viewport.current;
+    if (!frame) return;
+    let delta = 0;
+    let lastWheel = 0;
+    function onWheel(event: WheelEvent) {
+      if (!frame || !event.deltaY || event.ctrlKey || event.metaKey || drag.current) return;
+      const direction = Math.sign(event.deltaY);
+      if ((zoom === 1 && direction > 0) || (zoom === 4 && direction < 0)) return;
+      event.preventDefault();
+      // Accumulate small trackpad deltas so each pixel doesn't trigger a zoom step.
+      if (event.timeStamp - lastWheel > 180 || Math.sign(delta) !== direction) delta = 0;
+      lastWheel = event.timeStamp;
+      delta += event.deltaY * (event.deltaMode === 0 ? 1 : 40);
+      if (Math.abs(delta) < 40) return;
+      const rect = frame.getBoundingClientRect();
+      const x = event.clientX - rect.left - frame.clientLeft;
+      const y = event.clientY - rect.top - frame.clientTop;
+      const u = (frame.scrollLeft + x) / frame.scrollWidth;
+      const v = (frame.scrollTop + y) / frame.scrollHeight;
+      flushSync(() => setZoom(zoom - direction * 0.25));
+      frame.scrollTo(u * frame.scrollWidth - x, v * frame.scrollHeight - y);
+    }
+    frame.addEventListener("wheel", onWheel, { passive: false });
+    return () => frame.removeEventListener("wheel", onWheel);
+  }, [zoom]);
+
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
   const originZone = useMemo(
@@ -875,7 +906,7 @@ export function WorldMapExplorer() {
                   type="button"
                   aria-label="축소"
                   disabled={zoom === 1}
-                  onClick={() => changeZoom(zoom - 0.5)}
+                  onClick={() => changeZoom(Math.max(1, zoom - 0.5))}
                   className="rounded border border-obsidian-700 p-3 text-slate-300 hover:text-white"
                 >
                   <ZoomOut size={13} />
@@ -891,7 +922,7 @@ export function WorldMapExplorer() {
                   type="button"
                   aria-label="확대"
                   disabled={zoom === 4}
-                  onClick={() => changeZoom(zoom + 0.5)}
+                  onClick={() => changeZoom(Math.min(4, zoom + 0.5))}
                   className="rounded border border-obsidian-700 p-3 text-slate-300 hover:text-white"
                 >
                   <ZoomIn size={13} />
@@ -912,11 +943,36 @@ export function WorldMapExplorer() {
             )}
             <div
               ref={viewport}
+              onPointerDown={(e) => {
+                dragged.current = false;
+                if (zoom === 1 || e.pointerType !== "mouse" || e.button !== 0) return;
+                const frame = e.currentTarget;
+                const target = e.target as Element;
+                if (target === frame) return;
+                target.setPointerCapture(e.pointerId);
+                drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY, left: frame.scrollLeft, top: frame.scrollTop };
+              }}
+              onPointerMove={(e) => {
+                const start = drag.current;
+                if (!start || start.id !== e.pointerId) return;
+                const dx = e.clientX - start.x;
+                const dy = e.clientY - start.y;
+                if (!dragged.current && Math.hypot(dx, dy) < 4) return;
+                dragged.current = true;
+                e.currentTarget.scrollTo(start.left - dx, start.top - dy);
+              }}
+              onLostPointerCapture={(e) => {
+                if (drag.current?.id === e.pointerId) drag.current = null;
+              }}
+              onClickCapture={(e) => {
+                if (dragged.current) e.stopPropagation();
+              }}
+              onDragStart={(e) => e.preventDefault()}
               style={{
                 aspectRatio: svgW / svgH,
                 maxWidth: `${(68 * svgW) / svgH}dvh`,
               }}
-              className="mx-auto w-full overflow-auto rounded-xl border border-obsidian-800 bg-[#0d1821]"
+              className={`mx-auto w-full select-none overflow-auto rounded-xl border border-obsidian-800 bg-[#0d1821] ${zoom > 1 ? "cursor-grab active:cursor-grabbing active:[&_*]:cursor-grabbing" : ""}`}
             >
               <svg
                 viewBox={`0 0 ${svgW} ${svgH}`}
@@ -1150,11 +1206,10 @@ export function WorldMapExplorer() {
                 </a>
               </div>
             )}
-            {zoom > 1 && (
-              <p className="text-center text-xs text-slate-300">
-                지도를 스크롤해 이동하세요.
-              </p>
-            )}
+            <p className="text-center text-xs text-slate-300">
+              <span className="hidden sm:inline">휠로 확대·축소하고, 확대된 지도를 드래그해 이동하세요.</span>
+              <span className="sm:hidden">＋ 버튼으로 확대한 뒤 지도를 밀어 이동하세요.</span>
+            </p>
               <p className="text-xs text-slate-400">
                 {continentView !== "royal" && landmark && <strong className="mr-2 text-amberforge-300">
                   {WORLD_MAP_ZONES.filter(z => z.continent === "아웃랜드" && z.pois.includes(landmark)).length}개 구역

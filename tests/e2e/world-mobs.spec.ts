@@ -117,3 +117,38 @@ test("Outlands terrain and game markers work in the continent and world views", 
   await expect(svg.locator("title")).toHaveCount(418);
   await expect(svg.locator('image[href*="outlands/"]')).toHaveCount(30);
 });
+
+test("wheel zoom anchors the map and dragging a zone pans without selecting it", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/world", { waitUntil: "networkidle" });
+  const map = page.locator("#world-map");
+  const svg = map.locator('svg[aria-label="월드맵"]');
+  const reset = map.getByRole("button", { name: "배율 초기화" });
+  await svg.scrollIntoViewIfNeeded();
+  const before = (await svg.boundingBox())!;
+  const x = before.x + before.width * 0.35;
+  const y = before.y + before.height * 0.43;
+  await page.mouse.move(x, y);
+  await page.mouse.wheel(0, -100);
+  await expect(reset).not.toHaveText("100%", { timeout: 2500 });
+  const after = (await svg.boundingBox())!;
+  expect(Math.abs(after.x + after.width * 0.35 - x)).toBeLessThan(2);
+  expect(Math.abs(after.y + after.height * 0.43 - y)).toBeLessThan(2);
+
+  const city = svg.locator("g.cursor-pointer").filter({ hasText: /^Martlock ·/ }).first();
+  const box = (await city.locator("image").first().boundingBox())!;
+  const selected = map.locator("h2");
+  const initial = await selected.allTextContents();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2 - 30, box.y + box.height / 2 - 25, { steps: 5 });
+  await page.mouse.up();
+  const moved = (await svg.boundingBox())!;
+  expect(moved.x - after.x).toBeCloseTo(-30, 0);
+  expect(moved.y - after.y).toBeCloseTo(-25, 0);
+  expect(await selected.allTextContents()).toEqual(initial);
+  await city.locator("image").first().click();
+  await expect(selected).toHaveText("Martlock");
+  await page.mouse.wheel(0, 100);
+  await expect(reset).toHaveText("100%");
+});
