@@ -268,3 +268,17 @@ model ApiCache {
   @@index([category])
   @@index([expiresAt])
 }
+
+model BattleSummary {
+  region      String
+  battleId    BigInt
+  startTime   DateTime
+  playerCount Int
+  totalFame   BigInt
+  totalKills  Int
+  topGuilds   Json
+
+  @@id([region, battleId])
+  @@index([region, startTime(sort: Desc)])
+  @@index([startTime])
+}

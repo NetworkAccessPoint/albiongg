@@ -1,8 +1,8 @@
 import { z } from "zod";
-import { getDbCache, setDbCache } from "@/lib/db-cache";
+import { prisma } from "@/lib/db";
 import type { AlbionRegion } from "./types";
 
-const HOSTS: Record<AlbionRegion, string> = {
+export const HOSTS: Record<AlbionRegion, string> = {
   asia: "gameinfo-sgp",
   europe: "gameinfo-ams",
   americas: "gameinfo",
@@ -43,13 +43,7 @@ export interface LiveBattleItem {
   }>;
 }
 
-const battleCache = new Map<
-  string,
-  BattlePage & { fetchedAt: number }
->();
-const CACHE_TTL_MS = 3 * 60 * 1000;
-
-function normalizeBattles(
+export function normalizeBattles(
   region: AlbionRegion,
   raw: unknown,
 ): LiveBattleItem[] {
@@ -95,71 +89,29 @@ export async function getRecentTopBattles(
   const sort = options?.sort ?? "totalfame";
   const minPlayers = options?.minPlayers ?? 0;
   const windowMs = (range === "week" ? 7 : 1) * 86400000;
-  const found = new Map<number, LiveBattleItem>();
-  const signal = AbortSignal.timeout(8000);
-  const inRange = (b: LiveBattleItem, now: number) => {
-    const start = Date.parse(b.startTime);
-    return start >= now - windowMs && start <= now && b.playerCount >= minPlayers;
-  };
-
-  // The upstream day ranking can include older battles. Backfill from recent pages.
-  let offset = 0;
-  for (let page = 0; page < 8 && found.size < limit; page++) {
-    const ranking = page === 0 && sort === "totalfame";
-    const order = ranking ? "totalfame" : "recent";
-    let batch;
-    try {
-      batch = await loadBattlePage(region, range, order, offset, signal);
-    } catch (error) {
-      if (!found.size) throw error;
-      break;
-    }
-    const now = Date.now();
-    for (const battle of batch.items) {
-      if (inRange(battle, now)) found.set(battle.id, battle);
-    }
-    if (!ranking) {
-      if (!batch.full) break;
-      offset += 50;
-    }
-  }
-
   const now = Date.now();
-  return [...found.values()]
-    .filter(b => inRange(b, now))
-    .sort((a, b) =>
-      (sort === "totalfame" ? b.totalFame - a.totalFame : 0) ||
-      Date.parse(b.startTime) - Date.parse(a.startTime) || b.id - a.id)
-    .slice(0, limit);
-}
-
-type BattlePage = { items: LiveBattleItem[]; full: boolean };
-
-async function loadBattlePage(
-  region: AlbionRegion, range: string, sort: string, offset: number, signal: AbortSignal,
-): Promise<BattlePage> {
-  const key = `battle_page:${region}:${range}:${sort}:${offset}`;
-  const cached = battleCache.get(key);
-  if (cached && Date.now() - cached.fetchedAt < CACHE_TTL_MS) return cached;
-  const hit = await getDbCache<BattlePage>(key);
-  if (hit) {
-    battleCache.set(key, { ...hit.payload, fetchedAt: hit.updatedAt.getTime() });
-    return hit.payload;
-  }
-  try {
-    const url = `https://${HOSTS[region]}.albiononline.com/api/gameinfo/battles?range=${range}&limit=50&sort=${sort}&offset=${offset}`;
-    const res = await fetch(url, { signal, redirect: "error", cache: "no-store" });
-    if (!res.ok) throw new Error(`Battle lookup failed (${res.status})`);
-    const raw: unknown = await res.json();
-    if (!Array.isArray(raw)) throw new Error("Invalid battle list");
-    const batch = { items: normalizeBattles(region, raw), full: raw.length === 50 };
-    battleCache.set(key, { ...batch, fetchedAt: Date.now() });
-    await setDbCache(key, "top_battles", batch, CACHE_TTL_MS);
-    return batch;
-  } catch (error) {
-    if (cached) return cached;
-    throw error;
-  }
+  const rows = await prisma.battleSummary.findMany({
+    where: {
+      region,
+      startTime: { gte: new Date(now - windowMs), lte: new Date(now) },
+      playerCount: { gte: minPlayers },
+    },
+    orderBy: [
+      ...(sort === "totalfame" ? [{ totalFame: "desc" as const }] : []),
+      { startTime: "desc" },
+      { battleId: "desc" },
+    ],
+    take: limit,
+  });
+  return rows.map(row => ({
+    region,
+    id: Number(row.battleId),
+    startTime: row.startTime.toISOString(),
+    playerCount: row.playerCount,
+    totalFame: Number(row.totalFame),
+    totalKills: row.totalKills,
+    topGuilds: row.topGuilds as LiveBattleItem["topGuilds"],
+  }));
 }
 
 export async function searchGuildRecentBattles(

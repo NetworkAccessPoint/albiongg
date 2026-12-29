@@ -55,3 +55,19 @@ DEEPSEEK_MODEL=openai/gpt-5-mini
 - 로그인과 사용자별 저장 데이터 격리가 아직 없으므로 민감한 개인정보를 코치 입력에 넣지 마세요.
 
 
+
+## Rolling battle summaries
+
+Apply migrations before switching to the new app. Run the following inside the
+app image with its production database connection. Use a one-off Compose run
+for initial seeding before switching the web container.
+
+- `node_modules/.bin/tsx scripts/collect-battles.ts --seed` primes ten pages per region.
+- Install both files from `ops/` in `/etc/systemd/system/` after adjusting the
+  service account and working directory for the host. Reload systemd and
+  enable `albiongg-battles.timer` with `--now`. Check the journal for
+  `albiongg-battles.service`. The timer runs every five minutes.
+- Run `node_modules/.bin/tsx scripts/collect-battles.ts --backfill` once to
+  walk older pages. This is safe to repeat while the timer runs. The API
+  currently rejects offsets of 10,000 or greater, so full seven-day coverage
+  accumulates over time. Only seven days of summaries are retained.

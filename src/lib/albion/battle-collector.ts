@@ -1,0 +1,68 @@
+import { setTimeout as wait } from "node:timers/promises";
+import { prisma } from "@/lib/db";
+import { HOSTS, normalizeBattles } from "./live-battles";
+import type { AlbionRegion } from "./types";
+
+const week = 7 * 86400000;
+const pageSize = 50;
+// The killboard rejects offsets >= 10,000.
+const maxOffset = 10000;
+
+export async function pruneBattles(region: AlbionRegion) {
+  const result = await prisma.battleSummary.deleteMany({
+    where: { region, startTime: { lt: new Date(Date.now() - week) } },
+  });
+  return result.count;
+}
+
+export async function collectRegion(
+  region: AlbionRegion,
+  backfill = false,
+  delayMs = 500,
+  endOffset = maxOffset,
+) {
+  const cutoff = Date.now() - week;
+  let inserted = 0;
+  const pending = [];
+  for (let offset = 0; offset < endOffset; offset += pageSize) {
+    if (offset && delayMs) await wait(delayMs);
+    const url = `https://${HOSTS[region]}.albiononline.com/api/gameinfo/battles?sort=recent&limit=${pageSize}&offset=${offset}`;
+    const res = await fetch(url, { signal: AbortSignal.timeout(10000), redirect: "error" });
+    if (!res.ok) throw new Error(`Killboard HTTP ${res.status} at offset ${offset}`);
+    const raw: unknown = await res.json();
+    if (!Array.isArray(raw)) throw new Error("Invalid battle list");
+    const items = normalizeBattles(region, raw);
+    if (raw.length && !items.length) throw new Error("Invalid battle records");
+    const now = Date.now();
+    const rows = items.flatMap(({ id, startTime, ...summary }) => {
+      const time = Date.parse(startTime);
+      if (!(time >= cutoff && time <= now)) return [];
+      return [{ ...summary, battleId: BigInt(id), startTime: new Date(time) }];
+    });
+    const last = raw.length < pageSize || offset + pageSize >= endOffset ||
+      items.every(b => Date.parse(b.startTime) < cutoff);
+    // Only stop on a fully known page. A busy five-minute interval may span many pages.
+    if (!backfill && !last && rows.length === pageSize) {
+      const known = await prisma.battleSummary.count({
+        where: { region, battleId: { in: rows.map(row => row.battleId) } },
+      });
+      if (known === pageSize) break;
+    }
+    pending.push(...rows);
+    // Commit backfill progressively. Keep incremental scans atomic so a failed
+    // page doesn't leave an apparent overlap before a gap on the next run.
+    if (backfill && pending.length) {
+      inserted += (await prisma.battleSummary.createMany({
+        data: pending, skipDuplicates: true,
+      })).count;
+      pending.length = 0;
+    }
+    if (last) break;
+  }
+  if (pending.length) {
+    inserted += (await prisma.battleSummary.createMany({
+      data: pending, skipDuplicates: true,
+    })).count;
+  }
+  return inserted;
+}

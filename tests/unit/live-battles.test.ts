@@ -1,56 +1,62 @@
 import { afterEach, expect, it, vi } from "vitest";
+import { prisma } from "@/lib/db";
 import { getRecentTopBattles } from "@/lib/albion/live-battles";
+import { collectRegion, pruneBattles } from "@/lib/albion/battle-collector";
 
-vi.mock("@/lib/db-cache", () => ({
-  getDbCache: async () => null,
-  setDbCache: async () => {},
-}));
-
-afterEach(() => {
-  vi.useRealTimers();
-  vi.unstubAllGlobals();
-});
-
+// Keep test inserts and retention deletes isolated from real server regions.
+const region = `test-${process.pid}-${Date.now()}` as "asia";
+const hour = 3600000;
+const now = Date.now();
 function battle(id: number, hours: number, size = 50) {
   return {
-    id, startTime: new Date(Date.now() - hours * 3600000).toISOString(),
+    id, startTime: new Date(now - hours * hour).toISOString(),
     totalFame: id * 100,
     players: Object.fromEntries(Array.from({ length: size }, (_, i) => [i, {}])),
   };
 }
 
-it("pages past small battles, deduplicates and rechecks the rolling window on cache hits", async () => {
-  vi.useFakeTimers();
-  const first = Array.from({ length: 49 }, (_, i) => battle(i + 10, 1, 49));
-  first.push(battle(1, 24));
-  const second = [battle(1, 24), battle(2, 25), battle(3, -1), battle(4, 2), battle(5, 1)];
-  const fetchPage = vi.fn(async (url: string) =>
-    Response.json(new URL(url).searchParams.get("offset") === "50" ? second : first));
+afterEach(async () => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+  await prisma.battleSummary.deleteMany({ where: { region } });
+});
+
+it("pages past 400 small battles, stores summaries once and reads without upstream", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(now);
+  const rows = Array.from({ length: 400 }, (_, i) => battle(i + 10, 1, 5));
+  rows.push(battle(1, 24), battle(2, 25), battle(3, -1), battle(4, 2), battle(5, 1),
+    battle(5, 1), battle(6, 168), battle(7, 169));
+  const fetchPage = vi.fn(async (url: string) => {
+    const offset = Number(new URL(url).searchParams.get("offset"));
+    return Response.json(rows.slice(offset, offset + 50));
+  });
   vi.stubGlobal("fetch", fetchPage);
-  const load = () => getRecentTopBattles("asia", 4, { sort: "recent", minPlayers: 50 });
+  expect(await collectRegion(region, false, 0)).toBe(405);
+  expect(fetchPage).toHaveBeenCalledTimes(9);
+  expect(await collectRegion(region, false, 0)).toBe(0);
+  expect(fetchPage).toHaveBeenCalledTimes(10);
+  vi.stubGlobal("fetch", async () => new Response(null, { status: 503 }));
+  await expect(collectRegion(region, false, 0)).rejects.toThrow();
+  const load = () => getRecentTopBattles(region, 8, { sort: "recent", minPlayers: 50 });
   expect((await load()).map(b => b.id)).toEqual([5, 4, 1]);
-  vi.advanceTimersByTime(1000);
+  expect(await getRecentTopBattles((region + "-other") as "europe")).toEqual([]);
+  const week = await getRecentTopBattles(region, 2, { range: "week", minPlayers: 50 });
+  expect(week.map(b => b.id)).toEqual([6, 5]);
+  vi.setSystemTime(now + 1000);
   expect((await load()).map(b => b.id)).toEqual([5, 4]);
-  expect(fetchPage).toHaveBeenCalledTimes(2);
+  expect(await pruneBattles(region)).toBe(1);
+  expect(await prisma.battleSummary.count({ where: { region } })).toBe(404);
 });
 
-it("enforces seven days and orders by fame before limiting", async () => {
-  vi.useFakeTimers();
-  const rows = [battle(1, 3), battle(4, 169), battle(2, 168), battle(3, 30)];
+it("keeps the last successful overlap when a later page fails", async () => {
+  const rows = Array.from({ length: 50 }, (_, i) => battle(i + 1, 1));
+  vi.stubGlobal("fetch", vi.fn()
+    .mockResolvedValueOnce(Response.json(rows))
+    .mockResolvedValueOnce(new Response(null, { status: 503 })));
+  await expect(collectRegion(region, false, 0)).rejects.toThrow("503");
+  expect(await prisma.battleSummary.count({ where: { region } })).toBe(0);
   vi.stubGlobal("fetch", async () => Response.json(rows));
-  const result = await getRecentTopBattles("europe", 2, { range: "week", sort: "totalfame" });
-  expect(result.map(b => b.id)).toEqual([3, 2]);
-});
-
-it("filters expired fallback data when the killboard goes offline", async () => {
-  vi.useFakeTimers();
-  const fetchPage = vi.fn()
-    .mockResolvedValueOnce(Response.json([battle(1, 23.99), battle(2, 1)]))
-    .mockResolvedValueOnce(new Response(null, { status: 503 }));
-  vi.stubGlobal("fetch", fetchPage);
-  const load = () => getRecentTopBattles("americas", 1, { sort: "recent" });
-  await load();
-  vi.advanceTimersByTime(4 * 60000);
-  expect((await load()).map(b => b.id)).toEqual([2]);
-  expect(fetchPage).toHaveBeenCalledTimes(2);
+  expect(await collectRegion(region, true, 0, 50)).toBe(50);
+  expect(await collectRegion(region, true, 0, 50)).toBe(0);
 });

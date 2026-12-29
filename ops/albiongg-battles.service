@@ -1,0 +1,10 @@
+[Unit]
+Description=Collect Albion battle summaries and expire records older than seven days
+After=docker.service network-online.target
+
+[Service]
+Type=oneshot
+User=ubuntu
+WorkingDirectory=/home/ubuntu/albiongg-uk
+ExecStart=/usr/bin/docker compose --env-file .env.production.local -f compose.prod.yml exec -T app node_modules/.bin/tsx scripts/collect-battles.ts
+TimeoutStartSec=4min
