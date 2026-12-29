@@ -62,6 +62,7 @@ export interface MetaBuildsPayload {
   sampledLoadouts: number;
   scaleCounts: Record<MetaScale, number>;
   weaponLines: string[];
+  total: number;
   items: MetaBuildStat[];
 }
 
@@ -110,6 +111,7 @@ export async function getLiveMetaBuilds(
   scale: MetaScale = "all",
   mode: MetaViewMode = "weapon",
   ipBracket: MetaIpBracket = "all",
+  filters: { q?: string; line?: string; sort?: MetaSortKey; page?: number } = {},
 ): Promise<MetaBuildsPayload> {
   // Ensure fresh events are ingested into Postgres (throttled to 5 min/region)
   await collectKillboardEvents(region).catch(() => 0);
@@ -171,37 +173,9 @@ export async function getLiveMetaBuilds(
     Map<string, { wins: number; losses: number }>
   >();
 
-  function recordMatchup(winnerW: string | null, loserW: string | null) {
-    if (
-      !winnerW ||
-      !loserW ||
-      winnerW === loserW ||
-      winnerW.includes("_TOOL_") ||
-      loserW.includes("_TOOL_")
-    ) {
-      return;
-    }
-    let wMap = matchupMap.get(winnerW);
-    if (!wMap) {
-      wMap = new Map();
-      matchupMap.set(winnerW, wMap);
-    }
-    const wEntry = wMap.get(loserW) ?? { wins: 0, losses: 0 };
-    wEntry.wins++;
-    wMap.set(loserW, wEntry);
-
-    let lMap = matchupMap.get(loserW);
-    if (!lMap) {
-      lMap = new Map();
-      matchupMap.set(loserW, lMap);
-    }
-    const lEntry = lMap.get(winnerW) ?? { wins: 0, losses: 0 };
-    lEntry.losses++;
-    lMap.set(winnerW, lEntry);
-  }
-
   const buckets = new Map<string, Bucket>();
   let totalLoadouts = 0;
+  let sampledEvents = 0;
 
   function inc(map: Map<string, number>, code: string | null) {
     if (!code) return;
@@ -209,8 +183,7 @@ export async function getLiveMetaBuilds(
   }
 
   for (const ev of filteredEvents) {
-    // Record weapon vs weapon matchup
-    recordMatchup(ev.killerWeapon, ev.victimWeapon);
+    let counted = false;
 
     const sides = [
       {
@@ -252,8 +225,20 @@ export async function getLiveMetaBuilds(
               s.head ?? "",
               s.armor ?? "",
               s.shoes ?? "",
+              s.cape ?? "",
             ].join("|");
 
+      if (!counted) sampledEvents++;
+      counted = true;
+      const opponent = s.isKill ? ev.victimWeapon : ev.killerWeapon;
+      if (opponent && opponent !== s.weapon && !opponent.includes("_TOOL_")) {
+        const pairs = matchupMap.get(key) ?? new Map<string, { wins: number; losses: number }>();
+        const record = pairs.get(opponent) ?? { wins: 0, losses: 0 };
+        if (s.isKill) record.wins++;
+        else record.losses++;
+        pairs.set(opponent, record);
+        matchupMap.set(key, pairs);
+      }
       totalLoadouts++;
       let bucket = buckets.get(key);
       if (!bucket) {
@@ -307,6 +292,7 @@ export async function getLiveMetaBuilds(
   const minMatches = mode === "weapon" ? 2 : 1;
   const lineSet = new Set<string>();
 
+  const q = filters.q?.trim().toLowerCase();
   const ranked = [...buckets.values()]
     .filter((b) => b.kills + b.deaths >= minMatches)
     .map((b) => {
@@ -323,7 +309,7 @@ export async function getLiveMetaBuilds(
       lineSet.add(weaponLine);
 
       // Compute best/worst matchups for this weapon
-      const oppMap = matchupMap.get(b.weaponCode);
+      const oppMap = matchupMap.get(b.id);
       const allMatchups: WeaponMatchupStat[] = oppMap
         ? [...oppMap.entries()]
             .filter(([, v]) => v.wins + v.losses >= 2)
@@ -385,8 +371,13 @@ export async function getLiveMetaBuilds(
         lastSeenAt: b.lastSeenAt,
       };
     })
-    .sort((a, b) => b.metaScore - a.metaScore || b.matches - a.matches)
-    .slice(0, 60);
+    .filter(item => (!filters.line || filters.line === "all" || filters.line === item.weaponLine) &&
+      (!q || [item.weaponLine, ...Object.values(item.equipment).map(slot => slot?.label)].join(" ").toLowerCase().includes(q)))
+    .sort((a, b) => {
+      const key = filters.sort === "score" || !filters.sort ? "metaScore" : filters.sort === "avgFame" ? "avgKillFame" : filters.sort;
+      return (b[key] ?? 0) - (a[key] ?? 0) || b.matches - a.matches || a.id.localeCompare(b.id);
+    });
+  const start = ((filters.page ?? 1) - 1) * 60;
 
   const lastTs = getLastCollectedAt(region) || Date.now();
   const oldest = events[events.length - 1]?.timestamp;
@@ -405,10 +396,11 @@ export async function getLiveMetaBuilds(
     ipBracket,
     fetchedAt: new Date(lastTs).toISOString(),
     windowLabel,
-    sampledEvents: filteredEvents.length,
+    sampledEvents,
     sampledLoadouts: totalLoadouts,
     scaleCounts,
     weaponLines: [...lineSet].sort((a, b) => a.localeCompare(b, "ko")),
-    items: ranked,
+    total: ranked.length,
+    items: ranked.slice(start, start + 60),
   };
 }

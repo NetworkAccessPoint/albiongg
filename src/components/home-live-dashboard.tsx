@@ -79,7 +79,7 @@ export function HomeLiveDashboard({
                   </p>
                   <div className="mt-1 flex items-center gap-2 text-xs tabular-nums">
                     <span className="font-extrabold text-jade-400">
-                      승률 {item.winRate.toFixed(1)}%
+                      킬 비율 {item.winRate.toFixed(1)}%
                     </span>
                     {item.avgIp && (
                       <span className="text-slate-400">

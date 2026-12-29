@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   BarChart3,
   ChevronDown,
@@ -47,9 +47,9 @@ const IP_OPTIONS: Array<{ id: MetaIpBracket; label: string }> = [
 ];
 
 const SORT_OPTIONS: Array<{ id: MetaSortKey; label: string }> = [
-  { id: "score", label: "추천순 (승률+표본)" },
+  { id: "score", label: "추천순 (킬 비율+표본)" },
   { id: "matches", label: "표본 많은 순" },
-  { id: "winRate", label: "승률 높은 순" },
+  { id: "winRate", label: "킬 비율 높은 순" },
   { id: "avgIp", label: "평균 IP 높은 순" },
   { id: "avgFame", label: "평균 킬 명성 순" },
 ];
@@ -121,7 +121,7 @@ function MatchupList({
       </p>
       {items.length === 0 ? (
         <p className="text-[11px] text-slate-500">
-          충분한 상성 표본(2전 이상)이 아직 쌓이지 않았습니다.
+          충분한 상성 표본(2건 이상)이 아직 쌓이지 않았습니다.
         </p>
       ) : (
         <div className="space-y-1.5">
@@ -150,7 +150,7 @@ function MatchupList({
                   {m.winRate.toFixed(0)}%
                 </b>{" "}
                 <span className="text-[11px] text-slate-400">
-                  ({m.wins}승 {m.losses}패)
+                  ({m.wins}킬 {m.losses}데스)
                 </span>
               </span>
             </div>
@@ -276,14 +276,14 @@ function MetaRow({
         {/* Win Rate */}
         <div className="col-span-full space-y-1 lg:col-span-1">
           <div className="flex items-baseline justify-between gap-2 lg:justify-start">
-            <span className="text-[11px] text-slate-400 lg:hidden">승률</span>
+            <span className="text-[11px] text-slate-400 lg:hidden">킬 비율</span>
             <span
               className={`text-base font-extrabold tabular-nums ${wrColor}`}
             >
               {item.winRate.toFixed(1)}%
             </span>
             <span className="text-[11px] text-slate-400 tabular-nums">
-              {item.kills}승 {item.deaths}패
+              {item.kills}킬 {item.deaths}데스
             </span>
           </div>
           <div className="h-1.5 w-full overflow-hidden rounded-full bg-obsidian-800">
@@ -297,14 +297,14 @@ function MetaRow({
         {/* Matches / Pick Rate */}
         <div className="lg:text-right">
           <span className="text-[11px] text-slate-400 lg:hidden">
-            표본 / 픽률
+            표본 / 관측 비중
           </span>
           <div>
             <p className="text-sm font-bold text-slate-100 tabular-nums">
               {item.matches}건
             </p>
             <p className="text-[11px] text-slate-400 tabular-nums">
-              픽률 {item.pickRate.toFixed(1)}%
+              관측 비중 {item.pickRate.toFixed(1)}%
             </p>
           </div>
         </div>
@@ -370,12 +370,12 @@ function MetaRow({
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             <MatchupList
-              title="유리한 상성 (승률 55%+)"
+              title="유리한 상성 (킬 비율 55%+)"
               tone="good"
               items={item.bestMatchups}
             />
             <MatchupList
-              title="주의할 카운터 (승률 45% 이하)"
+              title="주의할 카운터 (킬 비율 45% 이하)"
               tone="bad"
               items={item.worstMatchups}
             />
@@ -408,92 +408,38 @@ export function MetaBuildsBoard({
   const [sortKey, setSortKey] = useState<MetaSortKey>("score");
   const [query, setQuery] = useState("");
 
-  const fetchStats = useCallback(
-    async (
-      r: AlbionRegion,
-      s: MetaScale,
-      m: MetaViewMode,
-      ip: MetaIpBracket,
-    ) => {
-      setLoading(true);
-      setError(null);
-      try {
-        const res = await fetch(
-          `/api/meta-builds?region=${r}&scale=${s}&mode=${m}&ip=${ip}`,
-          { cache: "no-store" },
-        );
-        const json = (await res.json()) as {
-          ok: boolean;
-          data?: MetaBuildsPayload;
-          error?: { message: string };
-        };
-        if (!res.ok || !json.ok || !json.data) {
-          setError(
-            json.error?.message ?? "실시간 킬보드 통계를 불러오지 못했습니다.",
-          );
-        } else {
-          setData(json.data);
-          setWeaponLine("all");
-        }
-      } catch {
-        setError("네트워크 오류로 실시간 통계를 불러오지 못했습니다.");
-      } finally {
-        setLoading(false);
-      }
-    },
-    [],
-  );
-
+  const [page, setPage] = useState(1);
+  const [refresh, setRefresh] = useState(0);
   useEffect(() => {
-    if (
-      data &&
-      data.region === region &&
-      data.scale === scale &&
-      data.mode === mode &&
-      data.ipBracket === ipBracket
-    ) {
+    if (!refresh && initialData && region === initialData.region && scale === initialData.scale &&
+        mode === initialData.mode && ipBracket === initialData.ipBracket &&
+        !query && weaponLine === "all" && sortKey === "score" && page === 1) {
+      setData(initialData);
+      setLoading(false);
+      setError(null);
       return;
     }
-    void fetchStats(region, scale, mode, ipBracket);
-  }, [region, scale, mode, ipBracket, data, fetchStats]);
-
-  const filteredItems = useMemo(() => {
-    if (!data) return [];
-    const q = query.trim().toLowerCase();
-    const list = data.items.filter((item) => {
-      if (weaponLine !== "all" && item.weaponLine !== weaponLine) return false;
-      if (!q) return true;
-      const hay = [
-        item.weaponName,
-        item.weaponLine,
-        item.equipment.offHand?.label,
-        item.equipment.head?.label,
-        item.equipment.armor?.label,
-        item.equipment.shoes?.label,
-        item.equipment.cape?.label,
-      ]
-        .filter(Boolean)
-        .join(" ")
-        .toLowerCase();
-      return hay.includes(q);
-    });
-
-    return [...list].sort((a, b) => {
-      switch (sortKey) {
-        case "matches":
-          return b.matches - a.matches || b.winRate - a.winRate;
-        case "winRate":
-          return b.winRate - a.winRate || b.matches - a.matches;
-        case "avgIp":
-          return (b.avgIp ?? 0) - (a.avgIp ?? 0);
-        case "avgFame":
-          return b.avgKillFame - a.avgKillFame;
-        case "score":
-        default:
-          return b.metaScore - a.metaScore || b.matches - a.matches;
+    const controller = new AbortController();
+    const params = new URLSearchParams({ region, scale, mode, ip: ipBracket, line: weaponLine,
+      q: query, sort: sortKey, page: String(page) });
+    setLoading(true);
+    setError(null);
+    const timer = setTimeout(async () => {
+      try {
+        const res = await fetch("/api/meta-builds?" + params, { cache: "no-store", signal: controller.signal });
+        const json = await res.json();
+        if (!res.ok || !json.ok) throw new Error();
+        if (!controller.signal.aborted) setData(json.data);
+      } catch {
+        if (!controller.signal.aborted) setError("통계를 불러오지 못했습니다. 새로고침으로 다시 시도하세요.");
+      } finally {
+        if (!controller.signal.aborted) setLoading(false);
       }
-    });
-  }, [data, weaponLine, query, sortKey]);
+    }, query ? 350 : 0);
+    return () => { clearTimeout(timer); controller.abort(); };
+  }, [region, scale, mode, ipBracket, weaponLine, query, sortKey, page, refresh, initialData]);
+
+  const filteredItems = error || loading ? [] : data?.items ?? [];
 
   const activeScaleInfo =
     SCALE_OPTIONS.find((s) => s.id === scale) ?? SCALE_OPTIONS[0];
@@ -512,7 +458,7 @@ export function MetaBuildsBoard({
               <button
                 key={opt.id}
                 type="button"
-                onClick={() => setRegion(opt.id)}
+                onClick={() => { setPage(1); setRegion(opt.id); }}
                 className={`rounded-lg border px-3 py-1.5 text-xs font-semibold transition ${
                   region === opt.id
                     ? "border-amberforge-400 bg-amberforge-500/20 text-amberforge-300"
@@ -528,7 +474,7 @@ export function MetaBuildsBoard({
             <div className="flex rounded-lg border border-obsidian-700 bg-obsidian-950 p-0.5 text-xs">
               <button
                 type="button"
-                onClick={() => setMode("weapon")}
+                onClick={() => { setPage(1); setMode("weapon"); }}
                 className={`rounded-md px-3 py-1.5 font-semibold transition ${
                   mode === "weapon"
                     ? "bg-amberforge-500 text-obsidian-950"
@@ -539,7 +485,7 @@ export function MetaBuildsBoard({
               </button>
               <button
                 type="button"
-                onClick={() => setMode("full_build")}
+                onClick={() => { setPage(1); setMode("full_build"); }}
                 className={`rounded-md px-3 py-1.5 font-semibold transition ${
                   mode === "full_build"
                     ? "bg-amberforge-500 text-obsidian-950"
@@ -552,7 +498,7 @@ export function MetaBuildsBoard({
 
             <button
               type="button"
-              onClick={() => void fetchStats(region, scale, mode, ipBracket)}
+              onClick={() => setRefresh(v => v + 1)}
               disabled={loading}
               className="inline-flex items-center gap-1.5 rounded-lg border border-obsidian-700 bg-obsidian-950 px-3 py-1.5 text-xs font-medium text-slate-300 hover:border-amberforge-400 hover:text-amberforge-300 disabled:opacity-50"
             >
@@ -569,7 +515,8 @@ export function MetaBuildsBoard({
           <input
             type="search"
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={(e) => { setPage(1); setQuery(e.target.value); }}
+            maxLength={80}
             placeholder="무기 또는 방어구 이름 검색"
             aria-label="메타 빌드 검색"
             className="min-h-11 w-full rounded-lg border border-obsidian-700 bg-obsidian-950 py-1.5 pl-8 pr-3 text-base text-slate-100 placeholder:text-slate-500 focus:border-amberforge-400 focus:outline-none"
@@ -590,6 +537,7 @@ export function MetaBuildsBoard({
             className="min-h-10"
             onClick={() => {
               setScale("all");
+              setPage(1);
               setWeaponLine("all");
               setIpBracket("all");
               setSortKey("score");
@@ -609,7 +557,7 @@ export function MetaBuildsBoard({
                 <button
                   key={opt.id}
                   type="button"
-                  onClick={() => setScale(opt.id)}
+                  onClick={() => { setPage(1); setScale(opt.id); }}
                   className={`rounded-lg border px-3.5 py-2 text-xs font-semibold transition ${
                     active
                       ? "border-amberforge-400 bg-amberforge-500/20 text-amberforge-300"
@@ -632,7 +580,7 @@ export function MetaBuildsBoard({
               <select
                 aria-label="IP 구간 필터"
                 value={ipBracket}
-                onChange={(e) => setIpBracket(e.target.value as MetaIpBracket)}
+                onChange={(e) => { setPage(1); setIpBracket(e.target.value as MetaIpBracket); }}
                 className="rounded-lg border border-obsidian-700 bg-obsidian-950 px-3 py-1.5 text-xs text-slate-100 focus:border-amberforge-400 focus:outline-none"
               >
                 {IP_OPTIONS.map((opt) => (
@@ -645,7 +593,7 @@ export function MetaBuildsBoard({
               <select
                 aria-label="무기 계열 필터"
                 value={weaponLine}
-                onChange={(e) => setWeaponLine(e.target.value)}
+                onChange={(e) => { setPage(1); setWeaponLine(e.target.value); }}
                 className="rounded-lg border border-obsidian-700 bg-obsidian-950 px-3 py-1.5 text-xs text-slate-100 focus:border-amberforge-400 focus:outline-none"
               >
                 <option value="all">전체 무기 계열</option>
@@ -659,7 +607,7 @@ export function MetaBuildsBoard({
               <select
                 aria-label="정렬 기준"
                 value={sortKey}
-                onChange={(e) => setSortKey(e.target.value as MetaSortKey)}
+                onChange={(e) => { setPage(1); setSortKey(e.target.value as MetaSortKey); }}
                 className="rounded-lg border border-obsidian-700 bg-obsidian-950 px-3 py-1.5 text-xs text-slate-100 focus:border-amberforge-400 focus:outline-none"
               >
                 {SORT_OPTIONS.map((opt) => (
@@ -707,10 +655,18 @@ export function MetaBuildsBoard({
         </div>
       )}
 
+      <p className="text-xs text-slate-400">킬 비율은 킬 ÷ (킬 + 데스)입니다. 전투 승패와는 다르며, 관측 비중은 전체 장비 표본 중 비율입니다. IP는 선택한 장비를 착용한 쪽에 적용됩니다.</p>
+      {data && !loading && !error && (page > 1 || data.total > 60) && (
+        <nav aria-label="추천 페이지" className="flex items-center justify-center gap-4 text-sm">
+          <button className="p-2 disabled:opacity-40" disabled={page === 1} onClick={() => setPage(page - 1)}>이전</button>
+          {page} / {Math.max(1, Math.ceil(data.total / 60))}
+          <button className="p-2 disabled:opacity-40" disabled={page * 60 >= data.total} onClick={() => setPage(page + 1)}>다음</button>
+        </nav>
+      )}
       <p role="status" className="text-sm font-semibold text-slate-300">
         {loading
           ? "통계 조회 중…"
-          : `추천 ${filteredItems.length}개 · ${SORT_OPTIONS.find((o) => o.id === sortKey)?.label}`}
+          : `검색 결과 ${error ? 0 : data?.total ?? 0}개 · ${SORT_OPTIONS.find((o) => o.id === sortKey)?.label}`}
         <span className="ml-2 text-xs font-normal text-slate-400">
           표본 {data?.sampledLoadouts.toLocaleString("ko-KR") ?? 0}건
         </span>
@@ -723,14 +679,14 @@ export function MetaBuildsBoard({
               ? "무기 · 최다 채용 장비 조합"
               : "실전 풀세트 장비 조합"}
           </span>
-          <span>승률 (킬/데스)</span>
-          <span className="text-right">표본 · 픽률</span>
+          <span>킬 비율</span>
+          <span className="text-right">표본 · 관측 비중</span>
           <span className="text-right">평균 IP</span>
           <span className="text-right">평균 킬 명성</span>
           <span />
         </div>
 
-        {loading && !data ? (
+        {loading ? (
           <div className="p-10 text-center text-sm text-slate-400">
             알비온 공식 킬보드에서 최근 전투 통계를 집계하고 있습니다...
           </div>
@@ -745,7 +701,7 @@ export function MetaBuildsBoard({
               <MetaRow
                 key={item.id}
                 item={item}
-                rank={idx + 1}
+                rank={(page - 1) * 60 + idx + 1}
                 region={region}
               />
             ))}
@@ -755,8 +711,7 @@ export function MetaBuildsBoard({
 
       <p className="flex items-center gap-1.5 text-xs text-slate-500">
         <Trophy className="h-3.5 w-3.5 text-amberforge-400/70" />
-        추천순은 베이지안 보정 승률과 표본 수를 함께 반영하며, 킬보드 데이터는
-        DB에 지속적으로 누적됩니다.
+        추천순은 소수 표본의 영향을 줄인 킬 비율과 관측 횟수를 함께 반영합니다.
       </p>
     </div>
   );
