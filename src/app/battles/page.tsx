@@ -364,7 +364,8 @@ export default async function Battles({
             </form>
           </div>
           <BattleListTable
-            key={JSON.stringify([region, guild, range, sort, minPlayers, result.page, result.asOf])}
+            key={JSON.stringify(query)}
+            selectionScope={JSON.stringify(query)}
             title={`${regions[region]} 서버 ${range === "week" ? "최근 7일" : "최근 24시간"} 전투 (${minPlayers > 0 ? `${minPlayers}명+ · ` : ""}${sort === "recent" ? "최신순" : "명성순"})`}
             guild={guild}
             items={result.items}

@@ -2,9 +2,11 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
-import { ArrowRight, Layers } from "lucide-react";
+import { useEffect, useState } from "react";
+import { ArrowRight, Layers, X } from "lucide-react";
 import type { LiveBattleItem } from "@/lib/albion/live-battles";
+
+const selectionKey = "albiongg:battle-selection";
 
 function formatFame(n: number): string {
   if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
@@ -14,24 +16,46 @@ function formatFame(n: number): string {
 
 export function BattleListTable({
   title,
+  selectionScope,
   guild,
   items,
 }: {
   title: string;
+  selectionScope: string;
   guild?: string;
   items: LiveBattleItem[];
 }) {
   const router = useRouter();
   const [selected, setSelected] = useState<number[]>([]);
 
+  // Direct page jumps submit a form and reload the document.
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(selectionKey) ?? "null");
+      if (saved?.scope !== selectionScope || !Array.isArray(saved.ids)) {
+        sessionStorage.removeItem(selectionKey);
+        return;
+      }
+      const ids: number[] = saved.ids.filter((id: number) => Number.isSafeInteger(id) && id > 0);
+      setSelected([...new Set(ids)].slice(0, 5));
+    } catch {
+      // Page links still share React state when storage is disabled.
+    }
+  }, [selectionScope]);
+
+  function updateSelection(ids: number[]) {
+    setSelected(ids);
+    try {
+      if (ids.length) sessionStorage.setItem(selectionKey, JSON.stringify({ scope: selectionScope, ids }));
+      else sessionStorage.removeItem(selectionKey);
+    } catch {
+      // Storage is optional.
+    }
+  }
+
   function toggle(id: number) {
-    setSelected((prev) =>
-      prev.includes(id)
-        ? prev.filter((x) => x !== id)
-        : prev.length < 5
-          ? [...prev, id]
-          : prev,
-    );
+    if (selected.includes(id)) updateSelection(selected.filter(x => x !== id));
+    else if (selected.length < 5) updateSelection([...selected, id]);
   }
 
   const region = items[0]?.region ?? "asia";
@@ -48,7 +72,7 @@ export function BattleListTable({
             <button
               type="button"
               className="py-2 text-slate-300 underline"
-              onClick={() => setSelected([])}
+              onClick={() => updateSelection([])}
             >
               선택 해제
             </button>
@@ -66,6 +90,21 @@ export function BattleListTable({
               <Layers size={14} />
               {selected.length}개 합산 분석
             </button>
+          )}
+          {selected.length > 0 && (
+            <div className="flex w-full gap-2 overflow-x-auto pb-1" aria-label="선택한 전투">
+              {selected.map(id => (
+                <button
+                  key={id}
+                  type="button"
+                  aria-label={`전투 ${id} 선택 해제`}
+                  onClick={() => toggle(id)}
+                  className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-amberforge-500/30 bg-amberforge-500/10 px-2 py-2 font-mono text-amberforge-300 hover:bg-amberforge-500/20"
+                >
+                  #{id} <X size={14} aria-hidden="true" />
+                </button>
+              ))}
+            </div>
           )}
         </div>
       )}
@@ -167,7 +206,7 @@ export function BattleListTable({
         </div>
       )}
       <p className="text-[11px] text-slate-500">
-        2~5개 전투를 선택해 합산할 수 있습니다.
+        페이지를 넘겨도 선택이 유지됩니다. 전투 2~5개를 합산할 수 있습니다.
       </p>
     </section>
   );

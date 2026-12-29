@@ -57,6 +57,33 @@ test("battle list offers details and selection without sideways scrolling", asyn
   await expect(
     page.getByRole("button", { name: "2개 합산 분석" }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "선택 해제" }).click();
+  await page.getByRole("button", { name: "선택 해제", exact: true }).click();
   await expect(page.getByText("0 / 5 선택")).toBeVisible();
+});
+
+test("battle selection follows page links and direct jumps within one result set", async ({ page }) => {
+  await page.goto("/battles");
+  const results = page.locator("#battle-results");
+  const boxes = results.getByRole("checkbox");
+  const nav = results.getByRole("navigation", { name: "전투 목록 페이지" });
+  const firstId = (await boxes.first().getAttribute("aria-label"))!.match(/\d+/)![0];
+  await boxes.first().check();
+  await expect(results.getByText("1 / 5 선택")).toBeVisible();
+  await nav.getByRole("link", { name: "다음 페이지" }).click();
+  await expect(nav.locator('[aria-current="page"]')).toHaveText("2");
+  await expect(results.getByText("1 / 5 선택")).toBeVisible();
+  for (let i = 0; i < 4; i++) await boxes.nth(i).check();
+  await expect(boxes.nth(4)).toBeDisabled();
+  await nav.getByLabel("이동할 페이지").fill("1");
+  await nav.getByRole("button", { name: "이동" }).click();
+  await expect(nav.locator('[aria-current="page"]')).toHaveText("1");
+  await expect(boxes.first()).toBeChecked();
+  await expect(results.getByRole("button", { name: "5개 합산 분석" })).toBeVisible();
+  await results.getByRole("button", { name: `전투 ${firstId} 선택 해제` }).click();
+  await expect(boxes.first()).not.toBeChecked();
+  await results.getByRole("button", { name: "선택 해제", exact: true }).click();
+  await nav.getByRole("link", { name: "다음 페이지" }).click();
+  await expect(nav.locator('[aria-current="page"]')).toHaveText("2");
+  await expect(results.getByText("0 / 5 선택")).toBeVisible();
+  await expect(boxes.first()).not.toBeChecked();
 });
