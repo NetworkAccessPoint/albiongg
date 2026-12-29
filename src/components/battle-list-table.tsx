@@ -17,11 +17,13 @@ function formatFame(n: number): string {
 export function BattleListTable({
   title,
   selectionScope,
+  listHref,
   guild,
   items,
 }: {
   title: string;
   selectionScope: string;
+  listHref: string;
   guild?: string;
   items: LiveBattleItem[];
 }) {
@@ -58,7 +60,7 @@ export function BattleListTable({
     else if (selected.length < 5) updateSelection([...selected, id]);
   }
 
-  const region = items[0]?.region ?? "asia";
+
 
   return (
     <section className="space-y-3">
@@ -82,7 +84,7 @@ export function BattleListTable({
               type="button"
               onClick={() =>
                 router.push(
-                  `/battles?region=${region}&ids=${selected.join(",")}`,
+                  `${listHref}&ids=${selected.join(",")}`,
                 )
               }
               className="btn-forge inline-flex items-center gap-1.5 ml-auto px-2 py-2 text-xs"
@@ -192,7 +194,7 @@ export function BattleListTable({
                       <Link
                         aria-label={`전투 ${b.id} 상세`}
                         prefetch={false}
-                        href={`/battles?region=${b.region}&id=${b.id}`}
+                        href={`${listHref}&id=${b.id}`}
                         className="inline-flex items-center gap-1 font-bold text-amberforge-400 hover:underline"
                       >
                         상세 <ArrowRight size={13} />

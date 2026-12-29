@@ -87,3 +87,12 @@ test("battle selection follows page links and direct jumps within one result set
   await expect(results.getByText("0 / 5 선택")).toBeVisible();
   await expect(boxes.first()).not.toBeChecked();
 });
+
+test("partial battle report identifies missing IDs and restores the filtered list", async ({page}) => {
+  await page.goto("/battles?region=asia&guild=Bonjour&page=2&sort=totalfame&ids=541888473,999999999999");
+  await expect(page.getByRole("alert").filter({hasText:"999999999999"})).toBeVisible();
+  const back = page.getByRole("link", {name:"← 전투 목록"});
+  await expect(back).toHaveAttribute("href", /guild=Bonjour.*page=2/);
+  const total = (await page.locator('select[aria-label="조합 분석 대상"] option[value="all"]').first().innerText()).match(/\d+/)![0];
+  await expect(page.locator(".battle-report").first()).toContainText("참가 " + total + "명");
+});

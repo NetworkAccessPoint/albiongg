@@ -75,7 +75,10 @@ export default async function Battles({
   const page = z.coerce.number().int().positive().safe().catch(1).parse(sp.page);
   const asOf = z.coerce.number().int().positive().safe().catch(0).parse(sp.asOf);
   const targetIds = parseBattleIds(ids ?? id);
-  const hasBattleSelection = targetIds.length > 0;
+  const invalidIds = Boolean(ids ?? id) && (!targetIds.length ||
+    (ids ?? id ?? "").trim().split(/[,\s]+/).some(n => !/^\d+$/.test(n) || !Number.isSafeInteger(+n) || +n < 1) ||
+    new Set((ids ?? id ?? "").trim().split(/[,\s]+/)).size > 5);
+  const hasBattleSelection = targetIds.length > 0 && !invalidIds;
   const isMulti = targetIds.length > 1;
 
   type CachedBattle = {
@@ -89,7 +92,8 @@ export default async function Battles({
   ): Promise<CachedBattle | null> {
     const cacheKey = `battle:${r}:${battleId}:v3`;
     const hit = await getDbCache<CachedBattle>(cacheKey);
-    if (hit?.payload?.summary) return hit.payload;
+    if (hit?.payload?.summary && (hit.payload.events.length >= hit.payload.summary.totalKills ||
+      Date.now() - hit.updatedAt.getTime() < 60000)) return hit.payload;
 
     const fetchedSummary = await battleSummary(r, battleId).catch(() => null);
     if (!fetchedSummary) return null;
@@ -102,6 +106,9 @@ export default async function Battles({
       summary: fetchedSummary,
       events: fetchedEvents,
     };
+    if (hit?.payload?.events) {
+      bundle.events = uniqueEvents([...hit.payload.events, ...fetchedEvents]);
+    }
     await setDbCache(cacheKey, "battle", bundle, 7 * 24 * 60 * 60 * 1000);
     return bundle;
   }
@@ -115,6 +122,7 @@ export default async function Battles({
       : Promise.resolve(null),
   ]);
 
+  const missed = targetIds.filter((_, i) => !bundles[i]);
   const validBundles = bundles.filter((b): b is CachedBattle => b !== null);
 
   // Merge summaries & events for single or multi-battle
@@ -334,8 +342,8 @@ export default async function Battles({
         </div>
       )}
 
-      {!parsed.success ? (
-        <p role="alert">서버와 숫자로 된 전투 ID를 확인하세요.</p>
+      {!parsed.success || invalidIds ? (
+        <p role="alert">서버와 전투 ID를 확인하세요. 양의 정수로 최대 5개까지 입력할 수 있습니다.</p>
       ) : hasBattleSelection && !mergedSummary ? (
         <p role="alert">
           전투 #{targetIds.join(", #")}을 불러오지 못했습니다. 서버와 전투 ID를
@@ -366,6 +374,7 @@ export default async function Battles({
           <BattleListTable
             key={JSON.stringify(query)}
             selectionScope={JSON.stringify(query)}
+            listHref={filterHref({ page: result.page, asOf: result.asOf })}
             title={`${regions[region]} 서버 ${range === "week" ? "최근 7일" : "최근 24시간"} 전투 (${minPlayers > 0 ? `${minPlayers}명+ · ` : ""}${sort === "recent" ? "최신순" : "명성순"})`}
             guild={guild}
             items={result.items}
@@ -388,7 +397,7 @@ export default async function Battles({
               <h2 className="text-xl font-extrabold text-slate-50">
                 {regions[region]} ·{" "}
                 {isMulti
-                  ? `멀티 배틀 통합 리포트 (${mergedSummary.ids.length}건: #${mergedSummary.ids.join(", #")})`
+                  ? `전투 합산 분석 (${mergedSummary.ids.length}건: #${mergedSummary.ids.join(", #")})`
                   : `전투 #${mergedSummary.id}`}
               </h2>
               <p className="mt-1 text-xs text-slate-300 tabular-nums">
@@ -397,7 +406,7 @@ export default async function Battles({
                 })}{" "}
                 KST · 참가{" "}
                 <strong className="text-sky-300">
-                  {mergedSummary.roster.length}명
+                  {analytics.players.length}명
                 </strong>{" "}
                 ·{" "}
                 <strong className="text-crimson-400">
@@ -410,7 +419,7 @@ export default async function Battles({
             </div>
             <div className="flex items-center gap-2">
               <Link
-                href={`/battles?region=${region}`}
+                href={filterHref({ page, asOf }) + "#battle-results"}
                 className="rounded-lg border border-obsidian-700 bg-obsidian-900 px-3 py-1.5 text-xs text-slate-300 hover:border-amberforge-400"
               >
                 ← 전투 목록
@@ -421,6 +430,23 @@ export default async function Battles({
             </div>
           </div>
 
+          {missed.length > 0 && <p role="alert" className="text-sm text-amberforge-300">
+            {targetIds.length}개 중 {validBundles.length}개만 분석했습니다. 조회 실패 {missed.map(n => "#" + n).join(", ")}{" "}
+            <a className="underline" href={filterHref({ page, asOf, ids: targetIds.join(",") })}>다시 시도</a>
+          </p>}
+          <p className="text-xs text-slate-400">
+            공식 명단 {mergedSummary.roster.length}명 · 교전 기록에서 추가 확인 {analytics.players.length - mergedSummary.roster.length}명 ·
+            킬 기록 {mergedEvents.length}/{mergedSummary.totalKills}건
+            {mergedSummary.totalKills > 0 && ` (${Math.min(100, Math.floor(100 * mergedEvents.length / mergedSummary.totalKills))}%)`}
+            {mergedEvents.length < mergedSummary.totalKills && " · 일부 기록 누락으로 세부 통계가 달라질 수 있습니다."}
+          </p>
+          {isMulti && <details className="text-sm">
+            <summary className="cursor-pointer text-amberforge-300">전투별 시각과 킬 기여도</summary>
+            {validBundles.map(({summary, events}) => <p key={summary.id} className="mt-2">
+              #{summary.id} · {new Date(summary.startTime).toLocaleString("ko-KR", {timeZone:"Asia/Seoul"})} KST · {summary.totalKills}킬
+              ({Math.round(summary.totalKills * 100 / Math.max(1, mergedSummary?.totalKills ?? 0))}%) · 기록 {events.length}건
+            </p>)}
+          </details>}
           <nav
             aria-label="전투 분석 바로가기"
             className="battle-jumps sticky z-20 grid grid-cols-4 rounded-lg border border-amberforge-400/30 bg-obsidian-950 shadow-lg sm:grid-cols-8"

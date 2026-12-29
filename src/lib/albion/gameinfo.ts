@@ -274,17 +274,13 @@ export async function battleEvents(
 
     let stop = false;
     for (const page of pages) {
-      if (!page) {
-        stop = true;
-        break;
-      }
+      if (!page) continue;
       const before = collected.size;
       for (const item of page) {
         if (item.BattleId === battleId) collected.set(item.EventId, item);
       }
       if (
-        page.length < pageSize ||
-        before === collected.size ||
+        (totalKills === undefined && (page.length < pageSize || before === collected.size)) ||
         (totalKills !== undefined && collected.size >= totalKills)
       ) {
         stop = true;
