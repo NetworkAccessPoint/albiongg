@@ -207,10 +207,10 @@ export async function getGoldHistory(
 ): Promise<GoldPricePoint[]> {
   const cached = goldCache.get(region);
   if (cached && Date.now() - cached.fetchedAt < GOLD_CACHE_TTL_MS) {
-    return cached.points;
+    return cached.points.slice(-count);
   }
 
-  const url = `https://${AODP_HOSTS[region]}/api/v2/stats/gold.json?count=${Math.min(168, Math.max(10, count))}`;
+  const url = `https://${AODP_HOSTS[region]}/api/v2/stats/gold.json?count=168`;
   const res = await fetch(url, {
     headers: {
       "Accept-Encoding": "gzip, deflate",
@@ -220,10 +220,10 @@ export async function getGoldHistory(
     cache: "no-store",
   });
   if (!res.ok) {
-    return cached?.points ?? [];
+    return [];
   }
   const raw = (await res.json()) as unknown;
-  if (!Array.isArray(raw)) return cached?.points ?? [];
+  if (!Array.isArray(raw)) return [];
   const points: GoldPricePoint[] = [];
   for (const row of raw) {
     const parsed = z
@@ -240,5 +240,5 @@ export async function getGoldHistory(
   }
   points.sort((a, b) => Date.parse(a.timestamp) - Date.parse(b.timestamp));
   goldCache.set(region, { fetchedAt: Date.now(), points });
-  return points;
+  return points.slice(-count);
 }

@@ -153,19 +153,32 @@ interface GoldTrade {
 
 const PORTFOLIO_STORAGE_KEY = "albiongg_gold_portfolio_v1";
 
-function GoldPortfolio({ currentGoldPrice }: { currentGoldPrice: number }) {
-  const [trades, setTrades] = useState<GoldTrade[]>(() => {
-    if (typeof window === "undefined") return [];
-    try {
-      const raw = window.localStorage.getItem(PORTFOLIO_STORAGE_KEY);
-      if (!raw) return [];
-      const parsed = JSON.parse(raw);
-      return Array.isArray(parsed) ? (parsed as GoldTrade[]) : [];
-    } catch {
-      return [];
-    }
-  });
+function readLedger(key: string): GoldTrade[] {
+  try {
+    const value = JSON.parse(window.localStorage.getItem(key) ?? "[]");
+    return Array.isArray(value) ? value : [];
+  } catch { return []; }
+}
 
+function position(trades: GoldTrade[]) {
+  let heldGold = 0, avgBuyPrice = 0;
+  for (const t of [...trades].reverse()) {
+    if (t.type === "buy") {
+      avgBuyPrice = (heldGold * avgBuyPrice + t.amount * t.unitPrice) / (heldGold + t.amount);
+      heldGold += t.amount;
+    } else {
+      if (t.amount > heldGold) return null;
+      heldGold -= t.amount;
+      if (!heldGold) avgBuyPrice = 0;
+    }
+  }
+  return { heldGold, avgBuyPrice };
+}
+
+function GoldPortfolio({ currentGoldPrice, region }: { currentGoldPrice: number; region: AlbionRegion }) {
+  const key = PORTFOLIO_STORAGE_KEY + ":" + region;
+  const [trades, setTrades] = useState(() => readLedger(key));
+  const [legacy] = useState(() => readLedger(PORTFOLIO_STORAGE_KEY));
   const [type, setType] = useState<"buy" | "sell">("buy");
   const [amount, setAmount] = useState(1000);
   const [customPrice, setUnitPrice] = useState<number>();
@@ -174,53 +187,29 @@ function GoldPortfolio({ currentGoldPrice }: { currentGoldPrice: number }) {
   const [ioNotice, setIoNotice] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
-  useEffect(() => {
-    try {
-      window.localStorage.setItem(
-        PORTFOLIO_STORAGE_KEY,
-        JSON.stringify(trades),
-      );
-    } catch {
-      // Ignore storage quota errors
+  function save(next: GoldTrade[], message: string | null = null) {
+    if (!position(next)) {
+      setIoNotice("보유 수량을 초과하는 매도가 있습니다. 거래 순서와 수량을 확인하세요.");
+      return false;
     }
-  }, [trades]);
+    try {
+      window.localStorage.setItem(key, JSON.stringify(next));
+      setTrades(next);
+      setIoNotice(message);
+      return true;
+    } catch {
+      setIoNotice("브라우저에 저장하지 못했습니다. 저장 공간과 권한을 확인하세요.");
+      return false;
+    }
+  }
 
   const summary = useMemo(() => {
-    let heldGold = 0;
-    let totalBuyGold = 0;
-    let totalBuySilver = 0;
-    let realizedSilver = 0;
-
-    for (const t of trades) {
-      if (t.type === "buy") {
-        heldGold += t.amount;
-        totalBuyGold += t.amount;
-        totalBuySilver += t.amount * t.unitPrice;
-      } else {
-        heldGold -= t.amount;
-        realizedSilver += t.amount * t.unitPrice;
-      }
-    }
-
-    const avgBuyPrice = totalBuyGold > 0 ? totalBuySilver / totalBuyGold : 0;
-    const netHeld = Math.max(0, heldGold);
-    const currentValue = netHeld * currentGoldPrice;
-    const costBasisHeld = netHeld * avgBuyPrice;
-    const unrealizedPnl =
-      currentGoldPrice > 0 ? currentValue - costBasisHeld : 0;
-    const unrealizedPct =
-      costBasisHeld > 0 ? (unrealizedPnl / costBasisHeld) * 100 : 0;
-
-    return {
-      heldGold,
-      netHeld,
-      avgBuyPrice,
-      currentValue,
-      costBasisHeld,
-      unrealizedPnl,
-      unrealizedPct,
-      realizedSilver,
-    };
+    const { heldGold, avgBuyPrice } = position(trades) ?? { heldGold: 0, avgBuyPrice: 0 };
+    const currentValue = heldGold * currentGoldPrice;
+    const cost = heldGold * avgBuyPrice;
+    const unrealizedPnl = currentValue - cost;
+    return { heldGold, avgBuyPrice, currentValue, unrealizedPnl,
+      unrealizedPct: cost ? unrealizedPnl / cost * 100 : 0 };
   }, [trades, currentGoldPrice]);
 
   function handleAddTrade(e: React.FormEvent) {
@@ -228,14 +217,13 @@ function GoldPortfolio({ currentGoldPrice }: { currentGoldPrice: number }) {
     if (amount <= 0 || unitPrice <= 0) return;
     const next: GoldTrade = {
       id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-      date: new Date().toISOString().slice(0, 10),
+      date: new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10),
       type,
       amount: Math.floor(amount),
       unitPrice: Math.floor(unitPrice),
       memo: memo.trim(),
     };
-    setTrades((prev) => [next, ...prev]);
-    setMemo("");
+    if (save([next, ...trades])) setMemo("");
   }
 
   function handleExport() {
@@ -245,7 +233,7 @@ function GoldPortfolio({ currentGoldPrice }: { currentGoldPrice: number }) {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `albiongg-gold-portfolio-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `albiongg-gold-portfolio-${region}-${new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
     setIoNotice("포트폴리오 JSON 파일을 내보냈습니다.");
@@ -267,11 +255,16 @@ function GoldPortfolio({ currentGoldPrice }: { currentGoldPrice: number }) {
             x &&
             typeof x.id === "string" &&
             (x.type === "buy" || x.type === "sell") &&
-            typeof x.amount === "number" &&
-            typeof x.unitPrice === "number",
+            typeof x.date === "string" && typeof x.memo === "string" &&
+            Number.isSafeInteger(x.amount) && x.amount > 0 &&
+            Number.isSafeInteger(x.unitPrice) && x.unitPrice > 0,
         );
-        setTrades(valid);
-        setIoNotice(`${valid.length}건의 골드 거래 기록을 불러왔습니다.`);
+        if (!valid.length || valid.length !== parsed.length || new Set(valid.map(t => t.id)).size !== valid.length) {
+          setIoNotice("잘못되거나 중복된 거래가 있어 기존 내역을 유지합니다.");
+          return;
+        }
+        if (trades.length && !window.confirm("선택한 서버의 거래 내역을 파일 내용으로 교체할까요?")) return;
+        save(valid, `${valid.length}건의 골드 거래 기록을 불러왔습니다.`);
       } catch {
         setIoNotice("JSON 파일을 읽는 데 실패했습니다.");
       }
@@ -322,6 +315,10 @@ function GoldPortfolio({ currentGoldPrice }: { currentGoldPrice: number }) {
         </div>
       </div>
 
+      {!trades.length && legacy.length > 0 && <button type="button" className="text-sm text-amberforge-300"
+        onClick={() => save(legacy, "이전 기록을 복사했습니다. 서버가 다른 거래는 확인해 주세요.")}>
+        서버 구분이 없는 이전 기록 {legacy.length}건을 이 서버에 복사
+      </button>}
       {ioNotice && (
         <p className="rounded-lg border border-amberforge-500/30 bg-amberforge-500/10 px-3 py-2 text-xs text-amberforge-300">
           {ioNotice}
@@ -337,7 +334,7 @@ function GoldPortfolio({ currentGoldPrice }: { currentGoldPrice: number }) {
           </p>
         </div>
         <div className="rounded-xl border border-obsidian-700 bg-obsidian-950 p-3.5">
-          <p className="text-[11px] text-slate-400">평균 매수 단가</p>
+          <p className="text-[11px] text-slate-400">보유 평균 단가</p>
           <p className="mt-1 text-xl font-extrabold text-slate-100 tabular-nums">
             {summary.avgBuyPrice > 0
               ? `${Math.round(summary.avgBuyPrice).toLocaleString("ko-KR")} 실버`
@@ -359,11 +356,11 @@ function GoldPortfolio({ currentGoldPrice }: { currentGoldPrice: number }) {
               summary.unrealizedPnl >= 0 ? "text-jade-400" : "text-crimson-400"
             }`}
           >
-            {currentGoldPrice > 0 && summary.netHeld > 0
+            {currentGoldPrice > 0 && summary.heldGold > 0
               ? `${summary.unrealizedPnl >= 0 ? "+" : ""}${Math.round(summary.unrealizedPnl).toLocaleString("ko-KR")}`
               : "—"}
           </p>
-          {currentGoldPrice > 0 && summary.netHeld > 0 && (
+          {currentGoldPrice > 0 && summary.heldGold > 0 && (
             <p
               className={`text-[11px] font-semibold tabular-nums ${
                 summary.unrealizedPct >= 0
@@ -460,7 +457,7 @@ function GoldPortfolio({ currentGoldPrice }: { currentGoldPrice: number }) {
           <table className="w-full text-left text-xs">
             <thead>
               <tr className="border-b border-obsidian-700 text-slate-400">
-                <th className="py-2 pr-3">날짜</th>
+                <th className="py-2 pr-3">날짜 (KST)</th>
                 <th className="py-2 pr-3">구분</th>
                 <th className="py-2 pr-3 text-right">수량</th>
                 <th className="py-2 pr-3 text-right">단가</th>
@@ -501,7 +498,7 @@ function GoldPortfolio({ currentGoldPrice }: { currentGoldPrice: number }) {
                       type="button"
                       aria-label="거래 삭제"
                       onClick={() =>
-                        setTrades((prev) => prev.filter((x) => x.id !== t.id))
+                        save(trades.filter(x => x.id !== t.id))
                       }
                       className="rounded p-1 text-slate-500 hover:bg-obsidian-800 hover:text-crimson-400"
                     >
@@ -835,7 +832,7 @@ export function MarketExplorer({
                   <GoldChart points={gold} />
                 )}
               </section>
-              <GoldPortfolio currentGoldPrice={gold?.at(-1)?.price ?? 0} />
+              <GoldPortfolio key={region} region={region} currentGoldPrice={gold?.at(-1)?.price ?? 0} />
             </div>
           )}
         </div>

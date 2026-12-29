@@ -76,3 +76,28 @@ test("gold loads on demand and reports a server error without showing stale pric
   await expect(page.locator("main").getByRole("alert")).toBeVisible();
   expect(requests[2]).toContain("region=asia");
 });
+
+test("gold balances use remaining cost and separate server ledgers", async ({ page }) => {
+  await page.route("**/api/market/gold?*", route => route.fulfill({json:{ok:true,data:{points:
+    [390,400].map((price,i)=>({price,timestamp:new Date(2026,0,1,i).toISOString()}))}}}));
+  await page.goto("/market");
+  const click = (name: string) => page.getByRole("button",{name,exact:true}).click();
+  await click("골드 · 포트폴리오");
+  const book = page.locator("#portfolio");
+  for(const [side, price] of [["매수","100"],["매도","120"],["매수","300"]]) {
+    await click(side);
+    await page.getByLabel("골드 수량").fill("100");
+    await page.getByLabel("1골드당 실버 단가").fill(price);
+    await click("거래 추가");
+  }
+  await expect(book).toContainText("+10,000");
+  await expect(book).toContainText("+33.33%");
+  await click("매도");
+  await page.getByLabel("골드 수량").fill("101");
+  await click("거래 추가");
+  await expect(book).toContainText("보유 수량");
+  await click("유럽");
+  await expect(book.locator("tbody tr")).toHaveCount(0);
+  await click("아시아");
+  await expect(book.locator("tbody tr")).toHaveCount(3);
+});
