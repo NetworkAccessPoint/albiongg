@@ -18,14 +18,15 @@ export async function pruneBattles(region: AlbionRegion) {
 export async function collectRegion(
   region: AlbionRegion,
   backfill = false,
-  delayMs = 500,
+  delayMs = 2000,
   endOffset = maxOffset,
+  startOffset = 0,
 ) {
   const cutoff = Date.now() - week;
   let inserted = 0;
   const pending = [];
-  for (let offset = 0; offset < endOffset; offset += pageSize) {
-    if (offset && delayMs) await wait(delayMs);
+  for (let offset = startOffset; offset < endOffset; offset += pageSize) {
+    if ((offset || backfill) && delayMs) await wait(delayMs);
     const url = `https://${HOSTS[region]}.albiononline.com/api/gameinfo/battles?sort=recent&limit=${pageSize}&offset=${offset}`;
     const res = await fetch(url, { signal: AbortSignal.timeout(10000), redirect: "error" });
     if (!res.ok) throw new Error(`Killboard HTTP ${res.status} at offset ${offset}`);
@@ -65,4 +66,14 @@ export async function collectRegion(
     })).count;
   }
   return inserted;
+}
+
+// Revisit one page at the boundary as new battles shift upstream offsets.
+// The upstream ceiling applies only to backfill, never to stored list queries.
+export async function backfillRegion(region: AlbionRegion, delayMs = 3000) {
+  const count = await prisma.battleSummary.count({ where: { region } });
+  if (count >= maxOffset) return 0;
+  const start = Math.max(0, Math.floor((count - 1) / pageSize) * pageSize);
+  const end = Math.min(maxOffset, start + 3 * pageSize);
+  return collectRegion(region, true, delayMs, end, start);
 }

@@ -1,23 +1,35 @@
 import { prisma } from "../src/lib/db";
-import { collectRegion, pruneBattles } from "../src/lib/albion/battle-collector";
+import { backfillRegion, collectRegion, pruneBattles } from "../src/lib/albion/battle-collector";
+import type { AlbionRegion } from "../src/lib/albion/types";
 
 async function main() {
-  const mode = process.argv[2];
+  const ready: AlbionRegion[] = [];
   for (const region of ["asia", "europe", "americas"] as const) {
     try {
       const expired = await pruneBattles(region);
-      const count = mode === "--seed"
-        ? await collectRegion(region, true, 500, 500)
-        : await collectRegion(region, mode === "--backfill");
+      const seeded = await prisma.battleSummary.findFirst({ where: { region }, select: { battleId: true } });
+      const count = seeded ? await collectRegion(region) : 0;
       console.log(region, "inserted", count, "expired", expired);
+      ready.push(region);
     } catch (error) {
-      console.error(region, error instanceof Error ? error.message : "collection failed");
-      process.exitCode = 1;
+      report(region, error);
+    }
+  }
+
+  // Prioritize recent battles on all servers before spending requests on history.
+  for (const region of ready) {
+    try {
+      console.log(region, "history", await backfillRegion(region));
+    } catch (error) {
+      report(region, error);
+      if (error instanceof Error && error.message.includes("HTTP 429")) break;
     }
   }
 }
 
-main().catch(error => {
-  console.error(error);
+function report(region: string, error: unknown) {
+  console.error(region, error instanceof Error ? error.message : "collection failed");
   process.exitCode = 1;
-}).finally(() => prisma.$disconnect());
+}
+
+main().catch(error => report("collector", error)).finally(() => prisma.$disconnect());

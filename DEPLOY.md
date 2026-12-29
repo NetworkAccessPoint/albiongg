@@ -62,12 +62,13 @@ Apply migrations before switching to the new app. Run the following inside the
 app image with its production database connection. Use a one-off Compose run
 for initial seeding before switching the web container.
 
-- `node_modules/.bin/tsx scripts/collect-battles.ts --seed` primes ten pages per region.
+- `node_modules/.bin/tsx scripts/collect-battles.ts` primes three pages per empty region.
 - Install both files from `ops/` in `/etc/systemd/system/` after adjusting the
   service account and working directory for the host. Reload systemd and
   enable `albiongg-battles.timer` with `--now`. Check the journal for
   `albiongg-battles.service`. The timer runs every five minutes.
-- Run `node_modules/.bin/tsx scripts/collect-battles.ts --backfill` once to
-  walk older pages. This is safe to repeat while the timer runs. The API
-  currently rejects offsets of 10,000 or greater, so full seven-day coverage
-  accumulates over time. Only seven days of summaries are retained.
+- The same timer gradually loads up to three historical pages per region
+  after refreshing recent records. There is a three-second pause before
+  each history request. A 429 stops history work until the next tick.
+  The upstream offset ceiling limits initial coverage to about 10,000
+  records per region. New summaries continue to accumulate for seven days.

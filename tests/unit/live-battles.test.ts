@@ -60,3 +60,20 @@ it("keeps the last successful overlap when a later page fails", async () => {
   expect(await collectRegion(region, true, 0, 50)).toBe(50);
   expect(await collectRegion(region, true, 0, 50)).toBe(0);
 });
+
+it("paces history in small batches and resumes after throttling", async () => {
+  const { backfillRegion } = await import("@/lib/albion/battle-collector");
+  const offsets: number[] = [];
+  const upstream = async (url: string) => {
+    const offset = Number(new URL(url).searchParams.get("offset"));
+    offsets.push(offset);
+    return Response.json(Array.from({ length: 50 }, (_, i) => battle(offset + i + 1, 1)));
+  };
+  vi.stubGlobal("fetch", upstream);
+  expect(await backfillRegion(region, 0)).toBe(150);
+  vi.stubGlobal("fetch", async () => new Response(null, { status: 429 }));
+  await expect(backfillRegion(region, 0)).rejects.toThrow("429");
+  vi.stubGlobal("fetch", upstream);
+  expect(await backfillRegion(region, 0)).toBe(100);
+  expect(offsets).toEqual([0, 50, 100, 100, 150, 200]);
+});
