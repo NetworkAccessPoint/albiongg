@@ -96,3 +96,25 @@ test("partial battle report identifies missing IDs and restores the filtered lis
   const total = (await page.locator('select[aria-label="조합 분석 대상"] option[value="all"]').first().innerText()).match(/\d+/)![0];
   await expect(page.locator(".battle-report").first()).toContainText("참가 " + total + "명");
 });
+
+test("playstyle report keeps evidence on retry failure and supports manual copy", async ({ page }) => {
+  test.skip(!process.env.TEST_CHARACTER, "Requires a public Asia character");
+  await page.addInitScript(() => Object.defineProperty(navigator, "clipboard", { value: undefined }));
+  let attempts = 0;
+  await page.route("**/api/characters/ai-analyze", route => route.fulfill({
+    json: { ok: true, data: {
+      model: attempts++ ? "summary" : "test",
+      cachedAt: "2026-12-29T12:00:00.000Z",
+      report: { title: "분석 검증", summary: "관측 기록 요약", limits: "표본 한정",
+        insights: [{ topic: "장비", evidence: "equipment", observation: "배틀액스 8회" }] },
+    } },
+  }));
+  await page.goto("/characters/asia/" + encodeURIComponent(process.env.TEST_CHARACTER!) + "#analysis");
+  await page.getByRole("button", { name: /^(AI 분석 시작|다시 분석)$/ }).click();
+  await expect(page.getByRole("heading", { name: "분석 검증" })).toBeVisible();
+  await expect(page.getByText(/분석 시각.*한국 시간/)).toBeVisible();
+  await page.getByRole("button", { name: "다시 분석" }).click();
+  await expect(page.getByText(/기존 분석을 유지합니다/)).toBeVisible();
+  await page.getByRole("button", { name: "분석 결과 복사" }).click();
+  await expect(page.getByLabel("직접 복사할 분석 결과")).toHaveValue(/배틀액스 8회/);
+});

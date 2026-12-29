@@ -40,7 +40,7 @@ sh deploy.sh https
 docker compose --env-file .env.production.local -f compose.prod.yml --profile https ps
 ```
 
-## AI 빌드 코치 실제 API 연결
+## 캐릭터 플레이 성향 분석 API 연결
 
 기본값은 외부 API 키 없이 동작하는 `AI_COACH_PROVIDER=fake` 모드입니다. 실제 LLM(OpenGateway, DeepSeek 등 OpenAI 호환 `/chat/completions` API)을 연결하려면 서버의 `.env.production.local`에 아래 항목을 추가한 뒤 `sh deploy.sh local`(또는 `https`)을 다시 실행합니다. API 키는 절대 Git에 커밋하거나 클라이언트에 노출하지 마세요.
 
@@ -52,7 +52,7 @@ DEEPSEEK_MODEL=openai/gpt-5-mini
 ```
 
 - OpenGateway를 사용할 때는 `DEEPSEEK_MODEL`에 `openai/gpt-5-mini`, `deepseek/deepseek-chat` 같은 제작사 접두사 포함 모델 ID를 지정하세요.
-- 로그인과 사용자별 저장 데이터 격리가 아직 없으므로 민감한 개인정보를 코치 입력에 넣지 마세요.
+- 분석 요청은 공개 전적의 요약 통계와 누락 항목만 외부 모델에 전달합니다. 모델 연결 실패 시 공개 기록 요약을 제공합니다.
 
 
 

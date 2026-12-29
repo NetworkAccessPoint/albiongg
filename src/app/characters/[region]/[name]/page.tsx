@@ -207,7 +207,7 @@ export default async function CharacterProfilePage({
             {snapshot.combatSummary.zvzKills}
           </p>
           <p className="mt-1 text-xs text-slate-400">
-            평균 파티 {snapshot.combatSummary.avgPartySize ?? "미확인"}명 (
+            평균 파티 {snapshot.combatSummary.avgPartySize === null ? "미확인" : snapshot.combatSummary.avgPartySize + "명"} (
             {analysis.activitySignals.partyBandKo})
           </p>
         </div>
@@ -270,6 +270,7 @@ export default async function CharacterProfilePage({
               ?.topDiedToWeapons as Array<{ weapon: string; count: number }>) ??
             []
           }
+          initialGeneratedAt={cachedAi?.updatedAt.toISOString() ?? null}
           initialReport={cachedAi?.payload.report ?? null}
           initialModel={cachedAi?.payload.model ?? null}
           fixture={character.isFixture}

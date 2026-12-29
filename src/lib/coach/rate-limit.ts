@@ -5,6 +5,7 @@ interface RateBucket {
 }
 
 const buckets = new Map<string, RateBucket>();
+let nextSweep = 0;
 
 export interface RateLimitResult {
   allowed: boolean;
@@ -17,6 +18,12 @@ export function checkCoachRateLimit(clientKey: string): RateLimitResult {
   const now = Date.now();
   const windowStart = now - env.COACH_RATE_LIMIT_WINDOW_MS;
 
+  if (now >= nextSweep) {
+    for (const [key, entry] of buckets) {
+      if (entry.timestamps[entry.timestamps.length - 1] <= windowStart) buckets.delete(key);
+    }
+    nextSweep = now + env.COACH_RATE_LIMIT_WINDOW_MS;
+  }
   const bucket = buckets.get(clientKey) ?? { timestamps: [] };
   bucket.timestamps = bucket.timestamps.filter((ts) => ts > windowStart);
 
@@ -44,20 +51,6 @@ export function checkCoachRateLimit(clientKey: string): RateLimitResult {
       env.COACH_RATE_LIMIT_MAX_REQUESTS - bucket.timestamps.length,
     ),
     retryAfterSeconds: 0,
-  };
-}
-
-export function checkRequestBodySize(rawBody: string): {
-  allowed: boolean;
-  byteLength: number;
-  maxBytes: number;
-} {
-  const env = getServerEnv();
-  const byteLength = Buffer.byteLength(rawBody, "utf8");
-  return {
-    allowed: byteLength <= env.COACH_MAX_REQUEST_BYTES,
-    byteLength,
-    maxBytes: env.COACH_MAX_REQUEST_BYTES,
   };
 }
 

@@ -41,6 +41,7 @@ export function CharacterAiReport({
   topKilledWeapons,
   topDiedToWeapons,
   initialReport = null,
+  initialGeneratedAt = null,
   initialModel = null,
 }: {
   region: AlbionRegion;
@@ -52,10 +53,15 @@ export function CharacterAiReport({
   topKilledWeapons: WeaponCount[];
   topDiedToWeapons: WeaponCount[];
   initialReport?: AiCharacterReport | null;
+  initialGeneratedAt?: string | null;
   initialModel?: string | null;
 }) {
   const [report, setReport] = useState<AiCharacterReport | null>(initialReport);
   const [model, setModel] = useState<string | null>(initialModel);
+  const [generatedAt, setGeneratedAt] = useState(initialGeneratedAt);
+  const [copyState, setCopyState] = useState<"idle" | "copied" | "manual">("idle");
+  const summary = report ? [report.title, report.summary,
+    ...report.insights.map(item => item.observation), report.limits].join("\n") : "";
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   async function runAiAnalysis(force = false) {
@@ -69,12 +75,18 @@ export function CharacterAiReport({
       });
       const json = (await res.json()) as {
         ok: boolean;
-        data?: { report: AiCharacterReport; model: string };
+        data?: { report: AiCharacterReport; model: string; cachedAt?: string };
         error?: { message: string };
       };
       if (!res.ok || !json.ok || !json.data) {
         setError(json.error?.message ?? "AI 심층 분석을 불러오지 못했습니다.");
       } else {
+        if (report && model !== "summary" && json.data.model === "summary") {
+          setError("새 분석을 생성하지 못해 기존 분석을 유지합니다.");
+          return;
+        }
+        setGeneratedAt(json.data.cachedAt ?? null);
+        setCopyState("idle");
         setReport(json.data.report);
         setModel(json.data.model);
       }
@@ -222,6 +234,9 @@ export function CharacterAiReport({
         {error && <p role="alert">{error}</p>}
         {report && <div aria-live="polite" className="space-y-3 text-sm">
           <h3 className="font-bold text-amberforge-300">{report.title}</h3>
+          {generatedAt && <p className="text-xs text-slate-400">
+            분석 시각 {new Date(generatedAt).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" })} (한국 시간) · 최대 24시간 보관
+          </p>}
           <p>{report.summary}</p>
           <div className="grid gap-3 sm:grid-cols-2">
             {report.insights.map((item, i) => (
@@ -232,6 +247,17 @@ export function CharacterAiReport({
             ))}
           </div>
           <p className="text-xs text-slate-400">{report.limits}</p>
+          <button type="button" className="min-h-10 text-amberforge-300" onClick={async () => {
+            try {
+              await navigator.clipboard.writeText(summary);
+              setCopyState("copied");
+            } catch {
+              setCopyState("manual");
+            }
+          }}>{copyState === "copied" ? "복사 완료" : "분석 결과 복사"}</button>
+          {copyState === "manual" && <textarea readOnly aria-label="직접 복사할 분석 결과"
+            rows={6} value={summary} onFocus={e => e.target.select()}
+            className="w-full rounded bg-obsidian-950 p-3 text-sm" />}
         </div>}
       </section>
     </div>

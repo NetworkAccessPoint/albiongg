@@ -17,9 +17,9 @@ const mobileBanner = getImageProps({
 }).props.src;
 
 export const metadata: Metadata = {
-  title: "AlbionGG — 알비온 온라인 캐릭터 인텔리전스 & AI 빌드 코치",
+  title: "AlbionGG — 알비온 온라인 전적 · 캐릭터 분석 · 빌드",
   description:
-    "공개 캐릭터 스냅샷 기반 플레이스타일 분석과 AI 플레이 성향 분석, 빌드와 시세 정보",
+    "공개 전적 기반 AI 플레이 성향 분석, 길드 전투, 빌드, 경제 계산기와 월드맵",
 };
 
 export default function RootLayout({

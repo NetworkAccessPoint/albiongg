@@ -54,7 +54,24 @@ export async function POST(request: Request) {
 
   let body: unknown;
   try {
-    body = await request.json();
+    const reader = request.body?.getReader();
+    const chunks: Uint8Array[] = [];
+    const limit = getServerEnv().COACH_MAX_REQUEST_BYTES;
+    let bytes = 0;
+    while (reader) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      bytes += value.byteLength;
+      if (bytes > limit) {
+        void reader.cancel().catch(() => {});
+        return NextResponse.json(
+          { ok: false, error: { message: "요청 크기가 너무 큽니다." } },
+          { status: 413 },
+        );
+      }
+      chunks.push(value);
+    }
+    body = JSON.parse(Buffer.concat(chunks).toString("utf8"));
   } catch {
     return NextResponse.json(
       { ok: false, error: { message: "잘못된 JSON 요청입니다." } },
@@ -137,7 +154,7 @@ evidence에는 근거가 되는 facts의 키 combat, equipment, activity, econom
     let parsedReport: AiCharacterReport | null = null;
     let lastErr: unknown = null;
 
-    for (let attempt = 0; attempt < 2; attempt++) {
+    for (let attempt = 0; attempt <= env.AI_MAX_RETRIES; attempt++) {
       try {
         const res = await fetch(endpoint, {
           method: "POST",
@@ -159,10 +176,11 @@ evidence에는 근거가 되는 facts의 키 combat, equipment, activity, econom
               },
             ],
           }),
-          signal: AbortSignal.timeout(55000),
+          signal: AbortSignal.timeout(env.AI_REQUEST_TIMEOUT_MS),
         });
 
         if (!res.ok) {
+          if (res.status < 500) return fallback();
           throw new Error(`LLM HTTP ${res.status}`);
         }
 
