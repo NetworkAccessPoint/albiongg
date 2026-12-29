@@ -62,6 +62,11 @@ function DailyReport({ region }: { region: ServerKey }) {
     );
   return (
     <div className="grid gap-3 text-sm sm:grid-cols-2" aria-live="polite">
+      <p className="text-xs text-slate-400 sm:col-span-2">
+        {servers[region].label} · 다음 갱신 기준 {new Date(data.expires).toLocaleString("ko-KR", {
+          timeZone: "Asia/Seoul", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false,
+        })} (한국 시간)
+      </p>
       {(
         [
           ["제작·제련", data.production, "text-amberforge-300"],
@@ -88,8 +93,8 @@ function DailyReport({ region }: { region: ServerKey }) {
   );
 }
 
-export function TodayBonuses() {
-  const [region, setRegion] = useState<ServerKey>("asia");
+export function TodayBonuses({ initialRegion }: { initialRegion: ServerKey }) {
+  const [region, setRegion] = useState<ServerKey>(initialRegion);
   return (
     <section
       id="today"

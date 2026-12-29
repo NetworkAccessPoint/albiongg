@@ -1,6 +1,6 @@
 "use client";
 
-import { servers, type ServerKey } from "@/lib/albion/bonus-servers";
+import { servers, sourceUrl, type ServerKey } from "@/lib/albion/bonus-servers";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Calendar, Clock, Flame, Hammer, Pickaxe, Search } from "lucide-react";
@@ -347,12 +347,13 @@ function fmtCountdown(ms: number): string {
 
 function TimerPanel({
   detectedTimezone,
-  initialServer,
+  server,
+  setServer,
 }: {
   detectedTimezone: string;
-  initialServer: ServerKey;
+  server: ServerKey;
+  setServer: (server: ServerKey) => void;
 }) {
-  const [server, setServer] = useState(initialServer);
   const [timezone, setTimezone] = useState(detectedTimezone);
   const [now, setNow] = useState<Date | null>(null);
   useEffect(() => {
@@ -405,7 +406,7 @@ function TimerPanel({
         {(
           [
             ["일일 리셋", nextReset, "activity_chest", "text-amberforge-300"],
-            ["성·전초기지 정산", nextCastle, "castle", "text-sky-300"],
+            ["성 정산 예상", nextCastle, "castle", "text-sky-300"],
           ] as const
         ).map(([label, when, icon, color]) => (
           <div
@@ -451,7 +452,7 @@ function TimerPanel({
               <br />
               UTC · {formatClock(now, "UTC")}
             </p>
-            <p>다음 성 정산 4회 · 선택한 시간대 기준</p>
+            <p>성 정산 예상 시각 · UTC 0시부터 6시간 간격으로 계산한 참고 일정입니다. 실제 정산은 게임 내에서 확인하세요.</p>
             <div className="flex flex-wrap gap-2">
               {[0, 1, 2, 3].map((i) => {
                 const at = new Date(nextCastle.getTime() + i * 21600000);
@@ -480,6 +481,7 @@ export function EventsBoard({
   detectedTimezone: string;
   initialServer: ServerKey;
 }) {
+  const [server, setServer] = useState(initialServer);
   const [catalogTab, setCatalogTab] = useState<
     "activity" | "gathering" | "craft" | "seasonal"
   >("activity");
@@ -506,20 +508,23 @@ export function EventsBoard({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h1>이벤트 도감</h1>
           <Link
-            href="/#today"
+            href={`/?region=${server}#today`}
             className="text-xs font-bold text-amberforge-300"
           >
             오늘의 보너스 →
           </Link>
         </div>
         <p className="text-sm text-slate-200">
-          지난 이벤트를 유형별로 찾아보세요. 수치와 기간은 회차에 따라
-          달라집니다.
+          지난 이벤트의 유형과 보상 예시입니다. 실제 일정과 수치는 회차마다 달라집니다.{" "}
+          <a href={sourceUrl(server)} target="_blank" rel="noopener noreferrer" className="text-amberforge-300">
+            {servers[server].label} 커뮤니티 집계 ↗
+          </a>
         </p>
       </section>
       <TimerPanel
         detectedTimezone={detectedTimezone}
-        initialServer={initialServer}
+        server={server}
+        setServer={setServer}
       />
       <section className="panel-surface space-y-3 p-3 sm:p-5">
         <div className="relative">

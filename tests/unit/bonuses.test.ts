@@ -8,7 +8,7 @@ const html = `<time dateTime="2026-12-28T23:00:00.000Z" data-local="clock"></tim
 <a data-bns-pick="g-gathering-bonus-stone"><b>Gathering Bonus: Stone</b></a>
 <div data-day="2026-12-28"><a data-bns-pick="p-sword"><b>+10% Sword</b></a>`;
 it("checks reset and returns only the current server day", () => {
-  expect(parseBonuses(html, "asia", start)).toMatchObject({
+  expect(parseBonuses(html.replace(/<a data-bns-pick="p-bag".*?<\/a>/, "$&$&"), "asia", start)).toMatchObject({
     production: ["가방 +20%"],
     events: ["석재 채집", "엉클 프로스트의 귀환"],
   });

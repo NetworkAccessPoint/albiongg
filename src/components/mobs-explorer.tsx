@@ -41,18 +41,11 @@ const MOB_TYPES: Array<MobType | "all"> = [
   "생물",
 ];
 
-const ALL_CONTENTS = [
-  "오픈 월드",
-  "솔로 던전",
-  "그룹 던전",
-  "고정 던전",
-  "아발론",
-  "엘리트 던전",
-  "안개(Mists)",
-  "추적 사냥",
-  "본거지(월드 보스)",
-  "가죽 몬스터",
-];
+const ALL_CONTENTS = [...new Set(MOBS_DB.flatMap(m => m.contents))];
+
+function displayTier(m: MobRecord, tier: number | "all") {
+  return tier === "all" ? (m.tiers.includes(6) ? 6 : Math.max(...m.tiers)) : tier;
+}
 
 function fmt(n: number): string {
   return Math.round(n).toLocaleString("ko-KR");
@@ -83,16 +76,12 @@ export function MobsExplorer() {
   const [blackZoneBonus, setBlackZoneBonus] = useState(true);
   const [premiumBonus, setPremiumBonus] = useState(true);
 
-  function displayTier(m: MobRecord) {
-    return tier !== "all"
-      ? tier
-      : m.tiers.includes(6)
-        ? 6
-        : m.tiers[m.tiers.length - 1];
-  }
-
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
+    function value(m: MobRecord) {
+      const mult = TIER_MULT[displayTier(m, tier)];
+      return Math.round(sortBy === "hp" ? m.baseT6Hp * mult.hp : m.baseT6Fame * mult.fame);
+    }
     return MOBS_DB.filter((m) => {
       if (faction !== "all" && m.faction !== faction) return false;
       if (type !== "all" && m.type !== type) return false;
@@ -107,15 +96,14 @@ export function MobsExplorer() {
         return false;
       return true;
     }).sort((a, b) => {
-      if (sortBy === "hp") return b.baseT6Hp - a.baseT6Hp;
       if (sortBy === "name") return a.nameKo.localeCompare(b.nameKo, "ko");
-      return b.baseT6Fame - a.baseT6Fame;
+      return value(b) - value(a);
     });
   }, [query, faction, type, content, tier, sortBy]);
 
   function openMob(m: MobRecord) {
     setSelectedMob(m);
-    setModalTier(displayTier(m));
+    setModalTier(displayTier(m, tier));
     dialog.current?.showModal();
   }
 
@@ -141,7 +129,7 @@ export function MobsExplorer() {
           </div>
         </div>
         <p className="text-sm text-slate-200">
-          몬스터를 선택해 티어별 능력치와 전리품을 확인하세요.
+          등록 {MOBS_DB.length}종 · 능력치와 명성은 도감의 T6 기준값에 티어 배율을 적용한 추정치입니다.
         </p>
       </section>
 
@@ -259,7 +247,7 @@ export function MobsExplorer() {
       ) : (
         <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
           {filtered.map((m) => {
-            const shownTier = displayTier(m);
+            const shownTier = displayTier(m, tier);
             const mult = TIER_MULT[shownTier];
             return (
               <button
@@ -403,7 +391,7 @@ export function MobsExplorer() {
                     onChange={(e) => setBlackZoneBonus(e.target.checked)}
                     className="accent-amberforge-500"
                   />
-                  블랙존 (+65%)
+                  블랙존 가정 (+65%)
                 </label>
                 <label className="inline-flex cursor-pointer items-center gap-1.5 text-slate-200">
                   <input
@@ -449,7 +437,7 @@ export function MobsExplorer() {
               <div className="rounded-xl border border-amberforge-500/35 bg-amberforge-500/10 p-3">
                 <p className="flex items-center gap-1 text-amberforge-300">
                   <Flame size={12} />
-                  예상 획득 명성
+                  예상 명성 (배율 곱 적용)
                 </p>
                 <p className="mt-1 text-base font-extrabold text-amberforge-200">
                   {fmt(modalStats.boostedFame)}
@@ -465,7 +453,7 @@ export function MobsExplorer() {
               <div className="flex items-center justify-between">
                 <h3 className="flex items-center gap-1.5 text-sm font-extrabold text-slate-100">
                   <Skull size={15} className="text-amberforge-400" />
-                  전리품 테이블 (Loot)
+                  전리품 예시
                 </h3>
                 {selectedMob.silverDrop && (
                   <span className="inline-flex items-center gap-1 rounded bg-amberforge-500/15 px-2 py-0.5 text-[11px] font-bold text-amberforge-300">
@@ -475,7 +463,8 @@ export function MobsExplorer() {
                 )}
               </div>
               <div className="divide-y divide-obsidian-800 rounded-xl border border-obsidian-800 bg-obsidian-950 px-3 text-xs">
-                {selectedMob.loot.map((l) => (
+                <p className="py-2 text-slate-400">드롭률과 재생성 시간은 참고용 추정치입니다. 실제 보상은 지역과 패치에 따라 달라집니다.</p>
+              {selectedMob.loot.map((l) => (
                   <div
                     key={l.item}
                     className="flex items-center justify-between py-2.5"
@@ -494,7 +483,7 @@ export function MobsExplorer() {
             {/* Strategy Tip */}
             <div className="rounded-xl border border-jade-500/30 bg-jade-500/10 p-3.5 text-xs text-slate-200">
               <strong className="text-jade-300">공략 팁:</strong>{" "}
-              {selectedMob.tip} (리스폰: {selectedMob.respawn} · 기준 IP 약{" "}
+              {selectedMob.tip} (재생성: {selectedMob.respawn} · 기준 IP 약{" "}
               {modalStats.ip})
             </div>
           </div>

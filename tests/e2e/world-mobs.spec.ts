@@ -47,6 +47,17 @@ test("monster results and details follow the chosen tier and restore focus", asy
   await page.goto("/mobs");
   const main = page.getByRole("main");
   await expect(main.locator("h3").first()).toBeInViewport();
+  for (const sort of ["fame", "hp"]) {
+    await main.getByLabel("정렬").selectOption(sort);
+    const cards = await main.getByRole("button", { name: /T[3-8] 체력/ }).allInnerTexts();
+    expect(cards.length).toBeGreaterThan(20);
+    const values = cards.map(text => Number(text.replaceAll(",", "").match(
+      sort === "hp" ? /체력\s*(\d+)/ : /기본\s*(\d+)/
+    )![1]));
+    expect(values).toEqual([...values].sort((a, b) => b - a));
+  }
+  await main.getByLabel("콘텐츠 필터").selectOption("헬게이트");
+  await expect(main.locator("h3").first()).toBeVisible();
   const search = main.getByLabel("몬스터 검색");
   await search.fill("없는몬스터");
   await main.getByRole("button", { name: "필터 초기화" }).click();

@@ -17,12 +17,15 @@ async function LiveDashboard() {
   return <HomeLiveDashboard battles={battles} topMeta={meta?.items ?? []} />;
 }
 
-export default async function LandingPage() {
+export default async function LandingPage({ searchParams }: {
+  searchParams: Promise<{ region?: string }>;
+}) {
+  const { region } = await searchParams;
   const fixtures = await searchCharacters("");
   return (
     <>
       <CharacterSearchPanel initialFixtures={fixtures} />
-      <TodayBonuses />
+      <TodayBonuses key={region} initialRegion={region === "europe" || region === "americas" ? region : "asia"} />
       <Suspense
         fallback={
           <p role="status" className="mt-8 text-sm text-slate-400">

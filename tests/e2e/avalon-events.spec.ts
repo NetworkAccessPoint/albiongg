@@ -61,6 +61,13 @@ test("home separates server reports from unconfirmed bonuses", async ({
   await today.getByRole("button", { name: "유럽" }).click();
   await expect(today.getByText("집계 대기")).toBeVisible();
   await expect(today.getByText("가방 +20%")).toHaveCount(0);
+  await today.getByRole("link", { name: /이벤트 도감/ }).click();
+  const schedule = page.getByRole("region", { name: "서버 일정" });
+  await expect(schedule.getByRole("button", { name: "유럽" })).toHaveAttribute("aria-pressed", "true");
+  await schedule.getByRole("button", { name: "아메리카" }).click();
+  await page.getByRole("link", { name: /오늘의 보너스/ }).click();
+  await expect(today.getByRole("button", { name: "아메리카" })).toHaveAttribute("aria-pressed", "true");
+  await expect(today.getByText("집계 대기")).toBeVisible();
 });
 
 test("shared map waits for the server and offers manual copy on denial", async ({

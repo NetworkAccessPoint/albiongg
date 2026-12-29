@@ -114,5 +114,5 @@ export function parseBonuses(
   }
   if (!production.length && !events.length && !row[2].includes("kb-bns-gap"))
     return null;
-  return { production, events, expires };
+  return { production: [...new Set(production)], events: [...new Set(events)], expires };
 }
