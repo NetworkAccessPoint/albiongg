@@ -987,3 +987,43 @@ body:has(.atlas dialog[open]) { overflow: hidden; }
   .avalon select[aria-label="정렬"] { grid-column: 1 / -1; }
   .avalon .panel-surface { padding-inline: 12px; }
 }
+
+html:has(#world-map[data-expanded="true"]) { overflow: hidden; }
+#world-map[data-expanded="true"] {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100dvh;
+  margin: 0;
+  padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right))
+    max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+  border: 0;
+  border-radius: 0;
+  background: #0d1821;
+  overscroll-behavior: contain;
+}
+#world-map[data-expanded="true"] .map-stage {
+  container-type: size;
+  flex: 1;
+  min-height: 0;
+}
+
+.map-stage > div > svg {
+  width: calc(100% * var(--map-scale));
+  height: calc(100% * var(--map-scale));
+}
+#world-map[data-expanded="true"] .map-stage > div {
+  display: flex;
+  height: 100%;
+  border: 0;
+  overscroll-behavior: contain;
+}
+#world-map[data-expanded="true"] .map-stage > div > svg {
+  margin: auto;
+  flex: none;
+  width: calc(min(100cqw, 100cqh * var(--map-ratio)) * var(--map-scale));
+  height: calc(min(100cqh, 100cqw / var(--map-ratio)) * var(--map-scale));
+}

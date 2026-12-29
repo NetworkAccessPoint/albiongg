@@ -208,3 +208,48 @@ test.describe("mobile world map", () => {
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(scrollY);
   });
 });
+
+for (const mobile of [false, true]) {
+  test.describe(mobile ? "mobile fullscreen fallback" : "desktop fullscreen", () => {
+    test.use({ hasTouch: mobile, isMobile: mobile, viewport: mobile
+      ? { width: 375, height: 812 } : { width: 1280, height: 900 } });
+
+    test("fullscreen map keeps the view and exits cleanly", async ({ page }) => {
+      if (mobile) await page.addInitScript(() => {
+        Object.defineProperty(document, "fullscreenEnabled", { value: false });
+      });
+      await page.goto("/world", { waitUntil: "networkidle" });
+      const map = page.locator("#world-map");
+      const svg = map.locator('svg[aria-label="월드맵"]');
+      const button = (name: string) => map.getByRole("button", { name, exact: true });
+      const press = (name: string) => mobile ? button(name).tap() : button(name).click();
+      const center = () => svg.evaluate(el => {
+        const frame = el.parentElement!;
+        return (frame.scrollLeft + frame.clientWidth / 2) / frame.scrollWidth;
+      });
+      await press("확대");
+      await press("확대");
+      await press("확대");
+      await svg.evaluate(el => el.parentElement!.scrollTo(el.clientWidth * 0.23, 36));
+      const initial = await center();
+      await press("지도 전체화면");
+      await expect(button("전체화면 종료")).toBeVisible({ timeout: 2500 });
+      await expect.poll(() => map.evaluate(el => el.clientHeight / window.innerHeight)).toBeGreaterThan(0.98);
+      await expect.poll(center).toBeCloseTo(initial, 2);
+      await expect(button("배율 초기화")).toHaveText("250%");
+      if (!mobile) await expect.poll(() => page.evaluate(() => document.fullscreenElement?.id)).toBe("world-map");
+      await press("확대");
+      await expect(button("배율 초기화")).toHaveText("300%");
+      await press("아웃랜드");
+      await expect(button("배율 초기화")).toHaveText("100%");
+      await expect(svg.locator("title")).toHaveCount(284);
+      if (mobile) await page.setViewportSize({ width: 812, height: 375 });
+      await expect(button("전체화면 종료")).toBeInViewport();
+      await expect(svg).toBeInViewport();
+      await press("전체화면 종료");
+      await expect(button("지도 전체화면")).toBeVisible();
+      await expect.poll(() => page.evaluate(() => document.fullscreenElement)).toBeNull();
+      await expect(button("아웃랜드")).toHaveAttribute("aria-pressed", "true");
+    });
+  });
+}

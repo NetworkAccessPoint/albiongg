@@ -4,7 +4,7 @@ import Link from "next/link";
 import { flushSync } from "react-dom";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  Castle, Flag, Pickaxe, Skull, Tent,
+  Castle, Flag, Pickaxe, Skull, Tent, Maximize, Minimize,
   Compass,
   MapPin,
   Navigation,
@@ -285,16 +285,94 @@ export function WorldMapExplorer() {
   const mapPanel = useRef<HTMLElement>(null);
   const viewport = useRef<HTMLDivElement>(null);
   const [zoom, setZoom] = useState(1);
+  const [fullscreen, setFullscreen] = useState(false);
+  const fullscreenButton = useRef<HTMLButtonElement>(null);
+
+  const showDetailsOnExit = useRef(false);
+
+  function exitMap() {
+    if (document.fullscreenElement === mapPanel.current) {
+      void document.exitFullscreen().catch(() => setFullscreen(false));
+    } else {
+      setFullscreen(false);
+    }
+  }
+
+  function openMap() {
+    const panel = mapPanel.current;
+    if (!panel) return;
+    setFullscreen(true);
+    // The fixed panel also works when iOS or an embedded browser denies fullscreen.
+    if (document.fullscreenEnabled && panel.requestFullscreen) {
+      void panel.requestFullscreen().catch(() => {});
+    }
+  }
+
+  useEffect(() => {
+    if (!fullscreen) return;
+    const button = fullscreenButton.current;
+    const background: HTMLElement[] = [];
+    for (let el = mapPanel.current; el && el !== document.body; el = el.parentElement) {
+      for (const sibling of el.parentElement?.children ?? []) {
+        if (sibling !== el && sibling instanceof HTMLElement && !sibling.inert) {
+          sibling.inert = true;
+          background.push(sibling);
+        }
+      }
+    }
+    button?.focus({ preventScroll: true });
+    const onChange = () => {
+      if (document.fullscreenElement !== mapPanel.current) setFullscreen(false);
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") exitMap();
+    };
+    document.addEventListener("fullscreenchange", onChange);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      for (const el of background) el.inert = false;
+      document.removeEventListener("fullscreenchange", onChange);
+      document.removeEventListener("keydown", onKey);
+      if (showDetailsOnExit.current) {
+        showDetailsOnExit.current = false;
+        document.getElementById("zone-details")?.scrollIntoView();
+      } else {
+        button?.focus({ preventScroll: true });
+      }
+    };
+  }, [fullscreen]);
+
+  useEffect(() => {
+    const frame = viewport.current;
+    if (!frame) return;
+    let x = 0.5, y = 0.5;
+    const remember = () => {
+      x = (frame.scrollLeft + frame.clientWidth / 2) / frame.scrollWidth;
+      y = (frame.scrollTop + frame.clientHeight / 2) / frame.scrollHeight;
+    };
+    const observer = new ResizeObserver(() => {
+      frame.scrollTo(frame.scrollWidth * x - frame.clientWidth / 2,
+        frame.scrollHeight * y - frame.clientHeight / 2);
+    });
+    observer.observe(frame);
+    frame.addEventListener("scroll", remember);
+    return () => {
+      observer.disconnect();
+      frame.removeEventListener("scroll", remember);
+    };
+  }, []);
+
   const drag = useRef<{ id: number; x: number; y: number; left: number; top: number } | null>(null);
   const dragged = useRef(false);
 
   useEffect(() => {
     const frame = viewport.current;
-    if (!frame) return;
+    const svg = frame?.querySelector("svg");
+    if (!frame || !svg) return;
     let delta = 0;
     let lastWheel = 0;
     function onWheel(event: WheelEvent) {
-      if (!frame || !event.deltaY || event.ctrlKey || event.metaKey || drag.current) return;
+      if (!frame || !svg || !event.deltaY || event.ctrlKey || event.metaKey || drag.current) return;
       const direction = Math.sign(event.deltaY);
       if ((zoom === 1 && direction > 0) || (zoom === 4 && direction < 0)) return;
       event.preventDefault();
@@ -306,10 +384,11 @@ export function WorldMapExplorer() {
       const rect = frame.getBoundingClientRect();
       const x = event.clientX - rect.left - frame.clientLeft;
       const y = event.clientY - rect.top - frame.clientTop;
-      const u = (frame.scrollLeft + x) / frame.scrollWidth;
-      const v = (frame.scrollTop + y) / frame.scrollHeight;
+      const bounds = svg.getBoundingClientRect();
+      const u = (event.clientX - bounds.left) / bounds.width;
+      const v = (event.clientY - bounds.top) / bounds.height;
       flushSync(() => setZoom(Math.max(1, Math.min(4, zoom - direction * 0.25))));
-      frame.scrollTo(u * frame.scrollWidth - x, v * frame.scrollHeight - y);
+      frame.scrollTo(u * svg.clientWidth - x, v * svg.clientHeight - y);
     }
     frame.addEventListener("wheel", onWheel, { passive: false });
     return () => frame.removeEventListener("wheel", onWheel);
@@ -339,9 +418,10 @@ export function WorldMapExplorer() {
       if (!moving) {
         if (!start) dragged.current = false;
         if (b) dragged.current = true;
-        scale = parseFloat(svg.style.width) / 100;
+        scale = Number(svg.style.getPropertyValue("--map-scale"));
+        const bounds = svg.getBoundingClientRect();
         start = {
-          x, y, scale, left: frame.scrollLeft, top: frame.scrollTop,
+          x, y, scale, left: rect.left + frame.clientLeft - bounds.left, top: rect.top + frame.clientTop - bounds.top,
           distance: b ? Math.max(1, Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY)) : 0,
         };
         return;
@@ -352,7 +432,7 @@ export function WorldMapExplorer() {
         const ratio = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) / start.distance;
         scale = Math.max(1, Math.min(4, Math.round(start.scale * ratio * 100) / 100));
         // Resize only the SVG during a pinch instead of re-rendering hundreds of zones.
-        svg.style.width = svg.style.height = scale * 100 + "%";
+        svg.style.setProperty("--map-scale", String(scale));
       } else if (!dragged.current && Math.hypot(x - start.x, y - start.y) < 4) {
         return;
       }
@@ -926,6 +1006,10 @@ export function WorldMapExplorer() {
           <section
             ref={mapPanel}
             id="world-map"
+            data-expanded={fullscreen}
+            aria-label="월드맵 보기"
+            role={fullscreen ? "dialog" : undefined}
+            aria-modal={fullscreen || undefined}
             className="panel-surface scroll-mt-20 space-y-3 p-2 sm:p-4"
           >
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
@@ -979,6 +1063,16 @@ export function WorldMapExplorer() {
                 >
                   <ZoomIn size={13} />
                 </button>
+                <button
+                  ref={fullscreenButton}
+                  type="button"
+                  aria-label={fullscreen ? "전체화면 종료" : "지도 전체화면"}
+                  title={fullscreen ? "전체화면 종료" : "지도 전체화면"}
+                  onClick={fullscreen ? exitMap : openMap}
+                  className="ml-1 rounded border border-amberforge-400/50 bg-amberforge-400/10 p-3 text-amberforge-300 hover:bg-amberforge-400/20"
+                >
+                  {fullscreen ? <Minimize size={16} /> : <Maximize size={16} />}
+                </button>
               </div>
             </div>
 
@@ -993,6 +1087,7 @@ export function WorldMapExplorer() {
                 ))}
               </div>
             )}
+            <div className="map-stage">
             <div
               ref={viewport}
               onPointerDown={(e) => {
@@ -1001,7 +1096,7 @@ export function WorldMapExplorer() {
                 if (zoom === 1) return;
                 const frame = e.currentTarget;
                 const target = e.target as Element;
-                if (target === frame) return;
+                if (target === frame && !fullscreen) return;
                 target.setPointerCapture(e.pointerId);
                 drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY, left: frame.scrollLeft, top: frame.scrollTop };
               }}
@@ -1022,16 +1117,19 @@ export function WorldMapExplorer() {
               }}
               onDragStart={(e) => e.preventDefault()}
               style={{
-                touchAction: zoom === 1 ? "pan-y" : "none",
+                touchAction: zoom === 1 && !fullscreen ? "pan-y" : "none",
                 aspectRatio: svgW / svgH,
-                maxWidth: `${(68 * svgW) / svgH}dvh`,
+                maxWidth: fullscreen ? undefined : `${(68 * svgW) / svgH}dvh`,
               }}
               className={`mx-auto w-full select-none overflow-auto rounded-xl border border-obsidian-800 bg-[#0d1821] ${zoom > 1 ? "cursor-grab active:cursor-grabbing active:[&_*]:cursor-grabbing" : ""}`}
             >
               <svg
                 viewBox={`0 0 ${svgW} ${svgH}`}
                 aria-label="월드맵"
-                style={{ width: `${Math.round(zoom * 100)}%`, height: `${Math.round(zoom * 100)}%` }}
+                style={{
+                  "--map-scale": zoom,
+                  "--map-ratio": svgW / svgH,
+                } as React.CSSProperties}
                 className="block"
               >
                 {(continentView === "royal" || continentView === "all") && (
@@ -1247,19 +1345,27 @@ export function WorldMapExplorer() {
                 })}
               </svg>
             </div>
+            </div>
 
             {selectedZone && (
               <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
                 <h2 className="font-bold text-amberforge-300">
                   {selectedZone.name}
                 </h2>
-                <a href="#zone-details" className="py-2 text-xs text-jade-300">
+                <a href="#zone-details" onClick={(e) => {
+                    if (fullscreen) {
+                      e.preventDefault();
+                      showDetailsOnExit.current = true;
+                      exitMap();
+                    }
+                  }} className="py-2 text-xs text-jade-300">
                   {activeRouteIds.length > 1 &&
                     activeRouteIds.length - 1 + "홉 · "}
                   상세 경로 ↓
                 </a>
               </div>
             )}
+            {!fullscreen && <>
             <p className="text-center text-xs text-slate-300">
               <span className="hidden sm:inline">휠로 확대·축소하고, 확대된 지도를 드래그해 이동하세요.</span>
               <span className="sm:hidden">두 손가락으로 확대·축소하고, 한 손가락으로 이동하세요.</span>
@@ -1295,6 +1401,7 @@ export function WorldMapExplorer() {
                 </span>
               ))}
             </div>
+            </>}
           </section>
 
           {/* Selected Zone Detail Card + Real Route Steps */}
