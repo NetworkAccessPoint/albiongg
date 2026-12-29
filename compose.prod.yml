@@ -18,6 +18,7 @@ services:
     build: .
     environment:
       DATABASE_URL: postgresql://albiongg:${DB_PASSWORD:?Use deploy.sh}@db:5432/albiongg
+      VISITOR_HASH_SECRET: ${VISITOR_HASH_SECRET:-}
       AI_COACH_PROVIDER: ${AI_COACH_PROVIDER:-fake}
       DEEPSEEK_API_BASE_URL: ${DEEPSEEK_API_BASE_URL:-}
       DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}

@@ -72,3 +72,12 @@ for initial seeding before switching the web container.
   each history request. A 429 stops history work until the next tick.
   The upstream offset ceiling limits initial coverage to about 10,000
   records per region. New summaries continue to accumulate for seven days.
+
+### Visitor estimates
+
+Set VISITOR_HASH_SECRET to a random 32-byte hex string in .env.production.local.
+Keep the origin private behind Cloudflare Tunnel so CF-Connecting-IP is trustworthy.
+Without the secret or Cloudflare address, activity recording is disabled.
+The counter merges activity by IP or signed cookie for one Korean calendar day.
+It stores a daily HMAC and activity timestamps in ApiCache and removes expired
+visitor rows on the next day's first activity. Legacy browser IDs are excluded.
