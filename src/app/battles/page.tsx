@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { BattlePagination } from "@/components/battle-pagination";
 import { BattleAnalyticsBoard } from "@/components/battle-analytics-board";
 import { BattleListTable } from "@/components/battle-list-table";
 import { Bookmark } from "@/components/bookmarks";
@@ -16,7 +17,8 @@ import {
   type Roster,
 } from "@/lib/albion/gameinfo";
 import {
-  getRecentTopBattles,
+  getBattlePage,
+  battlePageSize,
   searchGuildRecentBattles,
 } from "@/lib/albion/live-battles";
 import { getDbCache, setDbCache } from "@/lib/db-cache";
@@ -28,9 +30,9 @@ const params = z.object({
   id: z.string().trim().max(80).optional(),
   ids: z.string().trim().max(120).optional(),
   guild: z.string().trim().max(64).optional(),
-  range: z.enum(["day", "week"]).default("day"),
-  sort: z.enum(["totalfame", "recent"]).default("totalfame"),
-  minPlayers: z.coerce.number().int().min(0).max(500).default(10),
+  range: z.enum(["day", "week"]).default("week"),
+  sort: z.enum(["totalfame", "recent"]).default("recent"),
+  minPlayers: z.coerce.number().int().min(0).max(500).default(0),
 });
 
 function parseBattleIds(raw?: string): number[] {
@@ -66,11 +68,13 @@ export default async function Battles({
         id: undefined,
         ids: undefined,
         guild: undefined,
-        range: "day" as const,
-        sort: "totalfame" as const,
-        minPlayers: 10,
+        range: "week" as const,
+        sort: "recent" as const,
+        minPlayers: 0,
       };
 
+  const page = z.coerce.number().int().positive().safe().catch(1).parse(sp.page);
+  const asOf = z.coerce.number().int().positive().safe().catch(0).parse(sp.asOf);
   const targetIds = parseBattleIds(ids ?? id);
   const hasBattleSelection = targetIds.length > 0;
   const isMulti = targetIds.length > 1;
@@ -103,7 +107,7 @@ export default async function Battles({
     return bundle;
   }
 
-  const [bundles, guildResult, topBattles] = await Promise.all([
+  const [bundles, guildResult, result] = await Promise.all([
     hasBattleSelection
       ? Promise.all(targetIds.map((bid) => loadBattleWithDbCache(region, bid)))
       : Promise.resolve([]),
@@ -114,10 +118,8 @@ export default async function Battles({
         }))
       : Promise.resolve(null),
     !hasBattleSelection && !guild
-      ? getRecentTopBattles(region, 20, { range, sort, minPlayers }).catch(
-          () => [],
-        )
-      : Promise.resolve([]),
+      ? getBattlePage(region, { range, sort, minPlayers }, page, asOf).catch(() => null)
+      : Promise.resolve(null),
   ]);
 
   const validBundles = bundles.filter((b): b is CachedBattle => b !== null);
@@ -365,13 +367,35 @@ export default async function Battles({
         />
       )}
 
-      {!hasBattleSelection && !guild && (
-        <BattleListTable
-          key={JSON.stringify([region, guild, range, sort, minPlayers])}
-          title={`${regions[region]} 서버 ${range === "week" ? "최근 7일" : "최근 24시간"} 전투 (${minPlayers > 0 ? `${minPlayers}명+ · ` : ""}${sort === "recent" ? "최신순" : "명성순"})`}
-          items={topBattles}
-        />
-      )}
+      {!hasBattleSelection && !guild && (result ? (
+        <div id="battle-results" className="scroll-mt-24 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-slate-300">
+            <p aria-live="polite">
+              총 <strong className="text-amberforge-300">{result.total.toLocaleString("ko-KR")}</strong>건
+              {result.total > 0 && ` · ${(result.page - 1) * battlePageSize + 1}–${Math.min(result.page * battlePageSize, result.total)}건 표시`}
+            </p>
+            <form action="/battles#battle-results">
+              {Object.entries({ region, range, sort, minPlayers }).map(([name, value]) => (
+                <input key={name} type="hidden" name={name} value={value} />
+              ))}
+              <button className="py-2 font-semibold text-amberforge-300 hover:underline">최신 기록 보기</button>
+            </form>
+          </div>
+          <BattleListTable
+            key={JSON.stringify([region, range, sort, minPlayers, result.page, result.asOf])}
+            title={`${regions[region]} 서버 ${range === "week" ? "최근 7일" : "최근 24시간"} 전투 (${minPlayers > 0 ? `${minPlayers}명+ · ` : ""}${sort === "recent" ? "최신순" : "명성순"})`}
+            items={result.items}
+          />
+          {result.pages > 1 && (
+            <BattlePagination
+              page={result.page} pages={result.pages}
+              query={{ region, range, sort, minPlayers: String(minPlayers), asOf: String(result.asOf) }}
+            />
+          )}
+        </div>
+      ) : (
+        <p role="alert">전투 목록을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.</p>
+      ))}
 
       {mergedSummary && analytics && (
         <section className="panel-surface battle-report space-y-5 p-2.5 sm:p-6">

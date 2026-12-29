@@ -151,7 +151,7 @@ export function HomeLiveDashboard({
             </p>
           </div>
           <Link
-            href="/battles?region=asia&sort=recent&minPlayers=50"
+            href="/battles?region=asia&range=day&sort=recent&minPlayers=50"
             className="inline-flex items-center gap-1 text-xs font-semibold text-amberforge-400 hover:underline"
           >
             길드명·전투 ID로 조회 <ArrowRight size={14} />
@@ -163,7 +163,7 @@ export function HomeLiveDashboard({
             {battles
               ? "조회한 최근 24시간 전투 중 50명 이상인 전투가 없습니다."
               : "실시간 대형 전투 정보를 불러오지 못했습니다."}{" "}
-            <Link href="/battles?region=asia&sort=recent&minPlayers=50" className="text-amberforge-400 underline">
+            <Link href="/battles?region=asia&range=day&sort=recent&minPlayers=50" className="text-amberforge-400 underline">
               길드 전투 분석 페이지
             </Link>
             에서 직접 조회해 보세요.

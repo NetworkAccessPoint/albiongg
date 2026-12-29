@@ -277,6 +277,7 @@ model BattleSummary {
   totalFame   BigInt
   totalKills  Int
   topGuilds   Json
+  collectedAt DateTime @default(now())
 
   @@id([region, battleId])
   @@index([region, startTime(sort: Desc)])

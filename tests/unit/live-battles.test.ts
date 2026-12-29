@@ -77,3 +77,32 @@ it("paces history in small batches and resumes after throttling", async () => {
   expect(await backfillRegion(region, 0)).toBe(100);
   expect(offsets).toEqual([0, 50, 100, 100, 150, 200]);
 });
+
+it("pages through the full week without shifting when new or historical rows arrive", async () => {
+  const { getBattlePage } = await import("@/lib/albion/live-battles");
+  const rows = Array.from({ length: 43 }, (_, i) => ({
+    region, battleId: BigInt(i + 1), startTime: new Date(now - 48 * hour),
+    playerCount: 5, totalFame: BigInt(43 - i), totalKills: 0, topGuilds: [],
+  }));
+  await prisma.battleSummary.createMany({ data: rows });
+  const filters = { range: "week", sort: "recent", minPlayers: 0 } as const;
+  const first = await getBattlePage(region, filters, 1);
+  expect(first.total).toBe(43);
+  expect(first.pages).toBe(3);
+  expect(first.items).toHaveLength(20);
+  await prisma.battleSummary.createMany({ data: [
+    { ...rows[0], battleId: BigInt(44), startTime: new Date(now - hour), collectedAt: new Date(first.asOf + 1) },
+    { ...rows[0], battleId: BigInt(45), collectedAt: new Date(first.asOf + 1) },
+  ] });
+  const second = await getBattlePage(region, filters, 2, first.asOf);
+  const last = await getBattlePage(region, filters, 999, first.asOf);
+  expect(last.page).toBe(3);
+  expect(last.items).toHaveLength(3);
+  expect([...first.items, ...second.items, ...last.items].map(b => b.id))
+    .toEqual(Array.from({ length: 43 }, (_, i) => 43 - i));
+  const fame = await getBattlePage(region, { ...filters, sort: "totalfame" }, 2, first.asOf);
+  expect(fame.items[0].id).toBe(21);
+  const empty = await getBattlePage(region, { ...filters, minPlayers: 50 }, 2);
+  expect(empty).toMatchObject({ page: 1, pages: 1, total: 0, items: [] });
+  expect((await getBattlePage(region, { ...filters, range: "day" }, 1, first.asOf)).total).toBe(0);
+});

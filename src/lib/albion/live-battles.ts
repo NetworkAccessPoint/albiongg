@@ -76,26 +76,55 @@ export function normalizeBattles(
   return items;
 }
 
-export async function getRecentTopBattles(
-  region: AlbionRegion = "asia",
-  limit = 10,
-  options?: {
-    range?: "day" | "week";
-    sort?: "totalfame" | "recent";
-    minPlayers?: number;
-  },
-): Promise<LiveBattleItem[]> {
-  const range = options?.range ?? "day";
-  const sort = options?.sort ?? "totalfame";
-  const minPlayers = options?.minPlayers ?? 0;
-  const windowMs = (range === "week" ? 7 : 1) * 86400000;
+type BattleFilters = {
+  range?: "day" | "week";
+  sort?: "totalfame" | "recent";
+  minPlayers?: number;
+};
+
+export const battlePageSize = 20;
+
+function battleWhere(region: AlbionRegion, filters: BattleFilters, asOf: number) {
+  const windowMs = (filters.range === "week" ? 7 : 1) * 86400000;
+  return {
+    region,
+    startTime: { gte: new Date(asOf - windowMs), lte: new Date(asOf) },
+    playerCount: { gte: filters.minPlayers ?? 0 },
+  };
+}
+
+export async function getBattlePage(
+  region: AlbionRegion, filters: BattleFilters, requested: number, snapshot?: number,
+) {
   const now = Date.now();
+  // Freeze both late imports and new battles while navigating a result set.
+  const asOf = snapshot && snapshot <= now && snapshot > now - 86400000 ? snapshot : now;
+  const where = {
+    ...battleWhere(region, filters, now),
+    collectedAt: { lte: new Date(asOf) },
+  };
+  where.startTime.lte = new Date(asOf);
+  const total = await prisma.battleSummary.count({ where });
+  const pages = Math.max(1, Math.ceil(total / battlePageSize));
+  const page = Math.min(pages, Math.max(1, requested));
+  const items = await readBattles(where, filters.sort, battlePageSize, (page - 1) * battlePageSize);
+  return { items, page, pages, total, asOf };
+}
+
+export function getRecentTopBattles(
+  region: AlbionRegion = "asia", limit = 10, options: BattleFilters = {},
+) {
+  return readBattles(battleWhere(region, options, Date.now()), options.sort, limit, 0);
+}
+
+async function readBattles(
+  where: ReturnType<typeof battleWhere>, sort: BattleFilters["sort"] = "totalfame",
+  limit: number, skip: number,
+): Promise<LiveBattleItem[]> {
+  const { region } = where;
   const rows = await prisma.battleSummary.findMany({
-    where: {
-      region,
-      startTime: { gte: new Date(now - windowMs), lte: new Date(now) },
-      playerCount: { gte: minPlayers },
-    },
+    where,
+    skip,
     orderBy: [
       ...(sort === "totalfame" ? [{ totalFame: "desc" as const }] : []),
       { startTime: "desc" },
