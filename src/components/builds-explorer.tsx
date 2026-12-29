@@ -1,5 +1,6 @@
 "use client";
 
+import { itemSearchText } from "@/lib/albion/item-search";
 import Image from "next/image";
 import Link from "next/link";
 import { useMemo, useState } from "react";
@@ -253,7 +254,7 @@ export function BuildsExplorer({
         b.contentLabel,
         b.roleLabel,
         b.summary,
-        ...b.gear.map((g) => g.name),
+        ...b.gear.map((g) => itemSearchText(g.name.split(" (")[0])),
       ]
         .join(" ")
         .toLowerCase();

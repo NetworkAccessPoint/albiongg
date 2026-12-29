@@ -1,5 +1,6 @@
 "use client";
 
+import { itemSearchText } from "@/lib/albion/item-search";
 import { CalculationSummary } from "./calculation-summary";
 
 import Image from "next/image";
@@ -79,7 +80,7 @@ const CRAFT_RECIPES: CraftRecipe[] = [
   },
   {
     id: "2H_CLEAVER_HELL",
-    name: "카빙 소드",
+    name: "조각용 소드",
     category: "weapon",
     bonusCity: "림허스트",
     hasArtifact: true,
@@ -230,7 +231,7 @@ const CRAFT_RECIPES: CraftRecipe[] = [
   },
   {
     id: "ARMOR_LEATHER_HELL",
-    name: "지옥불 재킷",
+    name: "무법자 재킷",
     category: "armor",
     bonusCity: "테트포드",
     hasArtifact: true,
@@ -412,7 +413,7 @@ export function CraftingCalculator() {
   const [enchant, setEnchant] = useState(1);
   const [initialQty, setInitialQty] = useState(20);
 
-  // ② 재료 단가 (정제재료별 단가 + 아티팩트 단가)
+  // ② 재료 단가 (제련 재료별 단가 + 아티팩트 단가)
   const [matPrices, setMatPrices] = useState<Record<MatCode, number>>({
     PLANKS: 1800,
     METALBAR: 2100,
@@ -457,7 +458,7 @@ export function CraftingCalculator() {
       if (category !== "all" && r.category !== category) return false;
       if (!q) return true;
       return (
-        r.name.toLowerCase().includes(q) ||
+        itemSearchText(r.name).includes(q) ||
         r.bonusCity.toLowerCase().includes(q)
       );
     });
@@ -1231,7 +1232,7 @@ export function CraftingCalculator() {
                 />
               </label>
               <label className="space-y-1">
-                <span className="text-[11px] text-slate-400">미집중 RRR (%)</span>
+                <span className="text-[11px] text-slate-400">집중 미사용 반환율 (%)</span>
                 <input
                   type="number"
                   step="0.1"
@@ -1247,7 +1248,7 @@ export function CraftingCalculator() {
                 />
               </label>
               <label className="space-y-1">
-                <span className="text-[11px] text-slate-400">집중 RRR (%)</span>
+                <span className="text-[11px] text-slate-400">집중 사용 반환율 (%)</span>
                 <input
                   type="number"
                   step="0.1"
@@ -1277,7 +1278,7 @@ export function CraftingCalculator() {
               </div>
               <div className="flex justify-between text-[11px] text-slate-400">
                 <span>집중 {formatNum(calc.focusedCrafts)}개</span>
-                <span>미집중 {formatNum(calc.unfocusedCrafts)}개</span>
+                <span>집중 미사용 {formatNum(calc.unfocusedCrafts)}개</span>
                 <span>추가 제작 +{formatNum(calc.extraCrafts)}개</span>
               </div>
             </div>

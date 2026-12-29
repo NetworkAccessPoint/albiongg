@@ -606,7 +606,7 @@ export function RefiningCalculator() {
                       <input
                         type="number"
                         min={0}
-                        aria-label="하위 정제재료 단가"
+                        aria-label="하위 제련 재료 단가"
                         value={prevRefinedUnitPrice}
                         onChange={(e) =>
                           setPrevRefinedUnitPrice(
@@ -667,7 +667,7 @@ export function RefiningCalculator() {
               </h2>
 
               <label className="block space-y-1 text-xs">
-                <span className="text-slate-400">정제재료 개당 판매가</span>
+                <span className="text-slate-400">제련 재료 개당 판매가</span>
                 <input
                   type="number"
                   min={0}
@@ -920,7 +920,7 @@ export function RefiningCalculator() {
                 />
               </label>
               <label className="space-y-1">
-                <span className="text-[11px] text-slate-400">미집중 RRR (%)</span>
+                <span className="text-[11px] text-slate-400">집중 미사용 반환율 (%)</span>
                 <input
                   type="number"
                   step="0.1"
@@ -931,7 +931,7 @@ export function RefiningCalculator() {
                 />
               </label>
               <label className="space-y-1">
-                <span className="text-[11px] text-slate-400">집중 RRR (%)</span>
+                <span className="text-[11px] text-slate-400">집중 사용 반환율 (%)</span>
                 <input
                   type="number"
                   step="0.1"
@@ -959,7 +959,7 @@ export function RefiningCalculator() {
               </div>
               <div className="flex justify-between text-[11px] text-slate-400">
                 <span>집중 {formatNum(calc.totalFocusedCrafts)}회</span>
-                <span>미집중 {formatNum(calc.totalUnfocusedCrafts)}회</span>
+                <span>집중 미사용 {formatNum(calc.totalUnfocusedCrafts)}회</span>
                 <span>추가 제련 +{formatNum(calc.extraCrafts)}개</span>
               </div>
             </div>

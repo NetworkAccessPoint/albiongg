@@ -226,7 +226,7 @@ export function HideoutBonusPanel() {
 
           <div id="hideout-result" className="grid gap-3 sm:grid-cols-2 lg:col-span-5">
             <div className="rounded-xl border border-obsidian-700 bg-obsidian-950 p-4">
-              <p className="text-xs text-slate-400">은신처 미집중 RRR</p>
+              <p className="text-xs text-slate-400">은신처 집중 미사용 반환율</p>
               <p className="mt-1 text-3xl font-extrabold text-amberforge-300 tabular-nums">
                 {hoCalc.noFocusRrr.toFixed(1)}%
               </p>
@@ -242,7 +242,7 @@ export function HideoutBonusPanel() {
             </div>
 
             <div className="rounded-xl border border-jade-500/35 bg-jade-500/10 p-4">
-              <p className="text-xs text-slate-300">은신처 집중 RRR</p>
+              <p className="text-xs text-slate-300">은신처 집중 사용 반환율</p>
               <p className="mt-1 text-3xl font-extrabold text-jade-400 tabular-nums">
                 {hoCalc.focusRrr.toFixed(1)}%
               </p>

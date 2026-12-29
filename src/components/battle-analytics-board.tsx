@@ -1,5 +1,6 @@
 "use client";
 
+import { itemSearchText } from "@/lib/albion/item-search";
 import Image from "next/image";
 import Link from "next/link";
 import { useMemo, useState } from "react";
@@ -658,7 +659,7 @@ export function BattleAnalyticsBoard({
         return (
           p.name.toLowerCase().includes(q) ||
           p.guild.toLowerCase().includes(q) ||
-          p.weaponName.toLowerCase().includes(q)
+          itemSearchText(p.weaponName).includes(q)
         );
       })
       .sort((a, b) => (b[playerSort] ?? 0) - (a[playerSort] ?? 0));

@@ -15,7 +15,7 @@ export const FICTIONAL_CHARACTER_FIXTURES: NormalizedCharacterSnapshot[] = [
     region: "asia",
     isFixture: true,
     fixtureNotice:
-      "이 프로필은 개발 및 검증용 가상 픽스처 캐릭터입니다. 실제 알비온 온라인 플레이어 데이터가 아닙니다.",
+      "서비스 체험용 가상 캐릭터입니다. 전적과 분석 결과는 예시입니다.",
     source: FIXTURE_SOURCE_NAME,
     sourceVersion: FIXTURE_SOURCE_VERSION,
     fetchedAt: "2026-03-18T11:30:00.000Z",

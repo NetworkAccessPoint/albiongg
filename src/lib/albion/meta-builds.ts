@@ -1,3 +1,4 @@
+import { itemSearchText } from "@/lib/albion/item-search";
 import { inferWeaponLine } from "./weapon-line";
 import { prisma } from "@/lib/db";
 import gearKo from "./gear-ko.json";
@@ -372,7 +373,7 @@ export async function getLiveMetaBuilds(
       };
     })
     .filter(item => (!filters.line || filters.line === "all" || filters.line === item.weaponLine) &&
-      (!q || [item.weaponLine, ...Object.values(item.equipment).map(slot => slot?.label)].join(" ").toLowerCase().includes(q)))
+      (!q || [item.weaponLine, ...Object.values(item.equipment).map(slot => itemSearchText(slot?.label ?? ""))].join(" ").toLowerCase().includes(q)))
     .sort((a, b) => {
       const key = filters.sort === "score" || !filters.sort ? "metaScore" : filters.sort === "avgFame" ? "avgKillFame" : filters.sort;
       return (b[key] ?? 0) - (a[key] ?? 0) || b.matches - a.matches || a.id.localeCompare(b.id);

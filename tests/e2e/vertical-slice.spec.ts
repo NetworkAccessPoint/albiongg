@@ -27,7 +27,7 @@ test("vertical slice: search -> profile -> playstyle analysis", async ({
     "데이터 부족",
   );
   await expect(page.getByTestId("analysis-evidence")).toContainText(
-    "sig_primary_weapon_preference",
+    "가장 많이 사용한 무기",
   );
 
   await page.getByTestId("open-analysis").click();

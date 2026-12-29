@@ -38,9 +38,18 @@ const FRESHNESS_BADGE: Record<string, { label: string; className: string }> = {
   unknown: { label: "상태 미확인", className: "badge-slate" },
 };
 
+const EVIDENCE_LABEL: Record<string, string> = {
+  sig_solo_small_scale_mix: "전투 규모별 킬 비중",
+  sig_active_cadence: "활동일과 킬·데스",
+  sig_primary_weapon_preference: "가장 많이 사용한 무기",
+  sig_secondary_weapon_preference: "두 번째로 많이 사용한 무기",
+  sig_guild_context: "길드 정보",
+  sig_missing_fields: "확인할 수 없는 기록",
+};
+
 const SOURCE_LABEL: Record<string, string> = {
-  "albion-gameinfo-api": "알비온 공식 API (실시간)",
-  "fixture-albion-provider": "예시 샘플 데이터",
+  "albion-gameinfo-api": "알비온 공식 API",
+  "fixture-albion-provider": "예시 캐릭터",
 };
 
 function formatFame(value: number): string {
@@ -274,7 +283,7 @@ export default async function CharacterProfilePage({
               플레이스타일 분석
             </h2>
             <span className="badge-slate font-mono text-[11px]">
-              {analysis.analyzerVersion}
+              공개 전적 기준
             </span>
           </div>
 
@@ -315,8 +324,7 @@ export default async function CharacterProfilePage({
             <span>데이터 부족 경고 ({analysis.missingDataWarnings.length})</span>
           </div>
           <p className="mt-1 text-xs text-slate-400">
-            공개 스냅샷에 포함되지 않은 항목을 투명하게 표시하며 분석 신뢰도에
-            반영합니다.
+            공개 기록에서 확인할 수 없는 항목은 분석 신뢰도에 반영합니다.
           </p>
           <ul className="mt-3 space-y-2.5 text-xs leading-relaxed text-slate-200">
             {analysis.missingDataWarnings.map((warning, idx) => (
@@ -420,12 +428,9 @@ export default async function CharacterProfilePage({
               className="rounded-lg border border-obsidian-700/80 bg-obsidian-950/70 p-3 text-xs"
             >
               <div className="flex flex-wrap items-center justify-between gap-1">
-                <code className="font-mono text-amberforge-400">
-                  {ref.signalId}
-                </code>
-                <code className="font-mono text-[11px] text-slate-500">
-                  {ref.fieldPath}
-                </code>
+                <strong className="text-amberforge-400">
+                  {EVIDENCE_LABEL[ref.signalId] ?? "분석 근거"}
+                </strong>
               </div>
               <p className="mt-1.5 font-medium text-slate-200">
                 {ref.observedValue}
@@ -463,7 +468,7 @@ export default async function CharacterProfilePage({
                     </span>
                   </div>
                   <p className="mt-1 text-slate-400">
-                    상태: {sheet.status} · 신뢰도 {sheet.confidence.toFixed(2)}
+                    {sheet.status === "active" ? "사용 중" : "이전 버전"} · 신뢰도 {sheet.confidence.toFixed(2)}
                   </p>
                 </div>
                 <ArrowRight className="h-4 w-4 text-slate-400" />

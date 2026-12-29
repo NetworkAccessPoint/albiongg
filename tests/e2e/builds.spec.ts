@@ -21,6 +21,8 @@ test("mobile slot picker returns to gear and resets search", async ({
   const weapon = page.getByRole("button", { name: "주무기 선택", exact: true });
   await weapon.click();
   const picker = page.getByRole("dialog");
+  await picker.getByLabel("아이템 박스 검색").fill("카빙");
+  await expect(picker.getByRole("button", { name: "조각용 소드", exact: true })).toBeVisible();
   await picker.getByLabel("아이템 박스 검색").fill("섀도우콜러");
   await picker.getByRole("button", { name: "섀도우콜러", exact: true }).click();
   await expect(picker).not.toBeVisible();

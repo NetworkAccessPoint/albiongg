@@ -1,5 +1,6 @@
 "use client";
 
+import { itemSearchText } from "@/lib/albion/item-search";
 import Image from "next/image";
 import Link from "next/link";
 import { useMemo, useState, useRef } from "react";
@@ -106,7 +107,7 @@ const CATALOG_BY_SLOT: Record<SlotKey, CatalogOption[]> = {
     }))
     .sort((a, b) => a.label.localeCompare(b.label, "ko")),
   s: GEAR_ENTRIES.filter(
-    ([k]) => k.startsWith("SHOES_") && !k.includes("_GATHERER_"),
+    ([k]) => k.startsWith("SHOES_"),
   )
     .map(([code, label]) => ({
       code,
@@ -268,7 +269,7 @@ export function BuildBuilder({ initial }: { initial: BuildBuilderInitial }) {
       if (subFilter !== "전체" && item.subGroup !== subFilter) return false;
       if (!q) return true;
       return (
-        item.label.toLowerCase().includes(q) ||
+        itemSearchText(item.label).includes(q) ||
         item.code.toLowerCase().includes(q) ||
         (item.subGroup?.toLowerCase().includes(q) ?? false)
       );
@@ -278,7 +279,7 @@ export function BuildBuilder({ initial }: { initial: BuildBuilderInitial }) {
     // Cross-slot fallback search so users can find any item even if they didn't switch tabs
     return SLOT_ORDER.flatMap((sk) => CATALOG_BY_SLOT[sk]).filter(
       (item) =>
-        item.label.toLowerCase().includes(q) ||
+        itemSearchText(item.label).includes(q) ||
         item.code.toLowerCase().includes(q),
     );
   }, [activeSlot, subFilter, search]);

@@ -72,7 +72,7 @@ export interface CharacterAnalysisResult {
 
 const MISSING_FIELD_WARNING_MAP: Record<string, string> = {
   food_potion_history:
-    "데이터 부족: 최근 소모품(음식·포션) 사용 이력이 공개 스냅샷에 포함되어 있지 않아 표준 브롤러 소모품 기준으로 보완해야 합니다.",
+    "데이터 부족: 음식과 포션 사용 이력은 공개 기록에서 확인할 수 없습니다.",
   weapon_spec_levels:
     "데이터 부족: 무기 전문화(스펙) 레벨은 비공개 정보이므로 실제 아이템 파워 효율은 본인 스펙에 맞춰 확인해야 합니다.",
   zvz_attendance_logs:
@@ -240,7 +240,7 @@ export function analyzeCharacterSnapshot(
   for (const field of missingFields) {
     missingDataWarnings.push(
       MISSING_FIELD_WARNING_MAP[field] ??
-        `데이터 부족: 스냅샷에서 '${field}' 필드를 확인할 수 없습니다.`,
+        `데이터 부족: ${field.includes("조회 실패") ? field : "일부 기록을 확인할 수 없습니다."}`,
     );
   }
   if (combatSummary.avgPartySize === null) {
@@ -275,7 +275,7 @@ export function analyzeCharacterSnapshot(
       signalId: "sig_solo_small_scale_mix",
       fieldPath:
         "snapshot.combatSummary.{soloKills,smallScaleKills,zvzKills,avgPartySize}",
-      observedValue: `솔로 ${combatSummary.soloKills}킬 / 소규모 ${combatSummary.smallScaleKills}킬 / ZvZ ${combatSummary.zvzKills}킬 / 평균 파티 ${combatSummary.avgPartySize ?? "미확인"}명`,
+      observedValue: `솔로 ${combatSummary.soloKills}킬 / 소규모 ${combatSummary.smallScaleKills}킬 / ZvZ ${combatSummary.zvzKills}킬 / 평균 파티 ${combatSummary.avgPartySize === null ? "미확인" : combatSummary.avgPartySize + "명"}`,
       interpretationKo: `최근 ${windowDays}일 공개 킬 표본에서 솔로 ${Math.round(soloRatio*100)}%, 소규모 ${Math.round(smallScaleRatio*100)}%, 8인 이상 ${Math.round(zvzRatio*100)}%입니다.`,
     },
     {
@@ -319,7 +319,12 @@ export function analyzeCharacterSnapshot(
     evidenceRefs.push({
       signalId: "sig_missing_fields",
       fieldPath: "snapshot.missingFields",
-      observedValue: missingFields.join(", "),
+      observedValue: missingFields.map(field => ({
+        food_potion_history: "음식·포션 사용 내역",
+        weapon_spec_levels: "무기 전문화 레벨",
+        zvz_attendance_logs: "길드 대규모 전투 참여 기록",
+        arena_match_history: "아레나 전적",
+      }[field] ?? (field.includes("조회 실패") ? field : "기타 비공개 기록"))).join(", "),
       interpretationKo:
         "소모품·전문 스펙 등 비공개/누락 항목으로 인해 분석 신뢰도를 보수적으로 조정했습니다.",
     });

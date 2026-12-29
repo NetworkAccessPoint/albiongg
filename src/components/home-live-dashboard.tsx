@@ -108,7 +108,7 @@ export function HomeLiveDashboard({
                   경제 · 제작 · 인챈트 · 섬 계산기
                 </p>
                 <p className="text-xs text-slate-400">
-                  제련·제련 체인·제작·인챈트 손익 · 섬 플래너 · HO RRR · 골드 포트폴리오
+                  제련·제련 체인·제작·인챈트 손익 · 섬 플래너 · 은신처 자원 반환율 · 골드 포트폴리오
                 </p>
               </div>
             </div>
