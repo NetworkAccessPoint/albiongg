@@ -16,3 +16,17 @@ it("uses the game world coordinates and recorded Outlands markers", () => {
   expect(count("월드 보스")).toBe(8);
   expect(zones.find(z => z.name === "Avalanche Ravine")?.pois).toContain("성 (Castle)");
 });
+
+it("aligns every Royal zone to the high-resolution terrain grid", async () => {
+  const { royalPoint, royalTiles } = await import("@/lib/albion/world-map-data");
+  const { readFileSync } = await import("node:fs");
+  expect(royalPoint(28.21, -288.95)).toEqual({ rx: 251, ry: 256 });
+  for (const tile of royalTiles) {
+    const data = readFileSync("public" + tile.src);
+    expect([data.readUInt16LE(26), data.readUInt16LE(28)]).toEqual([512, 512]);
+  }
+  for (const z of WORLD_MAP_ZONES.filter(z => z.continent !== "아웃랜드")) {
+    expect(royalTiles.some(t => z.rx >= t.rx && z.rx < t.rx + t.size &&
+      z.ry >= t.ry && z.ry < t.ry + t.size), z.name).toBe(true);
+  }
+});

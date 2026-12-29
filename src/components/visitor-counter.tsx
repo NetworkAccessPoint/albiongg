@@ -87,18 +87,18 @@ export function VisitorCounter({
   return (
     <div
       className={`inline-flex items-center gap-2 rounded-full border border-obsidian-700/80 bg-obsidian-950/90 px-3 py-1 text-[11px] font-medium text-slate-300 tabular-nums ${className}`}
-      title="최근 2분 활동 · 오늘 활동한 방문자 추정치 (한국 시간 기준, 동일 IP 및 당일 쿠키 중복 제외)"
+      title="실시간 접속자 (최근 2분) · 오늘 누적 방문자 (한국 시간 기준)"
     >
       <span className="inline-flex items-center gap-1.5">
         <span className="relative flex size-2">
           <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-jade-400 opacity-75" />
           <span className="relative inline-flex size-2 rounded-full bg-jade-400" />
         </span>
-        최근 2분 <strong className="text-jade-400">{counts.online.toLocaleString("ko-KR")}</strong>
+        실시간 <strong className="text-jade-400">{counts.online.toLocaleString("ko-KR")}</strong>
       </span>
       <span className="text-obsidian-600">·</span>
       <span>
-        오늘 추정 <strong className="text-amberforge-300">{counts.today.toLocaleString("ko-KR")}</strong>
+        오늘 <strong className="text-amberforge-300">{counts.today.toLocaleString("ko-KR")}</strong>
       </span>
     </div>
   );

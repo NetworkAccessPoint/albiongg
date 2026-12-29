@@ -13,7 +13,7 @@ import {
   ZoomOut,
 } from "lucide-react";
 import {
-  outlandsPoint, outlandsScale,
+  outlandsPoint, outlandsScale, royalTiles,
   computeAllHopsFrom,
   findShortestWorldPath,
   WORLD_MAP_ZONES,
@@ -276,7 +276,6 @@ export function WorldMapExplorer() {
     "all",
   );
 
-  // Continent view: Royal (aligned to real worldmap.webp!) vs Outlands (full biome terrain + portals!)
   const [continentView, setContinentView] = useState<
     "all" | "royal" | "outlands"
   >("royal");
@@ -925,21 +924,17 @@ export function WorldMapExplorer() {
                 style={{ width: `${zoom * 100}%`, height: `${zoom * 100}%` }}
                 className="block"
               >
-                {/* Real Royal Continent Terrain Texture aligned pixel-for-pixel to world.xml! */}
                 {(continentView === "royal" || continentView === "all") && (
                   <g>
                     <clipPath id="royal-clip">
                       <rect x="0" y="0" width="512" height="580" />
                     </clipPath>
-                    <image
-                      href="/game-assets/world/worldmap.webp"
-                      x="0"
-                      y="-444"
-                      width="512"
-                      height="1024"
-                      opacity="0.92"
-                      clipPath="url(#royal-clip)"
-                    />
+                    <g clipPath="url(#royal-clip)" pointerEvents="none">
+                      {royalTiles.map(({ src, rx, ry, size }) => (
+                        <image key={src} href={src} x={rx} y={ry} preserveAspectRatio="none"
+                          width={size + 0.25} height={size + 0.25} />
+                      ))}
+                    </g>
                     {continentView === "all" && (
                       <text
                         x="256"
@@ -1160,15 +1155,13 @@ export function WorldMapExplorer() {
                 지도를 스크롤해 이동하세요.
               </p>
             )}
-            {continentView !== "royal" && (
               <p className="text-xs text-slate-400">
-                {landmark && <strong className="mr-2 text-amberforge-300">
+                {continentView !== "royal" && landmark && <strong className="mr-2 text-amberforge-300">
                   {WORLD_MAP_ZONES.filter(z => z.continent === "아웃랜드" && z.pois.includes(landmark)).length}개 구역
                 </strong>}
                 구역·지점 <a className="underline" href="https://github.com/ao-data/ao-bin-dumps/blob/d277a5cf8a76535f1dccadbf35b36350ae2665aa/cluster/world.xml">Albion Online 게임 데이터</a>
                 {" · "}지형 <a className="underline" href="https://www.albiononlinebuilds.com/maps/world">Albion Online Builds</a>
               </p>
-            )}
             {/* Legend */}
             <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-400">
               <span className="inline-flex items-center gap-1">

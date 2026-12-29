@@ -91,6 +91,23 @@ const PORTAL_PAIRS: Array<[string, string]> = [
 ];
 
 // Game world.xml positions share the terrain tile origin (512, 512) at zoom zero.
+const royalScale = 1.45;
+
+// Anchor both the terrain and the markers to Caerleon in the 512 × 580 view.
+export function royalPoint(wx: number, wy: number) {
+  return { rx: 251 + (wx - 28.21) * royalScale, ry: 256 - (wy + 288.95) * royalScale };
+}
+
+// Each level 3 tile covers 64 game units at 8 pixels per unit.
+export const royalTiles = Array.from({ length: 49 }, (_, i) => {
+  const x = 5 + i % 7, y = 9 + Math.floor(i / 7);
+  return {
+    src: `/game-assets/world/royal/${x}_${y}.webp`,
+    size: 64 * royalScale,
+    ...royalPoint(x * 64 - 512, 512 - y * 64),
+  };
+});
+
 export const outlandsScale = 0.85;
 export function outlandsPoint(wx: number, wy: number) {
   return { ox: 270 + (wx + 25) * outlandsScale, oy: 270 + (165 - wy) * outlandsScale };
@@ -119,11 +136,7 @@ function buildWorldZones(): WorldZoneDetail[] {
       if (sub % 4 === 1) pois.push("고정 던전");
     }
 
-    // Calibrated pixel coordinates on Royal Continent view (512 x 580 crop of 512x1024 worldmap.webp, y=444..1024)
-    // Anchored directly to Caerleon (wx=28.21, wy=-288.95) -> (px=251, py=700 -> crop y=256)
-    const rx = Math.round((251 + (z.wx - 28.21) * 1.45) * 10) / 10;
-    const ry = Math.round((256 - (z.wy + 288.95) * 1.45) * 10) / 10;
-
+    const { rx, ry } = royalPoint(z.wx, z.wy);
     const { ox, oy } = outlandsPoint(z.wx, z.wy);
 
     return {
