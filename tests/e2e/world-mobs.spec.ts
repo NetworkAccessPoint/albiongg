@@ -103,3 +103,17 @@ test("directory opens the portal workspace on demand and returns to the list", a
   await page.getByRole("button", { name: /아발론 구역 도감/ }).click();
   await expect(page.getByPlaceholder(/구역명 부분 검색/)).toBeVisible();
 });
+
+test("Outlands terrain and game markers work in the continent and world views", async ({ page }) => {
+  await page.goto("/world");
+  const map = page.locator("#world-map");
+  await map.getByRole("button", { name: "아웃랜드", exact: true }).click();
+  const svg = map.locator('svg[aria-label="월드맵"]');
+  await expect(svg.locator('image[href*="outlands/"]')).toHaveCount(30);
+  await expect(svg.locator("title")).toHaveCount(284);
+  await map.getByRole("button", { name: "성", exact: true }).click();
+  await expect(map.getByText("23개 구역", { exact: true })).toBeVisible();
+  await map.getByRole("button", { name: "전체", exact: true }).click();
+  await expect(svg.locator("title")).toHaveCount(418);
+  await expect(svg.locator('image[href*="outlands/"]')).toHaveCount(30);
+});

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useMemo, useRef, useState } from "react";
 import {
+  Castle, Flag, Pickaxe, Skull, Tent,
   Compass,
   MapPin,
   Navigation,
@@ -12,6 +13,7 @@ import {
   ZoomOut,
 } from "lucide-react";
 import {
+  outlandsPoint, outlandsScale,
   computeAllHopsFrom,
   findShortestWorldPath,
   WORLD_MAP_ZONES,
@@ -122,14 +124,17 @@ const PVP_STYLE: Record<
   },
 };
 
-const BIOME_TERRAIN_FILL: Record<ZoneBiome, string> = {
-  숲: "#2c4a21",
-  늪: "#595c26",
-  스텝: "#a88b50",
-  고원: "#566b38",
-  산: "#8e9eb2",
-  안개: "#4c3568",
-};
+const landmarks = [
+  { key: "성 (Castle)", label: "성", icon: Castle },
+  { key: "성 전초기지", label: "전초기지", icon: Flag },
+  { key: "밀수꾼의 아지트", label: "밀수꾼", icon: Tent },
+  { key: "풍부한 자원 지대", label: "자원 지대", icon: Pickaxe },
+  { key: "월드 보스", label: "월드 보스", icon: Skull },
+];
+const terrainTiles = Array.from({ length: 30 }, (_, i) => {
+  const x = 1 + (i % 6), y = Math.floor(i / 6);
+  return { src: `/game-assets/world/outlands/${x}_${y}.webp`, ...outlandsPoint(x * 128 - 512, 512 - y * 128) };
+});
 
 const TIER_DOT_COLOR: Record<number, string> = {
   5: "#38bdf8",
@@ -275,6 +280,8 @@ export function WorldMapExplorer() {
   const [continentView, setContinentView] = useState<
     "all" | "royal" | "outlands"
   >("royal");
+  const [landmark, setLandmark] = useState("");
+  const LandmarkIcon = landmarks.find(item => item.key === landmark)?.icon;
   const mapPanel = useRef<HTMLElement>(null);
   const viewport = useRef<HTMLDivElement>(null);
   const [zoom, setZoom] = useState(1);
@@ -371,6 +378,12 @@ export function WorldMapExplorer() {
           ),
     [continentView],
   );
+
+  // Paint settlement labels above regular nodes, keeping those nodes clickable.
+  const paintedZones = useMemo(() => [
+    ...visibleZones.filter(z => z.pvp !== "city"),
+    ...visibleZones.filter(z => z.pvp === "city"),
+  ], [visibleZones]);
 
   // Unique road edges within the visible continent
   const visibleEdges = useMemo(() => {
@@ -887,6 +900,17 @@ export function WorldMapExplorer() {
               </div>
             </div>
 
+            {continentView !== "royal" && (
+              <div role="group" aria-label="아웃랜드 주요 지점" className="flex flex-wrap items-center gap-1.5">
+                {landmarks.map(({ key, label, icon: Icon }) => (
+                  <button key={key} type="button" aria-pressed={landmark === key}
+                    className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-obsidian-700 bg-obsidian-950 px-2 text-xs text-slate-300 aria-pressed:border-amberforge-400 aria-pressed:bg-amberforge-500/15 aria-pressed:text-amberforge-300"
+                    onClick={() => setLandmark(landmark === key ? "" : key)}>
+                    <Icon size={14} />{label}
+                  </button>
+                ))}
+              </div>
+            )}
             <div
               ref={viewport}
               style={{
@@ -931,53 +955,23 @@ export function WorldMapExplorer() {
                   </g>
                 )}
 
-                {/* Authentic Outlands (Black Zone) Biome Landmass rendered from 284 official world.xml coordinates */}
-                {(continentView === "outlands" || continentView === "all") && (
-                  <g>
-                    {/* Coastline glow */}
-                    {WORLD_MAP_ZONES.filter(
-                      (z) => z.continent === "아웃랜드",
-                    ).map((z) => {
-                      const pos = getXY(z);
-                      return (
-                        <circle
-                          key={`coast-${z.id}`}
-                          cx={pos.x}
-                          cy={pos.y}
-                          r="26"
-                          fill="#1b3142"
-                        />
-                      );
-                    })}
-                    {/* Biome terrain fill */}
-                    {WORLD_MAP_ZONES.filter(
-                      (z) => z.continent === "아웃랜드",
-                    ).map((z) => {
-                      const pos = getXY(z);
-                      return (
-                        <circle
-                          key={`land-${z.id}`}
-                          cx={pos.x}
-                          cy={pos.y}
-                          r="20"
-                          fill={BIOME_TERRAIN_FILL[z.biome]}
-                          opacity="0.9"
-                        />
-                      );
-                    })}
+                {continentView !== "royal" && (
+                  <svg x={continentView === "all" ? 530 : 0} y={continentView === "all" ? 20 : 0}
+                    width="540" height="540" viewBox="0 0 540 540" overflow="hidden" pointerEvents="none">
+                    <rect width="540" height="540" fill="#121f25" />
+                    <clipPath id="outlands-terrain"><rect width="540" height="495" /></clipPath>
+                    <g clipPath="url(#outlands-terrain)">
+                      {terrainTiles.map(({ src, ox, oy }) => (
+                        <image key={src} href={src} x={ox} y={oy} preserveAspectRatio="none"
+                          width={128 * outlandsScale + 0.25} height={128 * outlandsScale + 0.25} />
+                      ))}
+                    </g>
                     {continentView === "all" && (
-                      <text
-                        x="800"
-                        y="24"
-                        textAnchor="middle"
-                        fontSize="13"
-                        fontWeight="800"
-                        fill="#d8b4fe"
-                      >
-                        아웃랜드 · 블랙존 (OUTLANDS)
+                      <text x="270" y="24" textAnchor="middle" fontSize="13" fontWeight="800" fill="#e2e8f0">
+                        아웃랜드 (OUTLANDS)
                       </text>
                     )}
-                  </g>
+                  </svg>
                 )}
 
                 {/* Real road connection edges from world.xml */}
@@ -1034,7 +1028,7 @@ export function WorldMapExplorer() {
                   })}
 
                 {/* Real-Coordinate Zone Nodes */}
-                {visibleZones.map((z) => {
+                {paintedZones.map((z) => {
                   const pos = getXY(z);
                   const isOrigin = originZone?.id === z.id;
                   const isSelected = selectedId === z.id;
@@ -1044,7 +1038,9 @@ export function WorldMapExplorer() {
                   const isOnRoute = activeRouteIds.includes(z.id);
                   const isPortal = z.name.includes("Portal");
                   const isRest = z.name.includes("Rest");
+                  const highlighted = z.continent === "아웃랜드" && z.pois.includes(landmark);
                   const dimmed =
+                    (landmark && z.continent === "아웃랜드" && !highlighted && z.pvp !== "city") ||
                     (mode === "explore" && !isFiltered) ||
                     (mode === "recommend" &&
                       !isRec &&
@@ -1074,9 +1070,9 @@ export function WorldMapExplorer() {
                       key={z.id}
                       onClick={() => setSelectedId(z.id)}
                       className="cursor-pointer"
-                      opacity={dimmed && !isSelected && !isOrigin ? 0.32 : 1}
+                      opacity={dimmed && !isSelected && !isOrigin && !isOnRoute ? 0.32 : 1}
                     >
-                      <title>{`${z.name} · T${z.tier} ${PVP_STYLE[z.pvp].label}`}</title>
+                      <title>{`${z.name} · T${z.tier} ${PVP_STYLE[z.pvp].label} ${z.pois.join(" · ")}`}</title>
                       {isSelected && (
                         <circle
                           cx={pos.x}
@@ -1087,7 +1083,12 @@ export function WorldMapExplorer() {
                           strokeWidth={2}
                         />
                       )}
-                      {CITY_ICON_BY_NAME[z.name] ? (
+                      {highlighted && LandmarkIcon ? (
+                        <g transform={`translate(${pos.x} ${pos.y})`}>
+                          <circle r="7" fill="#24190b" stroke="#fbbf24" strokeWidth="1" />
+                          <LandmarkIcon x={-4.5} y={-4.5} size={9} color="#fde68a" />
+                        </g>
+                      ) : CITY_ICON_BY_NAME[z.name] ? (
                         <image
                           href={CITY_ICON_BY_NAME[z.name]}
                           x={pos.x - 13}
@@ -1122,6 +1123,7 @@ export function WorldMapExplorer() {
                         <text
                           x={pos.x}
                           y={pos.y - r - 4}
+                          pointerEvents="none"
                           textAnchor="middle"
                           fontSize={z.pvp === "city" ? "9" : "8.5"}
                           fontWeight="800"
@@ -1158,6 +1160,15 @@ export function WorldMapExplorer() {
                 지도를 스크롤해 이동하세요.
               </p>
             )}
+            {continentView !== "royal" && (
+              <p className="text-xs text-slate-400">
+                {landmark && <strong className="mr-2 text-amberforge-300">
+                  {WORLD_MAP_ZONES.filter(z => z.continent === "아웃랜드" && z.pois.includes(landmark)).length}개 구역
+                </strong>}
+                구역·지점 <a className="underline" href="https://github.com/ao-data/ao-bin-dumps/blob/d277a5cf8a76535f1dccadbf35b36350ae2665aa/cluster/world.xml">Albion Online 게임 데이터</a>
+                {" · "}지형 <a className="underline" href="https://www.albiononlinebuilds.com/maps/world">Albion Online Builds</a>
+              </p>
+            )}
             {/* Legend */}
             <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-400">
               <span className="inline-flex items-center gap-1">
@@ -1168,22 +1179,19 @@ export function WorldMapExplorer() {
                 <span className="inline-block size-2.5 rounded-full bg-amberforge-400" />
                 추천 구역
               </span>
-              <span className="inline-flex items-center gap-1">
-                <span className="inline-block size-2.5 rounded-full bg-sky-400" />
-                블루존
-              </span>
-              <span className="inline-flex items-center gap-1">
-                <span className="inline-block size-2.5 rounded-full bg-yellow-400" />
-                옐로존
-              </span>
-              <span className="inline-flex items-center gap-1">
-                <span className="inline-block size-2.5 rounded-full bg-crimson-400" />
-                레드존
-              </span>
-              <span className="inline-flex items-center gap-1">
-                <span className="inline-block size-2.5 rounded-full bg-purple-400" />
-                블랙존
-              </span>
+              {continentView !== "outlands" && (
+                <>
+                  <span className="inline-flex items-center gap-1"><span className="size-2.5 rounded-full bg-sky-400" />블루존</span>
+                  <span className="inline-flex items-center gap-1"><span className="size-2.5 rounded-full bg-yellow-400" />옐로존</span>
+                  <span className="inline-flex items-center gap-1"><span className="size-2.5 rounded-full bg-crimson-400" />레드존</span>
+                </>
+              )}
+              {continentView !== "royal" && Object.entries(TIER_DOT_COLOR).map(([tier, color]) => (
+                <span key={tier} className="inline-flex items-center gap-1">
+                  <span className="size-2.5 rounded-full" style={{ backgroundColor: color }} />
+                  T{tier}
+                </span>
+              ))}
             </div>
           </section>
 
