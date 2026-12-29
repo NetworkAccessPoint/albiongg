@@ -113,10 +113,10 @@ async function Report({
           </Link>
           <Link
             prefetch={false}
-            href={`/characters/${region}/${encodeURIComponent(person.Name)}/coach?source=live`}
+            href={`/characters/${region}/${encodeURIComponent(person.Name)}?source=live#analysis`}
             className="rounded-lg bg-amberforge-500 px-3.5 py-2 text-xs font-bold text-obsidian-950 transition hover:bg-amberforge-400"
           >
-            AI 빌드 코칭 →
+            AI 성향 분석 →
           </Link>
         </div>
       </div>

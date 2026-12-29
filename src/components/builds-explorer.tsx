@@ -278,7 +278,7 @@ export function BuildsExplorer({
             className="inline-flex items-center gap-2 hover:underline"
           >
             <Sparkles size={16} />
-            캐릭터 코칭
+            캐릭터 검색
           </Link>
         </div>
       </section>

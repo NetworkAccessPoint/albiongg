@@ -58,10 +58,10 @@ model CharacterSnapshot {
   region             String
   freshnessState     String
   windowDays         Int                 @default(14)
-  killFame           Int
-  deathFame          Int
-  pveFame            Int
-  gatheringFame      Int
+  killFame           BigInt
+  deathFame          BigInt
+  pveFame            BigInt
+  gatheringFame      BigInt
   soloKills          Int
   smallScaleKills    Int
   zvzKills           Int

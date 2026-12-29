@@ -78,6 +78,12 @@ describe("Live Gameinfo Adapter & Search Candidates", () => {
       new Date("2026-03-18T12:00:00Z"),
     );
 
+    const big = buildLiveSnapshotFromGameinfo("asia", { ...person, KillFame: 4_000_000_000 },
+      [...events, { ...events[0], EventId: 111111, TimeStamp: "2025-01-01T00:00:00Z" }],
+      new Date("2026-03-18T12:00:00Z"));
+    expect(big.combatSummary.killFame).toBe(4_000_000_000);
+    expect(big.combatSummary.soloKills).toBe(1);
+    expect(analyzeCharacterSnapshot(big).evidenceRefs.map(e => e.interpretationKo).join(" ")).not.toContain("고기동 추격형 도끼");
     expect(snapshot.isFixture).toBe(false);
     expect(snapshot.source).toBe("albion-gameinfo-api");
     expect(snapshot.combatSummary.soloKills).toBe(1);

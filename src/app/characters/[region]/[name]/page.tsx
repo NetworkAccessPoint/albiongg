@@ -62,7 +62,7 @@ export default async function CharacterProfilePage({
     notFound();
   }
 
-  const decodedName = decodeURIComponent(name);
+  const decodedName = name;
   const allowLive = source !== "fixture";
   const profile = await syncAndGetCharacterProfile(
     region as AlbionRegion,
@@ -76,7 +76,7 @@ export default async function CharacterProfilePage({
   const { character, snapshot, analysis, recentBuildSheets } = profile;
   const cachedAi = !character.isFixture
     ? await getDbCache<{ report: AiCharacterReport; model: string }>(
-        `ai_report:${character.region}:${character.name.toLowerCase()}`,
+        `playstyle:v1:${character.region}:${character.name.toLowerCase()}`,
       )
     : null;
   const freshness = FRESHNESS_BADGE[snapshot.freshnessState] ?? {
@@ -84,7 +84,6 @@ export default async function CharacterProfilePage({
     className: "badge-slate",
   };
 
-  const coachHref = `/characters/${character.region}/${encodeURIComponent(character.name)}/coach${character.isFixture ? "" : "?source=live"}`;
 
   return (
     <div className="space-y-6">
@@ -150,12 +149,12 @@ export default async function CharacterProfilePage({
           </div>
 
           <Link
-            href={coachHref}
-            data-testid="start-coaching-cta"
+            href="#analysis"
+            data-testid="open-analysis"
             className="btn-forge shrink-0 whitespace-nowrap px-5 py-3 text-sm"
           >
             <Sparkles className="h-4 w-4" />
-            <span>AI 빌드 코칭 시작</span>
+            <span>플레이 성향 분석</span>
             <ArrowRight className="h-4 w-4" />
           </Link>
         </div>
@@ -171,11 +170,13 @@ export default async function CharacterProfilePage({
         )}
       </section>
 
-      {/* Combat / Activity Summary Cards */}
+      {!character.isFixture && <p className="text-xs text-slate-400">
+        최근 30일 이내 공개 킬·데스와 월간 주요 교전을 중복 없이 집계합니다. API 조회 한도로 일부 기록이 빠질 수 있습니다.
+      </p>}
       <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <div className="panel-surface p-4">
           <p className="text-xs text-slate-400">
-            최근 {analysis.windowDays}일 PvP 킬 / 데스
+            최근 {analysis.windowDays}일 PvP 킬 / 데스 표본
           </p>
           <p className="stat-figure mt-1.5 text-2xl font-bold">
             {analysis.activitySignals.totalPvpKills}킬{" "}
@@ -210,7 +211,7 @@ export default async function CharacterProfilePage({
               / {formatFame(snapshot.combatSummary.deathFame)}
             </span>
           </p>
-          <p className="mt-1 text-xs text-slate-400">공개 킬보드 집계 기준</p>
+          <p className="mt-1 text-xs text-slate-400">누적 명성 기준</p>
         </div>
 
         <div className="panel-surface p-4">
@@ -225,17 +226,16 @@ export default async function CharacterProfilePage({
             {snapshot.combatSummary.pveFame === 0 &&
             snapshot.combatSummary.gatheringFame === 0
               ? "공개 킬보드 API 미제공 항목"
-              : "전투 중심 · 채집 비중 낮음"}
+              : "누적 PvE 및 채집 기록"}
           </p>
         </div>
       </section>
 
       {character.isFixture && character.guild?.name === guild && character.name === player && <BattleLog />}
-      {!character.isFixture && (
+      <div id="analysis" className="scroll-mt-20">
         <CharacterAiReport
           region={character.region}
           name={character.name}
-          coachHref={coachHref}
           sampledEvents={Number(
             (snapshot.rawPayload as Record<string, unknown> | undefined)
               ?.sampledEvents ?? 0,
@@ -263,8 +263,9 @@ export default async function CharacterProfilePage({
           }
           initialReport={cachedAi?.payload.report ?? null}
           initialModel={cachedAi?.payload.model ?? null}
+          fixture={character.isFixture}
         />
-      )}
+      </div>
       {/* Deterministic Playstyle Analysis + Missing Data Warnings */}
       <section className="grid gap-6 lg:grid-cols-3">
         <div className="panel-surface space-y-4 p-5 lg:col-span-2">

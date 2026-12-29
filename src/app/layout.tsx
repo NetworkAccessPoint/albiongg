@@ -19,7 +19,7 @@ const mobileBanner = getImageProps({
 export const metadata: Metadata = {
   title: "AlbionGG — 알비온 온라인 캐릭터 인텔리전스 & AI 빌드 코치",
   description:
-    "공개 캐릭터 스냅샷 기반 플레이스타일 분석과 근거 중심 AI 빌드 코칭·버전형 빌드 시트 서비스",
+    "공개 캐릭터 스냅샷 기반 플레이스타일 분석과 AI 플레이 성향 분석, 빌드와 시세 정보",
 };
 
 export default function RootLayout({
@@ -43,7 +43,7 @@ export default function RootLayout({
         </main>
         <footer className="mt-16 border-t border-obsidian-800 bg-obsidian-950/80 py-6 text-center text-xs text-slate-500">
           <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-center gap-3 px-4 sm:justify-between">
-            <span>AlbionGG — 캐릭터 · 길드 전투 · 빌드 코칭 · 시세</span>
+            <span>AlbionGG — 캐릭터 · 길드 전투 · 빌드 추천 · 시세</span>
             <VisitorCounter passive />
           </div>
         </footer>

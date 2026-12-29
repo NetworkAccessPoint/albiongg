@@ -37,7 +37,7 @@ export default async function BuildSheetDetailPage({
   };
 
   const profileHref = `/characters/${sheet.character.region}/${encodeURIComponent(sheet.character.name)}`;
-  const coachHref = `${profileHref}/coach`;
+  const analysisHref = `${profileHref}#analysis`;
 
   return (
     <div className="space-y-6">
@@ -83,11 +83,11 @@ export default async function BuildSheetDetailPage({
           </div>
 
           <Link
-            href={coachHref}
+            href={analysisHref}
             className="inline-flex items-center gap-2 rounded-xl border border-amberforge-500/40 bg-amberforge-500/10 px-4 py-2.5 text-xs font-bold text-amberforge-400 transition hover:bg-amberforge-500/20"
           >
             <Sparkles className="h-4 w-4" />
-            <span>코치에서 새 버전 개정하기</span>
+            <span>캐릭터 성향 분석 보기</span>
           </Link>
         </div>
       </section>

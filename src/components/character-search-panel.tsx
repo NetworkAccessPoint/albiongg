@@ -207,10 +207,10 @@ export function CharacterSearchPanel({
                       프로필 보기
                     </Link>
                     <Link
-                      href={url + "/coach"}
+                      href={url + "#analysis"}
                       className="inline-flex items-center gap-1 hover:underline"
                     >
-                      코칭 받기 <ArrowRight size={15} />
+                      성향 분석 <ArrowRight size={15} />
                     </Link>
                   </div>
                 </article>

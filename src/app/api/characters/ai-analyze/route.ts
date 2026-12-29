@@ -15,39 +15,14 @@ const reqSchema = z.object({
 });
 
 const aiReportSchema = z.object({
-  archetype_title: z.string().min(1),
-  overall_grade: z.string().min(1),
-  public_tags: z
-    .array(z.string().min(1))
-    .transform((arr) => arr.slice(0, 6))
-    .optional(),
-  ally_perspective: z.string().min(1).optional(),
-  enemy_perspective: z.string().min(1).optional(),
-  blind_spot: z.string().min(1).optional(),
-  executive_summary: z.string().min(1),
-  strengths: z
-    .array(z.string().min(1))
-    .min(1)
-    .transform((arr) => arr.slice(0, 6)),
-  weaknesses: z
-    .array(z.string().min(1))
-    .min(1)
-    .transform((arr) => arr.slice(0, 6)),
-  pvp_matchup_insight: z.string().min(1),
-  growth_roadmap: z
-    .array(
-      z.object({
-        title: z.string().min(1),
-        action: z.string().min(1),
-        impact: z.string().min(1),
-      }),
-    )
-    .min(1)
-    .transform((arr) => arr.slice(0, 5)),
-  recommended_next_weapons: z
-    .array(z.string().min(1))
-    .min(1)
-    .transform((arr) => arr.slice(0, 6)),
+  title: z.string().min(1).max(80),
+  summary: z.string().min(1).max(600),
+  insights: z.array(z.object({
+    topic: z.string().min(1).max(60),
+    observation: z.string().min(1).max(350),
+    evidence: z.enum(["combat", "equipment", "activity", "economy"]),
+  })).min(1).max(4),
+  limits: z.string().min(1).max(350),
 });
 
 export type AiCharacterReport = z.infer<typeof aiReportSchema>;
@@ -64,71 +39,9 @@ function extractJson(text: string): unknown {
   return JSON.parse(candidate.slice(start, end + 1));
 }
 
-function buildFallbackReport(
-  name: string,
-  pveTotal: number,
-  craftingTotal: number,
-  killFame: number,
-  deathFame: number,
-  topWeapon: string,
-): AiCharacterReport {
-  const ratio = deathFame > 0 ? (killFame / deathFame).toFixed(2) : "—";
-  return {
-    archetype_title:
-      craftingTotal > 10_000_000
-        ? "PvE · 제작 병행 멀티 플레이어"
-        : pveTotal > killFame * 3
-          ? "PvE 파밍 중심 성장형 파이터"
-          : "PvP 교전 중심 전투가",
-    overall_grade:
-      pveTotal + killFame > 300_000_000 ? "베테랑" : "중급 성장 구간",
-    public_tags: [
-      pveTotal > 100_000_000 ? "#파밍_베테랑" : "#성장형_모험가",
-      craftingTotal > 10_000_000 ? "#자급자족_제작러" : "#실전파_전투가",
-      `#${topWeapon.split(" ")[0]}_장인`,
-    ],
-    ally_perspective:
-      "아군과 길드원 입장에서는 꾸준한 파밍과 활동량으로 팀의 허리를 받쳐주는 성실한 멤버로 비칩니다.",
-    enemy_perspective:
-      "상대방 입장에서는 주력 무기 숙련도가 높아 정면 각을 주면 까다롭지만, 이탈 타이밍을 노리면 빈틈을 파고들 수 있는 상대로 보입니다.",
-    blind_spot:
-      "본인은 평소 스타일에 익숙해져 놓치기 쉽지만, 누적 PvE·경제 기반에 비해 PvP 생존 세팅 투자만 조금 보완해도 체감 전투력이 크게 올라갈 잠재력이 있습니다.",
-    executive_summary: `${name} 캐릭터는 누적 PvE 명성 ${(pveTotal / 1_000_000).toFixed(1)}M, 제작 명성 ${(craftingTotal / 1_000_000).toFixed(1)}M, PvP 킬/데스 명성비 ${ratio}를 기록 중입니다. 주력 무기(${topWeapon})를 기반으로 안정적인 경제·전투 밸런스를 갖추고 있으며, 최근 교전 표본을 토대로 취약 매치업을 보완하면 승률을 더 끌어올릴 수 있습니다.`,
-    strengths: [
-      `누적 PvE 명성 ${(pveTotal / 1_000_000).toFixed(1)}M 기반의 탄탄한 기본 스펙`,
-      `주력 무기 ${topWeapon} 중심의 일관된 숙련도 축적`,
-      craftingTotal > 1_000_000
-        ? `제작 명성 ${(craftingTotal / 1_000_000).toFixed(1)}M으로 자체 실버 수급 기반 보유`
-        : "실전 교전 참여도가 꾸준히 유지되는 활동성",
-    ],
-    weaknesses: [
-      "최근 데스 패턴 대비 방어기·탈출기(신발/망토) 운용 점검 필요",
-      "특정 카운터 무기군 상대로 교전 선택 기준(싸울 각 vs 빠질 각) 정교화 필요",
-    ],
-    pvp_matchup_insight:
-      "최근 교전 기록에서 데스가 집중된 무기군을 상대로는 선진입보다 상대 핵심 스킬을 뺀 뒤 반격하는 운영이 유리합니다.",
-    growth_roadmap: [
-      {
-        title: "주력 트리 100 스펙 완성 및 IP 효율화",
-        action: `${topWeapon} 계열 주력 무기·방어구 전문화를 집중 투자해 동티어 대비 +100 IP 우위를 확보하세요.`,
-        impact: "동일 예산으로 교전 생존율 및 킬 결정력 상승",
-      },
-      {
-        title: "취약 매치업 대응 방어구 스왑 연습",
-        action: "자주 당하는 무기 상대로 머리/포션(정화·저항·거대화)을 상황에 맞게 교체해 보세요.",
-        impact: "불리한 교전에서의 데스 손실 실버 절감",
-      },
-    ],
-    recommended_next_weapons: [
-      `${topWeapon} (주력 심화)`,
-      "배틀액스 또는 카빙 소드 (솔로·소규모 범용)",
-    ],
-  };
-}
-
 export async function POST(request: Request) {
   const clientIp =
-    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+    request.headers.get("cf-connecting-ip") ||
     request.headers.get("x-real-ip") ||
     "unknown";
   const rate = checkCoachRateLimit(clientIp);
@@ -158,7 +71,7 @@ export async function POST(request: Request) {
   }
 
   const { region, name, force } = parsed.data;
-  const cacheKey = `ai_report:${region}:${name.toLowerCase()}`;
+  const cacheKey = `playstyle:v1:${region}:${name.toLowerCase()}`;
   if (!force) {
     const dbCached = await getDbCache<{
       report: AiCharacterReport;
@@ -190,61 +103,34 @@ export async function POST(request: Request) {
   }
 
   const env = getServerEnv();
-  const raw = (profile.snapshot.rawPayload ?? {}) as Record<string, unknown>;
-  const lifetime = (raw.lifetime ?? {}) as Record<string, number>;
-  const topWeapon =
-    profile.analysis.preferredWeapons[0]?.weaponName ?? "주력 무기 미확인";
+  const { analysis, snapshot } = profile;
+  const { soloKills, smallScaleKills, zvzKills, deathsCount, pveFame, gatheringFame } = snapshot.combatSummary;
+  const facts = {
+    combat: `솔로 ${soloKills}킬 · 2~7인 ${smallScaleKills}킬 · 8인 이상 ${zvzKills}킬 · 데스 ${deathsCount}건`,
+    equipment: analysis.preferredWeapons.slice(0, 5).map(w => `${w.weaponName} ${w.usageCount}회`).join(" · ") || "관측 장비 없음",
+    activity: `최근 ${snapshot.windowDays}일 중 교전이 관측된 날짜 ${snapshot.combatSummary.activeDays14d}일`,
+    economy: `누적 PvE 명성 ${pveFame} · 채집 명성 ${gatheringFame}`,
+  };
+  const fallback = () => NextResponse.json({ ok: true, data: {
+    model: "summary", cached: false, report: {
+      title: "공개 기록 요약", summary: analysis.summaryKo,
+      insights: Object.entries(facts).map(([topic, observation]) => ({
+        topic, observation, evidence: topic,
+      })),
+      limits: snapshot.isFixture ? "예시 캐릭터의 기록입니다." : "AI 분석을 이용할 수 없어 공개 표본만 표시합니다.",
+    },
+  } });
+  if (snapshot.isFixture || env.AI_COACH_PROVIDER !== "deepseek" || !env.DEEPSEEK_API_BASE_URL ||
+      !env.DEEPSEEK_API_KEY || !env.DEEPSEEK_MODEL) return fallback();
 
-  if (
-    env.AI_COACH_PROVIDER !== "deepseek" ||
-    !env.DEEPSEEK_API_BASE_URL ||
-    !env.DEEPSEEK_API_KEY ||
-    !env.DEEPSEEK_MODEL
-  ) {
-    const report = buildFallbackReport(
-      profile.character.name,
-      lifetime.pveTotal ?? profile.snapshot.combatSummary.pveFame,
-      lifetime.craftingTotal ?? 0,
-      profile.snapshot.combatSummary.killFame,
-      profile.snapshot.combatSummary.deathFame,
-      topWeapon,
-    );
-    return NextResponse.json({
-      ok: true,
-      data: { report, model: "deterministic-fallback", cached: false },
-    });
-  }
-
-  const compactWeapons = profile.analysis.preferredWeapons
-    .slice(0, 5)
-    .map(
-      (w) =>
-        `${w.weaponName}(${w.usageCount}회, ${w.killCount}킬/${w.deathCount}데스, IP ${w.avgItemPower ?? "미확인"})`,
-    )
-    .join(", ");
-  const killedList = (
-    (raw.topKilledWeapons as Array<{ weapon: string; count: number }>) ?? []
-  )
-    .map((w) => `${w.weapon}×${w.count}`)
-    .join(", ");
-  const diedList = (
-    (raw.topDiedToWeapons as Array<{ weapon: string; count: number }>) ?? []
-  )
-    .map((w) => `${w.weapon}×${w.count}`)
-    .join(", ");
-
-  const compactSummary = [
-    `캐릭터: ${profile.character.name} (${profile.character.region}, 길드: ${profile.character.guild?.name ?? "무소속"})`,
-    `누적 PvE: ${Math.round((lifetime.pveTotal ?? 0) / 1e6)}M (아웃랜드 ${Math.round((lifetime.pveOutlands ?? 0) / 1e6)}M, 아발론 ${Math.round((lifetime.pveAvalon ?? 0) / 1e6)}M, 미스트 ${Math.round((lifetime.pveMists ?? 0) / 1e6)}M, 헬게이트 ${Math.round((lifetime.pveHellgate ?? 0) / 1e6)}M)`,
-    `경제/생활: 제작 ${Math.round((lifetime.craftingTotal ?? 0) / 1e6)}M, 농사 ${Math.round((lifetime.farmingFame ?? 0) / 1e6)}M, 채집 ${Math.round((lifetime.gatheringTotal ?? 0) / 1e6)}M`,
-    `PvP: 킬명성 ${Math.round(profile.snapshot.combatSummary.killFame / 1e6)}M, 데스명성 ${Math.round(profile.snapshot.combatSummary.deathFame / 1e6)}M, 명성비 ${raw.fameRatio ?? "미확인"}, 최근 표본 ${raw.sampledEvents ?? 0}건 (솔로 ${profile.snapshot.combatSummary.soloKills}킬 / 소규모 ${profile.snapshot.combatSummary.smallScaleKills}킬 / ZvZ ${profile.snapshot.combatSummary.zvzKills}킬 / ${profile.snapshot.combatSummary.deathsCount}데스)`,
-    `주력 무기: ${compactWeapons || "없음"}`,
-    `자주 처치한 무기: ${killedList || "표본 없음"}`,
-    `자주 당한 무기: ${diedList || "표본 없음"}`,
-  ].join("\n");
-
-  const systemPrompt = `너는 알비온 온라인 전문 데이터 애널리스트다. 실제 수치만 근거로 한국어 순수 JSON만 출력하라. JSON 문자열 내부에는 큰따옴표(")를 쓰지 말고 작은따옴표(')만 사용하라. 특히 '남들이 이 플레이어를 어떻게 보는지'(아군/길드원의 시선, 적/상대방의 시선, 본인은 잘 모르는 숨은 특징, 재미있고 정확한 해시태그 별명 3~4개)를 생생하게 담아라:
-{"archetype_title":string,"overall_grade":string,"public_tags":string[],"ally_perspective":string,"enemy_perspective":string,"blind_spot":string,"executive_summary":string,"strengths":string[],"weaknesses":string[],"pvp_matchup_insight":string,"growth_roadmap":[{"title":string,"action":string,"impact":string}],"recommended_next_weapons":string[]}`;
+  const compactSummary = JSON.stringify({ facts, missing: snapshot.missingFields });
+  const systemPrompt = `알비온 온라인 캐릭터의 게임 내 플레이 성향만 한국어로 분석한다.
+입력은 제한된 공개 표본이다. 교전 규모, 관측 장비의 집중도와 다양성, 활동 빈도, 누적 생활 기록을 구분하라.
+행동 패턴과 근거가 연결된 해석만 제시하라. 0은 미수집일 수도 있다. 표본이 적으면 판단을 보류하고 한계를 밝혀라.
+현실 성격이나 인적 특성, 의도, 스킬 숙련도, 승률, 실제 접속일, 팀 평가를 추측하거나 빌드를 추천하지 마라.
+순수 JSON만 반환한다. title은 짧은 성향명, summary는 두 문장, insights는 1~4개, limits는 자료의 한계다.
+{"title":"...","summary":"...","insights":[{"topic":"...","observation":"...","evidence":"combat"}],"limits":"..."}
+evidence에는 근거가 되는 facts의 키 combat, equipment, activity, economy 중 하나만 쓴다.`;
 
   try {
     const endpoint = `${env.DEEPSEEK_API_BASE_URL.replace(/\/+$/, "")}/chat/completions`;
@@ -263,7 +149,7 @@ export async function POST(request: Request) {
             model: env.DEEPSEEK_MODEL,
             reasoning_effort: "low",
             temperature: attempt === 0 ? 0.2 : 0.05,
-            max_tokens: 4096,
+            max_tokens: 1800,
             response_format: { type: "json_object" },
             messages: [
               { role: "system", content: systemPrompt },
@@ -285,6 +171,9 @@ export async function POST(request: Request) {
         };
         const content = json.choices?.[0]?.message?.content ?? "";
         parsedReport = aiReportSchema.parse(extractJson(content));
+        for (const insight of parsedReport.insights) {
+          insight.observation += " · " + facts[insight.evidence];
+        }
         break;
       } catch (e) {
         lastErr = e;
@@ -311,23 +200,7 @@ export async function POST(request: Request) {
         cachedAt: new Date().toISOString(),
       },
     });
-  } catch (err) {
-    console.error("[ai-analyze] DeepSeek call failed:", err);
-    const fallback = buildFallbackReport(
-      profile.character.name,
-      lifetime.pveTotal ?? profile.snapshot.combatSummary.pveFame,
-      lifetime.craftingTotal ?? 0,
-      profile.snapshot.combatSummary.killFame,
-      profile.snapshot.combatSummary.deathFame,
-      topWeapon,
-    );
-    return NextResponse.json({
-      ok: true,
-      data: {
-        report: fallback,
-        model: "fallback-summary",
-        cached: false,
-      },
-    });
+  } catch {
+    return fallback();
   }
 }

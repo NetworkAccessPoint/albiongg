@@ -1,0 +1,5 @@
+ALTER TABLE "CharacterSnapshot"
+  ALTER COLUMN "killFame" TYPE BIGINT,
+  ALTER COLUMN "deathFame" TYPE BIGINT,
+  ALTER COLUMN "pveFame" TYPE BIGINT,
+  ALTER COLUMN "gatheringFame" TYPE BIGINT;
