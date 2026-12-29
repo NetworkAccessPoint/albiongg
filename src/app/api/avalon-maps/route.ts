@@ -1,7 +1,8 @@
 import { randomBytes } from "crypto";
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { setDbCache } from "@/lib/db-cache";
+import { prisma } from "@/lib/db";
+import type { Prisma } from "@prisma/client";
 
 const createSchema = z.object({
   name: z.string().trim().min(1).max(60).default("길드 아발론 맵"),
@@ -14,7 +15,7 @@ const createSchema = z.object({
 
 export async function POST(req: Request) {
   try {
-    const body = await req.json().catch(() => ({}));
+    const body = await req.json().catch(() => null);
     const parsed = createSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json(
@@ -35,12 +36,14 @@ export async function POST(req: Request) {
       updatedAt: new Date().toISOString(),
     };
 
-    await setDbCache(
-      `avalon_room:${id}`,
-      "avalon_map",
-      payload,
-      30 * 24 * 60 * 60 * 1000,
-    );
+    await prisma.apiCache.create({
+      data: {
+        key: `avalon_room:${id}`,
+        category: "avalon_map",
+        payload: payload as Prisma.InputJsonValue,
+        expiresAt: new Date(Date.now() + 30 * 86400000),
+      },
+    });
 
     return NextResponse.json({ ok: true, data: payload });
   } catch {

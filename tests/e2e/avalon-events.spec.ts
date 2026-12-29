@@ -127,3 +127,17 @@ test("personal portal graph adds a connection and supports zoom reset", async ({
       .evaluate((t) => t.getBoundingClientRect().right <= innerWidth),
   ).toBe(true);
 });
+
+test("shared map rejects simultaneous stale writes", async ({ request, baseURL }) => {
+  test.skip(!baseURL?.startsWith("http://127.0.0.1:"), "격리 서버 전용");
+  const created = await request.post("/api/avalon-maps", { data: {} });
+  const { data } = await created.json();
+  const path = "/api/avalon-maps/" + data.id;
+  const writes = await Promise.all(["first", "second"].map(name =>
+    request.put(path, { data: { ...data, name } })
+  ));
+  expect(writes.map(r => r.status()).sort()).toEqual([200, 409]);
+  const winner = await writes.find(r => r.ok())!.json();
+  expect((await (await request.get(path)).json()).data).toEqual(winner.data);
+  expect(winner.data.updatedAt).not.toEqual(data.updatedAt);
+});

@@ -253,55 +253,88 @@ export function AvalonPortalWorkspace({
     } catch {}
   }, [scoutNick, webhookUrl]);
 
-  // Persist workspace locally & sync to DB if shared mapId is active
-  const pushToServer = useCallback(
-    async (id: string, next: WorkspaceState) => {
-      try {
+  const latest = useRef(state);
+  const revision = useRef("");
+  const saving = useRef(false);
+  const pending = useRef<WorkspaceState | null>(null);
+  const dragging = useRef(false);
+  const [saveError, setSaveError] = useState("");
+
+  const pushToServer = useCallback(async (id: string, next: WorkspaceState) => {
+    pending.current = next;
+    if (saving.current || saveError) return;
+    saving.current = true;
+    try {
+      while (pending.current) {
+        const snapshot: WorkspaceState = pending.current;
         const response = await fetch(`/api/avalon-maps/${id}`, {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(next),
+          body: JSON.stringify({ ...snapshot, updatedAt: revision.current }),
+          signal: AbortSignal.timeout(15000),
         });
+        if (response.status === 409) {
+          setSaveError("다른 사용자가 먼저 수정했거나 지도가 만료됐습니다.");
+          return;
+        }
         if (!response.ok) throw new Error();
-      } catch {
-        setSyncNotice("공유 지도에 변경 사항을 저장하지 못했습니다. 연결을 확인하세요.");
+        revision.current = (await response.json()).data.updatedAt;
+        if (snapshot === pending.current) pending.current = null;
       }
-    },
-    [],
-  );
+      setLoadError(false);
+    } catch {
+      setSaveError("공유 지도에 저장하지 못했습니다.");
+    } finally {
+      saving.current = false;
+    }
+  }, [saveError]);
 
   const commitState = useCallback(
     (updater: (prev: WorkspaceState) => WorkspaceState) => {
-      setState((prev) => {
-        const next = updater(prev);
+      const next = updater(latest.current);
+      latest.current = next;
+      setState(next);
+      if (mapId) void pushToServer(mapId, next);
+      else {
         try {
-          if (!mapId) window.localStorage.setItem(LOCAL_WS_KEY, JSON.stringify(next));
-        } catch {}
-        if (mapId) {
-          void pushToServer(mapId, next);
+          window.localStorage.setItem(LOCAL_WS_KEY, JSON.stringify(next));
+        } catch {
+          setSyncNotice("브라우저에 저장하지 못했습니다. 창을 닫기 전에 공유 지도로 저장하세요.");
         }
-        return next;
-      });
+      }
     },
     [mapId, pushToServer],
   );
+
+  useEffect(() => {
+    if (mapId && pending.current && !saveError) void pushToServer(mapId, pending.current);
+    function warn(event: BeforeUnloadEvent) {
+      if (pending.current) event.preventDefault();
+    }
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [mapId, saveError, pushToServer]);
 
   // Load & poll shared guild map every 10s when mapId is present
   useEffect(() => {
     if (!mapId) return;
     let active = true;
     const load = async () => {
+      if (pending.current || dragging.current) return;
+      const before = latest.current;
       try {
         const res = await fetch(`/api/avalon-maps/${mapId}`, {
           cache: "no-store",
         });
         const json = (await res.json()) as {
           ok: boolean;
-          data?: WorkspaceState;
+          data?: WorkspaceState & { updatedAt: string };
         };
-        if (!active) return;
+        if (!active || pending.current || dragging.current || before !== latest.current) return;
         if (!json.ok || !json.data) throw new Error();
-        setState({ ...DEFAULT_STATE, ...json.data });
+        revision.current = json.data.updatedAt;
+        latest.current = { ...DEFAULT_STATE, ...json.data };
+        setState(latest.current);
         setLoadError(false);
         setMapReady(true);
       } catch {
@@ -559,7 +592,10 @@ export function AvalonPortalWorkspace({
     }
   }
 
+  const creating = useRef(false);
   async function handleCreateSharedMap() {
+    if (creating.current) return;
+    creating.current = true;
     setSyncNotice(null);
     try {
       const res = await fetch("/api/avalon-maps", {
@@ -567,13 +603,19 @@ export function AvalonPortalWorkspace({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(state),
       });
-      const json = (await res.json()) as { ok: boolean; data?: { id: string } };
+      const json = (await res.json()) as { ok: boolean; data?: { id: string; updatedAt: string } };
       if (!json.ok || !json.data) {
         setSyncNotice("공유 맵 생성에 실패했습니다.");
         return;
       }
       const newId = json.data.id;
+      revision.current = json.data.updatedAt;
+      pending.current = null;
+      setSaveError("");
       setMapId(newId);
+      if (latest.current !== state) {
+        pending.current = latest.current;
+      }
       onShared(newId);
       const shareUrl = `${window.location.origin}/avalon?map=${newId}`;
       window.history.replaceState(null, "", `/avalon?map=${newId}`);
@@ -586,6 +628,8 @@ export function AvalonPortalWorkspace({
       setSyncNotice("길드 공유 맵이 생성되고 링크가 복사되었습니다! (10초마다 자동 동기화)");
     } catch {
       setSyncNotice("네트워크 오류로 공유 맵을 생성하지 못했습니다.");
+    } finally {
+      creating.current = false;
     }
   }
 
@@ -683,21 +727,21 @@ export function AvalonPortalWorkspace({
     const point = new DOMPoint(e.clientX, e.clientY).matrixTransform(matrix.inverse());
     const x = Math.max(68, Math.min(712, point.x));
     const y = Math.max(40, Math.min(400, point.y));
-    setState((prev) => ({
+    const prev = latest.current;
+    latest.current = {
       ...prev,
       nodes: prev.nodes.map((n) =>
         n.id === draggingId ? { ...n, x: Math.round(x), y: Math.round(y) } : n,
       ),
-    }));
+    };
+    setState(latest.current);
   }
 
   function handleSvgPointerUp() {
-    if (!draggingId) return;
+    if (!dragging.current) return;
+    dragging.current = false;
     setDraggingId(null);
-    try {
-      if (!mapId) window.localStorage.setItem(LOCAL_WS_KEY, JSON.stringify(state));
-    } catch {}
-    if (mapId) void pushToServer(mapId, state);
+    commitState(prev => prev);
   }
 
   if (!mapReady) {
@@ -784,6 +828,15 @@ export function AvalonPortalWorkspace({
             readOnly
           />
         </label>
+      )}
+      {saveError && (
+        <div role="alert" className="space-y-2 p-3 text-sm text-amber-300">
+          <p>{saveError} 내 수정 내용은 이 화면에만 남아 있습니다.</p>
+          <button type="button" className="btn-forge" onClick={handleCreateSharedMap}>새 공유 지도로 저장</button>
+          <button type="button" className="ml-3 underline" onClick={() => {
+            if (window.confirm("저장하지 않은 변경 사항을 버리고 다시 불러올까요?")) window.location.reload();
+          }}>변경 취소 후 다시 불러오기</button>
+        </div>
       )}
       {syncNotice && (
         <p className="rounded-lg border border-amberforge-500/35 bg-amberforge-500/10 px-3.5 py-2 text-xs text-amberforge-300">
@@ -983,6 +1036,7 @@ export function AvalonPortalWorkspace({
                 viewBox="0 0 780 440"
                 onPointerMove={handleSvgPointerMove}
                 onPointerUp={handleSvgPointerUp}
+                onPointerCancel={handleSvgPointerUp}
                 onPointerLeave={handleSvgPointerUp}
                 className="aspect-[780/440] w-full select-none rounded-xl border border-obsidian-800 bg-obsidian-950"
               >
@@ -1062,6 +1116,7 @@ export function AvalonPortalWorkspace({
                           ev.stopPropagation();
                           setSelectedNodeId(n.id);
                           setBranchFromId(n.id);
+                          dragging.current = true;
                           setDraggingId(n.id);
                         }}
                         className="touch-none cursor-grab active:cursor-grabbing"
