@@ -106,3 +106,30 @@ it("pages through the full week without shifting when new or historical rows arr
   expect(empty).toMatchObject({ page: 1, pages: 1, total: 0, items: [] });
   expect((await getBattlePage(region, { ...filters, range: "day" }, 1, first.asOf)).total).toBe(0);
 });
+
+it("pages exact guild participation outside the top four without upstream lookups", async () => {
+  const { getBattlePage } = await import("@/lib/albion/live-battles");
+  const guilds = Object.fromEntries(["A", "B", "C", "D", "Night Owls"].map((name, i) =>
+    [String(i), { id: String(i), name, kills: 10 - i }]));
+  const rows = Array.from({ length: 22 }, (_, i) => ({
+    ...battle(i + 1, i + 5, 8), guilds,
+  }));
+  const upstream = vi.fn(async () => Response.json([
+    ...rows,
+    { ...battle(23, 1), guilds: { other: { id: "other", name: "Night Owls II" } } },
+    { ...battle(24, 1), players: { p: { guildName: "Night Owls" } } },
+    { ...battle(25, 169), guilds },
+  ]));
+  vi.stubGlobal("fetch", upstream);
+  expect(await collectRegion(region, false, 0)).toBe(24);
+  const filters = { guild: "  nIGHT Owls  ", range: "week", sort: "recent" } as const;
+  const first = await getBattlePage(region, filters, 1);
+  const last = await getBattlePage(region, filters, 2, first.asOf);
+  expect(first.total).toBe(23);
+  expect(first.items[0].id).toBe(24);
+  expect(last.items.map(b => b.id)).toEqual([20, 21, 22]);
+  expect((await getBattlePage(region, { ...filters, range: "day" }, 1)).total).toBe(20);
+  expect((await getBattlePage(region, { ...filters, minPlayers: 10 }, 1)).total).toBe(0);
+  expect((await getBattlePage(region, { ...filters, guild: "night" }, 1)).total).toBe(0);
+  expect(upstream).toHaveBeenCalledTimes(1);
+});

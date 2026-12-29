@@ -14,9 +14,11 @@ function formatFame(n: number): string {
 
 export function BattleListTable({
   title,
+  guild,
   items,
 }: {
   title: string;
+  guild?: string;
   items: LiveBattleItem[];
 }) {
   const router = useRouter();
@@ -70,8 +72,9 @@ export function BattleListTable({
 
       {items.length === 0 ? (
         <p className="panel-surface p-6 text-sm text-slate-400">
-          조건에 해당하는 전투가 없습니다. 최소 인원 필터를 낮추거나 기간을
-          변경해 보세요.
+          {guild
+            ? "수집된 전투 중 조건에 맞는 기록이 없습니다. 길드 이름과 서버, 기간, 최소 인원을 확인해 주세요."
+            : "조건에 해당하는 전투가 없습니다. 최소 인원 필터를 낮추거나 기간을 변경해 보세요."}
         </p>
       ) : (
         <div className="panel-surface battle-list overflow-x-auto">
@@ -126,11 +129,13 @@ export function BattleListTable({
                       </span>
                     </td>
                     <td className="max-w-md truncate px-4 py-3 font-semibold text-slate-100">
+                      {guild && <span className="mr-2 text-amberforge-300">{guild}</span>}
                       {b.topGuilds
+                        .filter(g => !guild || g.name.trim().toLowerCase() !== guild.toLowerCase())
                         .map((g) =>
                           g.alliance ? `[${g.alliance}] ${g.name}` : g.name,
                         )
-                        .join(", ") || "대규모 교전"}
+                        .join(", ") || (guild ? "" : "대규모 교전")}
                     </td>
                     <td className="px-4 py-3 text-right font-extrabold text-sky-300">
                       {b.playerCount}

@@ -19,7 +19,6 @@ import {
 import {
   getBattlePage,
   battlePageSize,
-  searchGuildRecentBattles,
 } from "@/lib/albion/live-battles";
 import { getDbCache, setDbCache } from "@/lib/db-cache";
 
@@ -55,7 +54,7 @@ export default async function Battles({
     id: typeof sp.id === "string" && sp.id.trim() !== "" ? sp.id : undefined,
     ids:
       typeof sp.ids === "string" && sp.ids.trim() !== "" ? sp.ids : undefined,
-    guild: typeof sp.guild === "string" ? sp.guild : undefined,
+    guild: typeof sp.guild === "string" ? sp.guild.trim() || undefined : undefined,
     range: sp.range,
     sort: sp.sort,
     minPlayers: sp.minPlayers,
@@ -107,18 +106,12 @@ export default async function Battles({
     return bundle;
   }
 
-  const [bundles, guildResult, result] = await Promise.all([
+  const [bundles, result] = await Promise.all([
     hasBattleSelection
       ? Promise.all(targetIds.map((bid) => loadBattleWithDbCache(region, bid)))
       : Promise.resolve([]),
-    !hasBattleSelection && guild
-      ? searchGuildRecentBattles(region, guild).catch(() => ({
-          guild: null,
-          battles: [],
-        }))
-      : Promise.resolve(null),
-    !hasBattleSelection && !guild
-      ? getBattlePage(region, { range, sort, minPlayers }, page, asOf).catch(() => null)
+    !hasBattleSelection
+      ? getBattlePage(region, { guild, range, sort, minPlayers }, page, asOf).catch(() => null)
       : Promise.resolve(null),
   ]);
 
@@ -170,12 +163,10 @@ export default async function Battles({
     ? buildBattleAnalytics(mergedEvents, mergedSummary.roster)
     : null;
 
+  const query = { region, range, sort, minPlayers: String(minPlayers), ...(guild ? { guild } : {}) };
   const filterHref = (overrides: Record<string, string | number>) => {
     const p = new URLSearchParams({
-      region,
-      range,
-      sort,
-      minPlayers: String(minPlayers),
+      ...query,
       ...Object.fromEntries(
         Object.entries(overrides).map(([k, v]) => [k, String(v)]),
       ),
@@ -221,7 +212,7 @@ export default async function Battles({
                 name="guild"
                 maxLength={64}
                 defaultValue={guild}
-                placeholder="길드 이름"
+                placeholder="정확한 길드 이름"
                 className="min-w-0 flex-1 rounded-lg border border-obsidian-700 bg-obsidian-950 px-3 py-2 text-xs"
               />
               <button className="btn-forge min-h-11 shrink-0 px-2 py-2 text-xs sm:px-4 font-bold text-obsidian-950">
@@ -267,7 +258,7 @@ export default async function Battles({
       </section>
 
       {/* Filter Bar when browsing battles */}
-      {!hasBattleSelection && !guild && (
+      {!hasBattleSelection && (
         <div className="panel-surface flex flex-wrap items-center justify-between gap-3 p-3.5 text-xs">
           <div className="flex flex-wrap items-center gap-1.5">
             {(
@@ -352,44 +343,36 @@ export default async function Battles({
         </p>
       ) : null}
 
-      {guildResult && !guildResult.guild && (
-        <p className="panel-surface p-5 text-sm text-slate-300">
-          {regions[region]} 서버에서 &lsquo;{guild}&rsquo; 길드를 찾지
-          못했습니다.
-        </p>
-      )}
-
-      {guildResult?.guild && (
-        <BattleListTable
-          key={JSON.stringify([region, guild, range, sort, minPlayers])}
-          title={`${regions[region]} · ${guildResult.guild.name} 최근 전투 (${guildResult.battles.length}건)`}
-          items={guildResult.battles}
-        />
-      )}
-
-      {!hasBattleSelection && !guild && (result ? (
+      {!hasBattleSelection && (result ? (
         <div id="battle-results" className="scroll-mt-24 space-y-4">
+          {guild && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amberforge-500/30 bg-amberforge-500/10 px-4 py-2 text-sm">
+              <span className="min-w-0 break-all"><strong className="text-amberforge-300">{guild}</strong> 참여 전투</span>
+              <Link className="py-2 text-slate-200 underline" href={filterHref({ guild: "" })}>전체 길드 보기</Link>
+            </div>
+          )}
           <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-slate-300">
             <p aria-live="polite">
               총 <strong className="text-amberforge-300">{result.total.toLocaleString("ko-KR")}</strong>건
               {result.total > 0 && ` · ${(result.page - 1) * battlePageSize + 1}–${Math.min(result.page * battlePageSize, result.total)}건 표시`}
             </p>
             <form action="/battles#battle-results">
-              {Object.entries({ region, range, sort, minPlayers }).map(([name, value]) => (
+              {Object.entries(query).map(([name, value]) => (
                 <input key={name} type="hidden" name={name} value={value} />
               ))}
               <button className="py-2 font-semibold text-amberforge-300 hover:underline">최신 기록 보기</button>
             </form>
           </div>
           <BattleListTable
-            key={JSON.stringify([region, range, sort, minPlayers, result.page, result.asOf])}
+            key={JSON.stringify([region, guild, range, sort, minPlayers, result.page, result.asOf])}
             title={`${regions[region]} 서버 ${range === "week" ? "최근 7일" : "최근 24시간"} 전투 (${minPlayers > 0 ? `${minPlayers}명+ · ` : ""}${sort === "recent" ? "최신순" : "명성순"})`}
+            guild={guild}
             items={result.items}
           />
           {result.pages > 1 && (
             <BattlePagination
               page={result.page} pages={result.pages}
-              query={{ region, range, sort, minPlayers: String(minPlayers), asOf: String(result.asOf) }}
+              query={{ ...query, asOf: String(result.asOf) }}
             />
           )}
         </div>

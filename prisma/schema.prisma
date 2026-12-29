@@ -276,10 +276,13 @@ model BattleSummary {
   playerCount Int
   totalFame   BigInt
   totalKills  Int
-  topGuilds   Json
+  topGuilds      Json
+  guildKeys      String[] @default([])
+  guildsComplete Boolean @default(false)
   collectedAt DateTime @default(now())
 
   @@id([region, battleId])
+  @@index([guildKeys], type: Gin)
   @@index([region, startTime(sort: Desc)])
   @@index([startTime])
 }
