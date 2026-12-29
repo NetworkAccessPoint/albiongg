@@ -308,12 +308,64 @@ export function WorldMapExplorer() {
       const y = event.clientY - rect.top - frame.clientTop;
       const u = (frame.scrollLeft + x) / frame.scrollWidth;
       const v = (frame.scrollTop + y) / frame.scrollHeight;
-      flushSync(() => setZoom(zoom - direction * 0.25));
+      flushSync(() => setZoom(Math.max(1, Math.min(4, zoom - direction * 0.25))));
       frame.scrollTo(u * frame.scrollWidth - x, v * frame.scrollHeight - y);
     }
     frame.addEventListener("wheel", onWheel, { passive: false });
     return () => frame.removeEventListener("wheel", onWheel);
   }, [zoom]);
+
+  useEffect(() => {
+    const frame = viewport.current;
+    const svg = frame?.querySelector("svg");
+    if (!frame || !svg) return;
+
+    let start: { x: number; y: number; distance: number; left: number; top: number; scale: number } | null = null;
+    let scale = 1;
+    const handleTouch = (event: TouchEvent) => {
+      const touches = Array.from(event.touches).filter(t => frame.contains(t.target as Node));
+      const [a, b] = touches;
+      const moving = event.type === "touchmove";
+      // Rebase when a finger lifts so the remaining finger can pan without a jump.
+      if (!moving && start?.distance) setZoom(scale);
+      if (!a || event.type === "touchcancel") {
+        start = null;
+        return;
+      }
+      if (b && event.cancelable) event.preventDefault();
+      const rect = frame.getBoundingClientRect();
+      const x = (a.clientX + (b ?? a).clientX) / 2 - rect.left - frame.clientLeft;
+      const y = (a.clientY + (b ?? a).clientY) / 2 - rect.top - frame.clientTop;
+      if (!moving) {
+        if (!start) dragged.current = false;
+        if (b) dragged.current = true;
+        scale = parseFloat(svg.style.width) / 100;
+        start = {
+          x, y, scale, left: frame.scrollLeft, top: frame.scrollTop,
+          distance: b ? Math.max(1, Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY)) : 0,
+        };
+        return;
+      }
+      if (!start || (!b && start.scale === 1)) return;
+      if (!b && event.cancelable) event.preventDefault();
+      if (b && start.distance) {
+        const ratio = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) / start.distance;
+        scale = Math.max(1, Math.min(4, Math.round(start.scale * ratio * 100) / 100));
+        // Resize only the SVG during a pinch instead of re-rendering hundreds of zones.
+        svg.style.width = svg.style.height = scale * 100 + "%";
+      } else if (!dragged.current && Math.hypot(x - start.x, y - start.y) < 4) {
+        return;
+      }
+      dragged.current = true;
+      frame.scrollTo((start.left + start.x) * scale / start.scale - x,
+        (start.top + start.y) * scale / start.scale - y);
+    };
+    const events = ["touchstart", "touchmove", "touchend", "touchcancel"] as const;
+    for (const type of events) frame.addEventListener(type, handleTouch, { passive: false });
+    return () => {
+      for (const type of events) frame.removeEventListener(type, handleTouch);
+    };
+  }, []);
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
@@ -916,7 +968,7 @@ export function WorldMapExplorer() {
                   className="min-h-10 w-14 font-bold text-amberforge-300"
                   onClick={() => setZoom(1)}
                 >
-                  {zoom * 100}%
+                  {Math.round(zoom * 100)}%
                 </button>
                 <button
                   type="button"
@@ -944,8 +996,9 @@ export function WorldMapExplorer() {
             <div
               ref={viewport}
               onPointerDown={(e) => {
+                if (e.pointerType !== "mouse" || e.button !== 0) return;
                 dragged.current = false;
-                if (zoom === 1 || e.pointerType !== "mouse" || e.button !== 0) return;
+                if (zoom === 1) return;
                 const frame = e.currentTarget;
                 const target = e.target as Element;
                 if (target === frame) return;
@@ -969,6 +1022,7 @@ export function WorldMapExplorer() {
               }}
               onDragStart={(e) => e.preventDefault()}
               style={{
+                touchAction: zoom === 1 ? "pan-y" : "none",
                 aspectRatio: svgW / svgH,
                 maxWidth: `${(68 * svgW) / svgH}dvh`,
               }}
@@ -977,7 +1031,7 @@ export function WorldMapExplorer() {
               <svg
                 viewBox={`0 0 ${svgW} ${svgH}`}
                 aria-label="월드맵"
-                style={{ width: `${zoom * 100}%`, height: `${zoom * 100}%` }}
+                style={{ width: `${Math.round(zoom * 100)}%`, height: `${Math.round(zoom * 100)}%` }}
                 className="block"
               >
                 {(continentView === "royal" || continentView === "all") && (
@@ -1208,7 +1262,7 @@ export function WorldMapExplorer() {
             )}
             <p className="text-center text-xs text-slate-300">
               <span className="hidden sm:inline">휠로 확대·축소하고, 확대된 지도를 드래그해 이동하세요.</span>
-              <span className="sm:hidden">＋ 버튼으로 확대한 뒤 지도를 밀어 이동하세요.</span>
+              <span className="sm:hidden">두 손가락으로 확대·축소하고, 한 손가락으로 이동하세요.</span>
             </p>
               <p className="text-xs text-slate-400">
                 {continentView !== "royal" && landmark && <strong className="mr-2 text-amberforge-300">

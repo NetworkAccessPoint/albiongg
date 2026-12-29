@@ -152,3 +152,59 @@ test("wheel zoom anchors the map and dragging a zone pans without selecting it",
   await page.mouse.wheel(0, 100);
   await expect(reset).toHaveText("100%");
 });
+
+test.describe("mobile world map", () => {
+  test.use({ hasTouch: true, isMobile: true });
+
+  test("pinch anchors terrain, hands off to one finger and keeps taps working", async ({ page, browserName }) => {
+    test.skip(browserName !== "chromium", "Multi-touch input uses Chrome's touch protocol");
+    await page.goto("/world", { waitUntil: "networkidle" });
+    const map = page.locator("#world-map");
+    const svg = map.locator('svg[aria-label="월드맵"]');
+    const reset = map.getByRole("button", { name: "배율 초기화" });
+    await svg.scrollIntoViewIfNeeded();
+    const box = (await svg.boundingBox())!;
+    const x = Math.round(box.x + box.width * 0.42);
+    const y = Math.round(box.y + box.height * 0.46);
+    const session = await page.context().newCDPSession(page);
+    const touch = (type: "touchStart" | "touchMove" | "touchEnd" | "touchCancel", ...offsets: number[]) =>
+      session.send("Input.dispatchTouchEvent", {
+        type, touchPoints: offsets.map((dx, id) => ({ x: x + dx, y, id })),
+      });
+    await touch("touchStart", -35, 35);
+    await touch("touchMove", -70, 70);
+    // CDP ends the listed contact, leaving finger 0 on the map.
+    await session.send("Input.dispatchTouchEvent", {
+      type: "touchEnd", touchPoints: [{ x: x + 70, y, id: 1 }],
+    });
+    await expect(reset).toHaveText("200%", { timeout: 2500 });
+    const enlarged = (await svg.boundingBox())!;
+    expect(Math.abs(enlarged.x + 2 * (x - box.x) - x)).toBeLessThan(2);
+    expect(Math.abs(enlarged.y + 2 * (y - box.y) - y)).toBeLessThan(2);
+    await touch("touchMove", -40);
+    await touch("touchEnd");
+    await expect.poll(async () => Math.round((await svg.boundingBox())!.x - enlarged.x)).toBe(30);
+    const swipeUp = async () => {
+      await touch("touchStart", 0);
+      for (const dy of [20, 40, 60]) {
+        await session.send("Input.dispatchTouchEvent", {
+          type: "touchMove", touchPoints: [{ x, y: y - dy, id: 0 }],
+        });
+      }
+      await touch("touchEnd");
+    };
+    await swipeUp();
+    await expect.poll(async () => Math.round(enlarged.y - (await svg.boundingBox())!.y)).toBe(60);
+    await expect(map.locator("h2")).toHaveCount(0);
+    await touch("touchStart", -80, 80);
+    await touch("touchMove", -30, 30);
+    await touch("touchEnd");
+    await expect(reset).toHaveText("100%");
+    await svg.locator("g.cursor-pointer").filter({ hasText: /^Martlock ·/ }).locator("image").first().tap();
+    await expect(map.locator("h2")).toHaveText("Martlock");
+    expect(await page.evaluate(() => window.visualViewport?.scale)).toBe(1);
+    const scrollY = await page.evaluate(() => window.scrollY);
+    await swipeUp();
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(scrollY);
+  });
+});
