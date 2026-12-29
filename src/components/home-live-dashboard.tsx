@@ -17,13 +17,21 @@ function formatFame(n: number): string {
   return String(n);
 }
 
+function elapsed(ms: number) {
+  const minutes = Math.floor(ms / 60000);
+  if (minutes < 1) return "방금 전";
+  if (minutes < 60) return `${minutes}분 전`;
+  return `${Math.floor(minutes / 60)}시간 전`;
+}
+
 export function HomeLiveDashboard({
   battles,
   topMeta,
 }: {
-  battles: LiveBattleItem[];
+  battles: LiveBattleItem[] | null;
   topMeta: MetaBuildStat[];
 }) {
+  const now = Date.now();
   return (
     <div className="mt-10 space-y-8">
       {/* Today's Live Meta Top 3 + Quick Tool Cards */}
@@ -138,22 +146,24 @@ export function HomeLiveDashboard({
               아시아 서버 최근 24시간 대형 전투
             </h2>
             <p className="mt-1 text-xs text-slate-400">
-              알비온 공식 킬보드 기준 킬 명성 상위 전투 · 클릭하면 길드 조합과
+              공식 킬보드 기준 50명 이상 · 시작 시각 최신순 · 클릭하면 길드 조합과
               교전 로그를 바로 분석합니다.
             </p>
           </div>
           <Link
-            href="/battles"
+            href="/battles?region=asia&sort=recent&minPlayers=50"
             className="inline-flex items-center gap-1 text-xs font-semibold text-amberforge-400 hover:underline"
           >
             길드명·전투 ID로 조회 <ArrowRight size={14} />
           </Link>
         </div>
 
-        {battles.length === 0 ? (
+        {!battles?.length ? (
           <div className="panel-surface p-6 text-sm text-slate-400">
-            실시간 대형 전투 정보를 불러오지 못했습니다.{" "}
-            <Link href="/battles" className="text-amberforge-400 underline">
+            {battles
+              ? "조회한 최근 24시간 전투 중 50명 이상인 전투가 없습니다."
+              : "실시간 대형 전투 정보를 불러오지 못했습니다."}{" "}
+            <Link href="/battles?region=asia&sort=recent&minPlayers=50" className="text-amberforge-400 underline">
               길드 전투 분석 페이지
             </Link>
             에서 직접 조회해 보세요.
@@ -188,7 +198,7 @@ export function HomeLiveDashboard({
                       minute: "2-digit",
                       hour12: false,
                     })}{" "}
-                    KST
+                    KST · {elapsed(now - Date.parse(b.startTime))}
                   </p>
                 </div>
 

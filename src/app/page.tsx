@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 
 async function LiveDashboard() {
   const [battles, meta] = await Promise.all([
-    getRecentTopBattles("asia", 8).catch(() => []),
+    getRecentTopBattles("asia", 8, { sort: "recent", minPlayers: 50 }).catch(() => null),
     getLiveMetaBuilds("asia", "all", "weapon", "all").catch(() => null),
   ]);
 
