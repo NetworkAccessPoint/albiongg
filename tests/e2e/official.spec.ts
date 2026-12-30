@@ -15,3 +15,17 @@ test("published Korean news opens with its summary, full text and official sourc
   await page.getByRole("link",{name:"한국어 번역 전문"}).first().click();
   await expect(page.getByText(/AI가 번역/)).toBeVisible();
 });
+
+test("official link collection exposes only canonical site and forum links",async({page})=>{
+  test.skip(!process.env.TEST_NEWS,"Requires imported references");
+  await page.goto("/updates");
+  await page.getByRole("link",{name:"공식 링크",exact:true}).click();
+  const panel=page.getByRole("region",{name:"공식 홈페이지와 포럼"});
+  await expect(panel.getByRole("link").first()).toBeVisible();
+  const hrefs=await panel.locator("article a").evaluateAll(nodes=>nodes.map(n=>n.getAttribute("href")!));
+  expect(hrefs.some(s=>s.startsWith("https://forum.albiononline.com/index.php/Thread/"))).toBe(true);
+  expect(hrefs.some(s=>s.startsWith("https://albiononline.com/news/"))).toBe(true);
+  expect(new Set(hrefs).size).toBe(hrefs.length);
+  expect(hrefs.every(s=>!s.includes("utm_"))).toBe(true);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+});

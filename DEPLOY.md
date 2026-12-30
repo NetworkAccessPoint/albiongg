@@ -103,3 +103,12 @@ journalctl -u albiongg-news.service -n 20 --no-pager
 ```
 
 Steam 앱 761890의 공식 공지 피드 최근 80건을 15분마다 확인합니다. 2026-12-31 KST부터의 새 공지와 첫 기준 패치인 Dragonfire 5를 처리합니다. Steam에 발행되지 않은 글은 포함되지 않습니다. 본문 숫자·한국어·링크 검사를 통과한 번역만 OfficialPost에 원문 ID별로 저장합니다. 한 번에 최대 4건을 처리하며 변경·실패한 글은 다음 실행에서 다시 확인합니다. 같은 구간이 연속 실패하면 1시간부터 최대 12시간까지 재시도를 늦춥니다. 성공한 부분 번역은 48시간 동안 캐시합니다. 피드에서 글이 사라져도 기존 게시물을 자동 삭제하지 않습니다. 수집 중지는 `sudo systemctl disable --now albiongg-news.timer`로 가능합니다.
+
+### 공식 홈페이지·포럼 보완 수집
+기존 뉴스 타이머가 15분마다 한국어·영문 공식 런처의 추천 뉴스와 공식 Steam 공지에서 직접 인용한 포럼 스레드를 확인합니다. 런처 응답에 발행일·본문이 없으므로 원문 링크로 표시합니다. 포럼 링크의 주제는 소개한 발표의 문단 제목입니다. 이미 번역된 Steam 글과 직접 편집한 글은 공식 링크 목록에서 중복을 숨깁니다.
+
+검색에 공개된 홈페이지·포럼의 공식 작성자 본문을 직접 확인한 경우에만 보완 요약을 추가합니다. 서비스 내부에서 JSON 배열을 표준 입력으로 받아 공식 도메인과 경로, 날짜, 한국어 제목과 요약을 검증합니다. 글마다 url, english(원제), title, date(YYYY-MM-DD), summary를 사용합니다. 외부 HTTP 쓰기 경로는 없습니다. 1회 최대 12개, 1년 보관하며 동일한 URL·스레드 번호로 다시 입력하면 갱신합니다. 검증만 할 때는 --preview를 사용합니다.
+
+```sh
+docker compose --env-file .env.production.local -f compose.prod.yml exec -T app node_modules/.bin/tsx scripts/add-notices.ts --preview < verified-notices.json
+```
