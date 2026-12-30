@@ -148,3 +148,22 @@ test("shared map rejects simultaneous stale writes", async ({ request, baseURL }
   expect((await (await request.get(path)).json()).data).toEqual(winner.data);
   expect(winner.data.updatedAt).not.toEqual(data.updatedAt);
 });
+
+test("unsaved shared map edits survive directory navigation", async ({ page }) => {
+  let writes = 0;
+  page.on("request", req => { if (req.method() === "PUT") writes++; });
+  await page.route("**/api/avalon-maps/abcd1234", route => route.request().method() === "PUT"
+    ? route.fulfill({ status: 409, json: { ok: false } })
+    : route.fulfill({ json: { ok: true, data: { name: "원본", updatedAt: new Date().toISOString(),
+        nodes: [], edges: [], audit: [], trash: [] } } }));
+  await page.goto("/avalon?map=abcd1234");
+  await page.getByRole("button", { name: /설정 · 활동 기록/ }).click();
+  await page.getByLabel("맵 이름").fill("보관할 내용");
+  await expect(page.getByText(/먼저 수정/)).toBeVisible();
+  await page.getByRole("button", { name: "아발론 구역 도감" }).click();
+  await page.getByRole("button", { name: "실시간 포탈 맵" }).click();
+  await expect(page.getByText(/임시 저장된 수정본/)).toBeVisible();
+  await expect(page.getByText("보관할 내용", { exact: true })).toBeVisible();
+  expect(writes).toBe(1);
+  await expect(page.getByRole("button", {name:"새 공유 지도로 저장"})).toBeVisible();
+});

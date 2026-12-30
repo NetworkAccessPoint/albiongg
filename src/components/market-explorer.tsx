@@ -187,16 +187,35 @@ function GoldPortfolio({ currentGoldPrice, region }: { currentGoldPrice: number;
   const [ioNotice, setIoNotice] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
-  function save(next: GoldTrade[], message: string | null = null) {
+  useEffect(() => {
+    const refresh = (event?: StorageEvent) => {
+      if (event && event.key && event.key !== key) return;
+      setTrades(readLedger(key));
+    };
+    window.addEventListener("storage", refresh);
+    refresh();
+    return () => window.removeEventListener("storage", refresh);
+  }, [key]);
+
+  async function save(next: GoldTrade[], message: string | null = null) {
     if (!position(next)) {
       setIoNotice("보유 수량을 초과하는 매도가 있습니다. 거래 순서와 수량을 확인하세요.");
       return false;
     }
-    try {
+    const write = () => {
+      const stored = JSON.parse(window.localStorage.getItem(key) ?? "[]");
+      if (JSON.stringify(stored) !== JSON.stringify(trades)) {
+        if (Array.isArray(stored)) setTrades(stored);
+        setIoNotice("다른 탭의 변경 사항을 반영했습니다. 거래를 확인하고 다시 시도하세요.");
+        return false;
+      }
       window.localStorage.setItem(key, JSON.stringify(next));
       setTrades(next);
       setIoNotice(message);
       return true;
+    };
+    try {
+      return navigator.locks ? await navigator.locks.request(key, write) : write();
     } catch {
       setIoNotice("브라우저에 저장하지 못했습니다. 저장 공간과 권한을 확인하세요.");
       return false;
@@ -212,7 +231,7 @@ function GoldPortfolio({ currentGoldPrice, region }: { currentGoldPrice: number;
       unrealizedPct: cost ? unrealizedPnl / cost * 100 : 0 };
   }, [trades, currentGoldPrice]);
 
-  function handleAddTrade(e: React.FormEvent) {
+  async function handleAddTrade(e: React.FormEvent) {
     e.preventDefault();
     if (amount <= 0 || unitPrice <= 0) return;
     const next: GoldTrade = {
@@ -223,7 +242,7 @@ function GoldPortfolio({ currentGoldPrice, region }: { currentGoldPrice: number;
       unitPrice: Math.floor(unitPrice),
       memo: memo.trim(),
     };
-    if (save([next, ...trades])) setMemo("");
+    if (await save([next, ...trades])) setMemo("");
   }
 
   function handleExport() {

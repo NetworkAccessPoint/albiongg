@@ -73,6 +73,10 @@ export async function collectRegion(
 export async function backfillRegion(region: AlbionRegion, delayMs = 3000) {
   const count = await prisma.battleSummary.count({ where: { region } });
   if (count >= maxOffset) {
+    // Rotate one server per tick. Recent collection above always runs on all servers.
+    const turn = Math.floor(Date.now() / 300000);
+    const slot = ["asia", "europe", "americas"].indexOf(region);
+    if (slot >= 0 && turn % 3 !== slot) return 0;
     // Recheck a suspected gap, rotating through older pages even after initial backfill.
     const gaps = await prisma.$queryRaw<{ pos: number }[]>`
       SELECT pos FROM (SELECT (row_number() OVER w)::int pos,
@@ -80,7 +84,7 @@ export async function backfillRegion(region: AlbionRegion, delayMs = 3000) {
         FROM "BattleSummary" WHERE region = ${region}
         WINDOW w AS (ORDER BY "startTime" DESC, "battleId" DESC) LIMIT 10000) s
       WHERE gap > interval '30 minutes' ORDER BY gap DESC LIMIT 20`;
-    const tick = Math.floor(Date.now() / 300000);
+    const tick = slot < 0 ? turn : Math.floor(turn / 3);
     const page = gaps.length && tick % 2
       ? Math.floor((gaps[Math.floor(tick / 2) % gaps.length].pos - 1) / pageSize)
       : Math.floor(tick / 2) % (maxOffset / pageSize);

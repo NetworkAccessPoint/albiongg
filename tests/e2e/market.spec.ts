@@ -101,3 +101,18 @@ test("gold balances use remaining cost and separate server ledgers", async ({ pa
   await click("아시아");
   await expect(book.locator("tbody tr")).toHaveCount(3);
 });
+
+test("two gold tabs preserve both trades", async ({ page, context }) => {
+  await context.route("**/api/market/gold?*", r => r.fulfill({json:{ok:true,data:{points:
+    [390,400].map((price,i)=>({price,timestamp:new Date(2026,0,1,i).toISOString()}))}}}));
+  const other = await context.newPage();
+  for (const p of [page,other]) {
+    await p.goto("/market");
+    await p.getByRole("button", {name:"골드 · 포트폴리오"}).click();
+    await expect(p.getByLabel("1골드당 실버 단가")).toHaveValue("400");
+  }
+  await page.getByRole("button", {name:"거래 추가"}).click();
+  await expect(other.locator("#portfolio tbody tr")).toHaveCount(1);
+  await other.getByRole("button", {name:"거래 추가"}).click();
+  await expect(page.locator("#portfolio tbody tr")).toHaveCount(2);
+});

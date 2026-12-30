@@ -33,12 +33,21 @@ async function main() {
     )`;
 
   // Prioritize recent battles on all servers before spending requests on history.
+  const pauseKey = "battle-history-pause";
+  const pause = await prisma.apiCache.findUnique({ where: { key: pauseKey } });
+  if (pause && pause.expiresAt.getTime() > Date.now()) return;
   for (const region of ready) {
     try {
       console.log(region, "history", await backfillRegion(region));
     } catch (error) {
+      if (error instanceof Error && error.message.includes("HTTP 429")) {
+        const expiresAt = new Date(Date.now() + 3600000);
+        await prisma.apiCache.upsert({ where: { key: pauseKey }, update: { expiresAt },
+          create: { key: pauseKey, category: "history-pause", payload: {}, expiresAt } });
+        console.warn(region, "history HTTP 429, pausing history requests for one hour");
+        break;
+      }
       report(region, error);
-      if (error instanceof Error && error.message.includes("HTTP 429")) break;
     }
   }
 }

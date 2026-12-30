@@ -76,6 +76,7 @@ interface WorkspaceState {
 }
 
 const LOCAL_WS_KEY = "albiongg_avalon_workspace_v1";
+const draftPrefix = (id: string) => "albiongg:avalon:draft:" + id + ":";
 const WEBHOOK_KEY = "albiongg_avalon_webhook_v1";
 const NICK_KEY = "albiongg_avalon_scout_nick_v1";
 
@@ -259,11 +260,52 @@ export function AvalonPortalWorkspace({
   const pending = useRef<WorkspaceState | null>(null);
   const dragging = useRef(false);
   const [saveError, setSaveError] = useState("");
+  const [saveStatus, setSaveStatus] = useState("");
+  const resumeAfterFork = useRef(false);
+  const draftKey = useRef("");
+  const draftValue = useRef("");
+  function clearDraft() {
+    try {
+      if (draftKey.current && localStorage.getItem(draftKey.current) === draftValue.current)
+        localStorage.removeItem(draftKey.current);
+    } catch {}
+    draftKey.current = "";
+  }
+
+  useEffect(() => {
+    if (!mapId || pending.current) return;
+    try {
+      const key = Object.keys(localStorage).filter(k => k.startsWith(draftPrefix(mapId))).sort().pop();
+      if (!key) return;
+      const raw = localStorage.getItem(key);
+      if (!raw) return;
+      const draft = JSON.parse(raw);
+      if (!Array.isArray(draft.nodes) || !Array.isArray(draft.edges)) return;
+      draftKey.current = key;
+      draftValue.current = raw;
+      latest.current = pending.current = draft;
+      setState(draft);
+      setMapReady(true);
+      setSaveError("임시 저장된 수정본을 복구했습니다.");
+      setSaveStatus("임시 저장됨");
+    } catch {
+      setSyncNotice("이 브라우저에서 임시 저장한 내용을 확인할 수 없습니다.");
+    }
+  }, [mapId]);
 
   const pushToServer = useCallback(async (id: string, next: WorkspaceState) => {
     pending.current = next;
+    try {
+      draftKey.current ||= draftPrefix(id) + Date.now() + ":" + crypto.randomUUID();
+      draftValue.current = JSON.stringify(next);
+      localStorage.setItem(draftKey.current, draftValue.current);
+      setSaveStatus("임시 저장됨");
+    } catch {
+      setSaveStatus("임시 저장 불가 · 화면을 닫지 마세요");
+    }
     if (saving.current || saveError) return;
     saving.current = true;
+    setSaveStatus("저장 중…");
     try {
       while (pending.current) {
         const snapshot: WorkspaceState = pending.current;
@@ -274,6 +316,7 @@ export function AvalonPortalWorkspace({
           signal: AbortSignal.timeout(15000),
         });
         if (response.status === 409) {
+          setSaveStatus("동기화 충돌");
           setSaveError("다른 사용자가 먼저 수정했거나 지도가 만료됐습니다.");
           return;
         }
@@ -281,8 +324,11 @@ export function AvalonPortalWorkspace({
         revision.current = (await response.json()).data.updatedAt;
         if (snapshot === pending.current) pending.current = null;
       }
+      clearDraft();
+      setSaveStatus("저장 완료");
       setLoadError(false);
     } catch {
+      setSaveStatus("저장 실패");
       setSaveError("공유 지도에 저장하지 못했습니다.");
     } finally {
       saving.current = false;
@@ -307,7 +353,10 @@ export function AvalonPortalWorkspace({
   );
 
   useEffect(() => {
-    if (mapId && pending.current && !saveError) void pushToServer(mapId, pending.current);
+    if (resumeAfterFork.current && mapId && pending.current && !saveError) {
+      resumeAfterFork.current = false;
+      void pushToServer(mapId, pending.current);
+    }
     function warn(event: BeforeUnloadEvent) {
       if (pending.current) event.preventDefault();
     }
@@ -609,11 +658,14 @@ export function AvalonPortalWorkspace({
         return;
       }
       const newId = json.data.id;
+      clearDraft();
+      setSaveStatus("저장 완료");
       revision.current = json.data.updatedAt;
       pending.current = null;
       setSaveError("");
       setMapId(newId);
       if (latest.current !== state) {
+        resumeAfterFork.current = true;
         pending.current = latest.current;
       }
       onShared(newId);
@@ -771,6 +823,7 @@ export function AvalonPortalWorkspace({
           ) : (
             <span className="badge-slate">개인 로컬 맵</span>
           )}
+          {mapId && <span role="status" className="text-xs text-slate-300">{saveStatus}</span>}
           {state.anchorZone && (
             <span className="inline-flex items-center gap-1 rounded bg-amberforge-500/15 px-2 py-0.5 text-[11px] font-bold text-amberforge-300">
               <Anchor size={11} />홈: {state.anchorZone}
@@ -831,10 +884,10 @@ export function AvalonPortalWorkspace({
       )}
       {saveError && (
         <div role="alert" className="space-y-2 p-3 text-sm text-amber-300">
-          <p>{saveError} 내 수정 내용은 이 화면에만 남아 있습니다.</p>
+          <p>{saveError} 공유 원본에는 반영되지 않았습니다. 새 지도로 저장하면 별도 링크가 생성됩니다.</p>
           <button type="button" className="btn-forge" onClick={handleCreateSharedMap}>새 공유 지도로 저장</button>
           <button type="button" className="ml-3 underline" onClick={() => {
-            if (window.confirm("저장하지 않은 변경 사항을 버리고 다시 불러올까요?")) window.location.reload();
+            if (window.confirm("저장하지 않은 변경 사항을 버리고 다시 불러올까요?")) { clearDraft(); pending.current = null; window.location.reload(); }
           }}>변경 취소 후 다시 불러오기</button>
         </div>
       )}
