@@ -65,3 +65,25 @@ test("all-server lookup keeps the editable form and returns three independent re
     { timeout: 20000 },
   );
 });
+
+test("back restores guide search and the reading position", async ({page}) => {
+  await page.setViewportSize({width:375,height:812});
+  await page.goto("/builds");
+  await page.getByRole("button", {name:/콘텐츠 가이드/}).click();
+  await page.getByLabel("빌드 검색").fill("섀도우콜러");
+  const link = page.getByRole("link",{name:"빌더에서 편집"}).first();
+  await link.evaluate(el => el.scrollIntoView({block:"center"}));
+  const y = await page.evaluate(() => scrollY);
+  expect(y).toBeGreaterThan(80);
+  await link.click();
+  await expect(page).toHaveURL(/builder\?/);
+  await page.goBack();
+  await expect(page.getByLabel("빌드 검색")).toHaveValue("섀도우콜러");
+  await expect.poll(async () => Math.abs(await page.evaluate(() => scrollY) - y)).toBeLessThan(60);
+});
+
+test("health checks storage without recording a visit", async ({request}) => {
+  const res = await request.get("/api/health");
+  expect(res.ok()).toBe(true);
+  expect(await res.json()).toMatchObject({app:"ok",database:"ok"});
+});

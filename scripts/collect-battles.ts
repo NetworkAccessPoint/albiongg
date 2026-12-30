@@ -1,3 +1,4 @@
+import { checkService } from "./check-service";
 import { prisma } from "../src/lib/db";
 import { backfillRegion, collectRegion, pruneBattles } from "../src/lib/albion/battle-collector";
 import type { AlbionRegion } from "../src/lib/albion/types";
@@ -57,4 +58,6 @@ function report(region: string, error: unknown) {
   process.exitCode = 1;
 }
 
-main().catch(error => report("collector", error)).finally(() => prisma.$disconnect());
+main().catch(error => report("collector", error))
+  .then(() => checkService().catch(error => report("service", error)))
+  .finally(() => prisma.$disconnect());

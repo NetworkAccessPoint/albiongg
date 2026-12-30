@@ -1,5 +1,7 @@
 "use client";
 
+import { usePageReturn } from "./use-page-return";
+
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Check,
@@ -122,6 +124,15 @@ export function AvalonMapExplorer({
   );
   const [page, setPage] = useState(0);
 
+  usePageReturn("agg:avalon", { query, tierFilter, hoOnly, chestFilter, resourceFilter, sortBy, page }, saved => {
+    setQuery(saved.query);
+    setTierFilter(saved.tierFilter);
+    setHoOnly(saved.hoOnly);
+    setChestFilter(saved.chestFilter);
+    setResourceFilter(saved.resourceFilter);
+    setSortBy(saved.sortBy);
+    setPage(saved.page);
+  });
   const [selectedZone, setSelectedZone] = useState<AvalonZone | null>(null);
 
   const [zoomed, setZoomed] = useState(false);

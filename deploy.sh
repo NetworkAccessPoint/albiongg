@@ -19,7 +19,8 @@ compose build app
 compose up -d --wait db
 compose run --rm --no-deps app npm run db:migrate:deploy
 compose run --rm --no-deps app npm run db:seed
-compose up -d --wait app
+. ./ops/activate-app.sh
+activate_app
 if [ "$1" = https ]; then
   compose --profile https up -d --wait caddy
 fi

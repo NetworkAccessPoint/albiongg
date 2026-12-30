@@ -1,5 +1,7 @@
 "use client";
 
+import { usePageReturn } from "./use-page-return";
+
 import Link from "next/link";
 import game from "@/lib/albion/game-mobs.json";
 import { useMemo, useRef, useState } from "react";
@@ -82,6 +84,11 @@ function GameRecords() {
   const [search, setSearch] = useState("");
   const [tier, setTier] = useState(0);
   const [limit, setLimit] = useState(24);
+  usePageReturn("agg:gameSearch", { search, tier, limit }, saved => {
+    setSearch(saved.search);
+    setTier(saved.tier);
+    setLimit(saved.limit);
+  });
   const q = search.trim().toLowerCase().replaceAll(" ", "");
   const matches = game.rows.filter(row => (!tier || row.tier === tier) &&
     [row.ko, row.en, row.code].some(s => s.toLowerCase().replaceAll(" ", "").includes(q)))
@@ -124,6 +131,15 @@ export function MobsExplorer() {
   const [tier, setTier] = useState<number | "all">("all");
   const [sortBy, setSortBy] = useState<"fame" | "hp" | "name">("fame");
 
+  usePageReturn("agg:bestiary", { gameView, query, faction, type, content, tier, sortBy }, saved => {
+    setGameView(saved.gameView);
+    setQuery(saved.query);
+    setFaction(saved.faction);
+    setType(saved.type);
+    setContent(saved.content);
+    setTier(saved.tier);
+    setSortBy(saved.sortBy);
+  });
   const [selectedMob, setSelectedMob] = useState<MobRecord | null>(null);
   const [modalTier, setModalTier] = useState(6);
   const [blackZoneBonus, setBlackZoneBonus] = useState(true);

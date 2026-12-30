@@ -1,5 +1,7 @@
 "use client";
 
+import { usePageReturn } from "./use-page-return";
+
 import { servers, sourceUrl, type ServerKey } from "@/lib/albion/bonus-servers";
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -486,6 +488,11 @@ export function EventsBoard({
     "activity" | "gathering" | "craft" | "seasonal"
   >("activity");
   const [query, setQuery] = useState("");
+  usePageReturn("agg:events", { server, catalogTab, query }, saved => {
+    setServer(saved.server);
+    setCatalogTab(saved.catalogTab);
+    setQuery(saved.query);
+  });
   const q = query.trim().toLowerCase().replace(/\s+/g, "");
   const match = (s: string) => s.toLowerCase().replace(/\s+/g, "").includes(q);
   const activity = ACTIVITY_EVENTS.filter((e) => match(e.name + e.bonus));

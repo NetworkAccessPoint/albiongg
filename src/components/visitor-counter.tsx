@@ -87,7 +87,7 @@ export function VisitorCounter({
   return (
     <div
       className={`inline-flex items-center gap-2 rounded-full border border-obsidian-700/80 bg-obsidian-950/90 px-3 py-1 text-[11px] font-medium text-slate-300 tabular-nums ${className}`}
-      title="실시간 접속자 (최근 2분) · 오늘 누적 방문자 (한국 시간 기준)"
+      title="실시간 접속자 · 오늘 누적 방문자 (한국 시간 기준)"
     >
       <span className="inline-flex items-center gap-1.5">
         <span className="relative flex size-2">

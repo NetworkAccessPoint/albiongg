@@ -1,5 +1,7 @@
 "use client";
 
+import { usePageReturn } from "./use-page-return";
+
 import Link from "next/link";
 import { flushSync } from "react-dom";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -469,6 +471,21 @@ export function WorldMapExplorer() {
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
+  usePageReturn("agg:world", { originId, desiredContent, risk, mode, search, pvpFilter, tierFilter, biomeFilter, resourceFilter, continentView, landmark, selectedId, avoid }, saved => {
+    setOriginId(saved.originId);
+    setDesiredContent(saved.desiredContent);
+    setRisk(saved.risk);
+    setMode(saved.mode);
+    setSearch(saved.search);
+    setPvpFilter(saved.pvpFilter);
+    setTierFilter(saved.tierFilter);
+    setBiomeFilter(saved.biomeFilter);
+    setResourceFilter(saved.resourceFilter);
+    setContinentView(saved.continentView);
+    setLandmark(saved.landmark);
+    setSelectedId(saved.selectedId);
+    setAvoid(saved.avoid);
+  });
   const originZone = useMemo(
     () => WORLD_ZONE_BY_ID.get(originId) ?? WORLD_MAP_ZONES[0],
     [originId],

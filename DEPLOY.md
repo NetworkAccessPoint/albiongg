@@ -81,3 +81,12 @@ Without the secret or Cloudflare address, activity recording is disabled.
 The counter merges activity by IP or signed cookie for one Korean calendar day.
 It stores a daily HMAC and activity timestamps in ApiCache and removes expired
 visitor rows on the next day's first activity. Legacy browser IDs are excluded.
+
+## 상태 점검과 복구
+
+- 앱 상태 검사는 `GET /api/health`에서 PostgreSQL 연결을 확인합니다. 외부 데이터 수집은 별도로 확인합니다.
+- 기존 5분 전투 타이머가 내부 페이지 한 곳씩 순환 검사합니다. 각 화면은 45분 간격으로 확인합니다. 브라우저 방문자 집계에는 포함되지 않습니다.
+- `journalctl -u albiongg-battles.service`에서 최근 실행을 확인합니다. 15분 동안 갱신되지 않은 서버가 있거나, 화면 확인 실패 또는 앱 파일시스템 여유 10% 미만이면 작업 실패로 기록합니다. 정기 점검 오류율과 평균 시간은 실제 방문자의 요청 전체가 아닌 합성 요청 기준입니다.
+- `"ApiCache"`의 `category='ops'` 행에는 한국 날짜와 화면별 점검 횟수·오류율·응답 시간, DB 바이트 수 및 앱 파일시스템 여유가 31일간 보관됩니다. 요청자의 IP나 검색어는 저장하지 않습니다.
+- 배포할 때 새 앱이 150초 안에 정상화되지 않으면 `ops/activate-app.sh`가 기존 실행 이미지를 다시 사용합니다. 복구에 성공해도 배포 명령은 실패 상태를 반환합니다. DB 스키마와 외부 프록시는 자동 복구 범위에서 제외되므로 마이그레이션은 이전 앱과 호환되도록 설계하세요.
+- 캐릭터 전적은 변경된 경우에만 기록합니다. 90일을 넘긴 실시간 전적은 캐릭터별 최신 관측을 남기고 한 번에 최대 100건 정리합니다.

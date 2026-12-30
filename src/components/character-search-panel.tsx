@@ -1,5 +1,7 @@
 "use client";
 
+import { usePageReturn } from "./use-page-return";
+
 import { useState, useTransition, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { Bookmarks } from "./bookmarks";
@@ -32,6 +34,10 @@ export function CharacterSearchForm({
   const [query, setQuery] = useState(initialName);
   const [region, setRegion] = useState(initialRegion);
   const [error, setError] = useState<string | null>(null);
+  usePageReturn("agg:search", { query, region }, saved => {
+    setQuery(saved.query);
+    setRegion(saved.region);
+  });
   const [busy, startTransition] = useTransition();
 
   function handleSearch(e: FormEvent) {
@@ -111,6 +117,9 @@ export function CharacterSearchPanel({
 }: CharacterSearchPanelProps) {
   const [results, setResults] = useState<CharacterSearchHit[]>([]);
 
+  usePageReturn("agg:examples", { results }, saved => {
+    setResults(saved.results);
+  });
   function searchFixture(name: string, region: string) {
     const lowered = name.toLowerCase();
     const matches = initialFixtures.filter(

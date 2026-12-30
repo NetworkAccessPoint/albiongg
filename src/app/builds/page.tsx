@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "빌드 추천 · 실시간 메타 통계 · AlbionGG",
   description:
-    "알비온 공식 킬보드 기반 실시간 승률·픽률·평균 IP 메타 빌드 통계와 스태틱 던전·미스트·ZvZ 콘텐츠별 가이드 빌드",
+    "알비온 공식 킬보드 기반 공개 전적 킬 비율·관측 비중·평균 IP 메타 빌드 통계와 스태틱 던전·미스트·ZvZ 콘텐츠별 가이드 빌드",
 };
 
 export default async function BuildsPage() {

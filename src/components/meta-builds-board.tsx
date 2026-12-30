@@ -1,5 +1,7 @@
 "use client";
 
+import { usePageReturn } from "./use-page-return";
+
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -409,6 +411,17 @@ export function MetaBuildsBoard({
   const [query, setQuery] = useState("");
 
   const [page, setPage] = useState(1);
+  usePageReturn("agg:meta", { region, scale, mode, ipBracket, filters, weaponLine, sortKey, query, page }, saved => {
+    setRegion(saved.region);
+    setScale(saved.scale);
+    setMode(saved.mode);
+    setIpBracket(saved.ipBracket);
+    setFilters(saved.filters);
+    setWeaponLine(saved.weaponLine);
+    setSortKey(saved.sortKey);
+    setQuery(saved.query);
+    setPage(saved.page);
+  });
   const [refresh, setRefresh] = useState(0);
   useEffect(() => {
     if (!refresh && initialData && region === initialData.region && scale === initialData.scale &&

@@ -1,5 +1,7 @@
 "use client";
 
+import { usePageReturn } from "./use-page-return";
+
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Calculator,
@@ -724,6 +726,11 @@ export function MarketExplorer({
   const [tab, setTab] = useState<EconomyTab>("refine");
   const [visited, setVisited] = useState<EconomyTab[]>(["refine"]);
   const [region, setRegion] = useState<AlbionRegion>(initialRegion);
+  usePageReturn("agg:market", { tab, region, visited }, saved => {
+    setTab(saved.tab);
+    setRegion(saved.region);
+    setVisited(saved.visited);
+  });
   const [gold, setGold] = useState<GoldPricePoint[] | null>(null);
   const [retry, setRetry] = useState(0);
 

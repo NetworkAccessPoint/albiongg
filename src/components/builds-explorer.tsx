@@ -1,5 +1,7 @@
 "use client";
 
+import { usePageReturn } from "./use-page-return";
+
 import { itemSearchText } from "@/lib/albion/item-search";
 import Image from "next/image";
 import Link from "next/link";
@@ -231,6 +233,12 @@ export function BuildsExplorer({
   const [role, setRole] = useState<"all" | BuildRole>("all");
   const [query, setQuery] = useState("");
 
+  usePageReturn("agg:guides", { view, content, role, query }, saved => {
+    setView(saved.view);
+    setContent(saved.content);
+    setRole(saved.role);
+    setQuery(saved.query);
+  });
   const counts = useMemo(() => {
     const map: Record<string, number> = { all: CURATED_BUILDS.length };
     for (const b of CURATED_BUILDS) {
