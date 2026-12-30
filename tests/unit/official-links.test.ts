@@ -1,5 +1,5 @@
 import {it,expect} from "vitest";
-import {launcherLinks,forumLinks,verifiedLink,linkKey} from "@/lib/albion/official-links";
+import {noticeOrder,launcherLinks,forumLinks,verifiedLink,linkKey} from "@/lib/albion/official-links";
 
 const site="https://albiononline.com/news/winter";
 const forum="https://forum.albiononline.com/index.php/Thread/226004";
@@ -11,7 +11,7 @@ it("pairs Korean and English notices by canonical URL, without tracking or exter
 });
 it("only accepts official announcement thread references and merges slug variants",()=>{
  const data={appnews:{appid:761890,newsitems:[post,{...post,gid:"112",appid:2,contents:post.contents.replace("226004","700000")},{...post,contents:post.contents.replace("226004","226004-Title/")}]}};
- expect(forumLinks(data)).toEqual([{url:forum,title:"전투 밸런스",english:"Combat Balance"}]);
+ expect(forumLinks(data)).toEqual([{url:forum,title:"전투 밸런스",english:"Combat Balance",referencedAt:1796900000}]);
  expect(linkKey(forum)).toEqual(linkKey(forum+"-Title/?s=123"));
 });
 it("requires an official URL, verified date, Korean title and link-free summary",()=>{
@@ -19,4 +19,12 @@ it("requires an official URL, verified date, Korean title and link-free summary"
  expect(verifiedLink(input)).toMatchObject(input);
  for(const bad of [{url:site+".evil/abc"},{url:"https://albiononline.com.evil.net/news/a"},{url:forum+"/page/2"},{summary:"https://spam.net 도메인"},{date:"2026-02-30"}])
  expect(()=>verifiedLink({...input,...bad})).toThrow();
+});
+
+it("uses the announcement time rather than insertion order for forum references",()=>{
+ const base={url:forum,title:"일정",english:"Schedule",seen:"2026-12-31T01:01:00Z"};
+ const older={...base,referencedAt:1788600000};
+ const newer={...base,referencedAt:1796900000,seen:"2026-12-31T01:00:00Z"};
+ expect([older,newer].sort(noticeOrder)[0]).toEqual(newer);
+ expect([newer,{...base,date:"2026-12-30"}].sort(noticeOrder)[0]).toHaveProperty("date");
 });

@@ -1,5 +1,5 @@
 import {prisma} from "../db";
-import {canonical,linkKey,normalizeTitle,type NoticeLink} from "./official-links";
+import {noticeOrder,canonical,linkKey,normalizeTitle,type NoticeLink} from "./official-links";
 import {updates} from "./updates";
 
 const category="notice-link";
@@ -33,5 +33,5 @@ export async function noticeList(query:string){
   const manual=new Set(updates.flatMap(r=>r.source?[canonical(r.source)]:[]));
   return entries.filter(r=>!manual.has(r.url)&&(!r.steam||!idsWithText.has(r.steam))&&
     (r.title+" "+r.english+" "+(r.summary??"")).toLowerCase().includes(query.toLowerCase()))
-    .sort((a,b)=>(b.date??b.seen).localeCompare(a.date??a.seen));
+    .sort(noticeOrder);
 }

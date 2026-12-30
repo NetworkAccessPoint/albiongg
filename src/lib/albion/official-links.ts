@@ -1,7 +1,7 @@
 import {z} from "zod";
 
 export type NoticeLink={
-  url:string; title:string; english:string; date?:string; summary?:string;
+  url:string; title:string; english:string; date?:string; summary?:string; referencedAt?:number;
 };
 const thread=/^https:\/\/forum\.albiononline\.com\/index\.php\/Thread\/([1-9]\d{0,11})(?:-[^/?#\s]+)?\/?(?:\?[^#\s]*)?(?:#\S*)?$/;
 const news=/^https:\/\/albiononline\.com\/news\/([a-z0-9-]{1,160})\/?(?:\?[^#\s]*)?$/i;
@@ -56,10 +56,18 @@ export function forumLinks(input:unknown){
       const english=text(section||title);
       const season=/Season (\d+)/i.exec(title+" "+english);
       const label=season?"시즌 "+season[1]+" 일정":Object.hasOwn(topics,english)?topics[english]:"개발진 공지 · "+english;
-      links.set(url,{url,title:label,english});
+      links.set(url,{url,title:label,english,referencedAt:parsed.data.date});
     }
   }
   return [...links.values()];
+}
+
+function noticeTime(row:NoticeLink & {seen:string}){
+  if(row.date)return Date.parse(row.date);
+  return row.referencedAt?row.referencedAt*1000:Date.parse(row.seen);
+}
+export function noticeOrder(a:NoticeLink & {seen:string},b:NoticeLink & {seen:string}){
+  return noticeTime(b)-noticeTime(a)||a.url.localeCompare(b.url);
 }
 
 const korean=z.string().trim().regex(/[가-힣]/).refine(t=>!/(https?:|www\.|[<>])/i.test(t));
