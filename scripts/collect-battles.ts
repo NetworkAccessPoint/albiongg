@@ -22,6 +22,16 @@ async function main() {
     }
   }
 
+  // Bound each cleanup and preserve the latest observation of every character.
+  await prisma.$executeRaw`
+    DELETE FROM "CharacterSnapshot" WHERE id IN (
+      SELECT s.id FROM "CharacterSnapshot" s
+      WHERE s.source = 'albion-gameinfo-api' AND s."createdAt" < now() - interval '90 days'
+        AND EXISTS (SELECT 1 FROM "CharacterSnapshot" newer
+          WHERE newer."characterId" = s."characterId" AND newer."fetchedAt" > s."fetchedAt")
+      LIMIT 100
+    )`;
+
   // Prioritize recent battles on all servers before spending requests on history.
   for (const region of ready) {
     try {
