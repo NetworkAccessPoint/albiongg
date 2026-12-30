@@ -2,12 +2,12 @@ import { afterEach, expect, it, vi } from "vitest";
 import { POST } from "@/app/api/characters/ai-analyze/route";
 import { analyzeCharacterSnapshot } from "@/lib/albion/analytics";
 import { FICTIONAL_CHARACTER_FIXTURES } from "@/lib/albion/providers/fixture-data";
-import { setDbCache } from "@/lib/db-cache";
+import { getDbCache, setDbCache } from "@/lib/db-cache";
 
-vi.mock("@/lib/db-cache", () => ({ getDbCache: async () => null, setDbCache: vi.fn() }));
+vi.mock("@/lib/db-cache", () => ({ getDbCache: vi.fn(async () => null), setDbCache: vi.fn() }));
 vi.mock("@/lib/albion/character-service", () => ({
   syncAndGetCharacterProfile: async () => {
-    const snapshot = { ...FICTIONAL_CHARACTER_FIXTURES[0], isFixture: false };
+    const snapshot = { ...FICTIONAL_CHARACTER_FIXTURES[0], isFixture: false, freshnessState: "fresh" as const };
     return { snapshot, analysis: analyzeCharacterSnapshot(snapshot) };
   },
 }));
@@ -34,6 +34,9 @@ it("sends only public statistics and attaches the matching evidence", async () =
   vi.stubEnv("DEEPSEEK_API_BASE_URL", "https://example.invalid");
   vi.stubEnv("DEEPSEEK_MODEL", "test");
   vi.stubEnv("DEEPSEEK_API_KEY", "test");
+  vi.mocked(getDbCache).mockResolvedValueOnce(null).mockResolvedValueOnce({
+    updatedAt: new Date(), payload: { kills: 4, deaths: 1, solo: 2, weapon: "이전 무기" },
+  });
   const report = { title: "테스트", summary: "요약", limits: "표본 한정",
     insights: [{ topic: "활동", observation: "활동일", evidence: "activity" }] };
   const call = vi.fn(async (_url: string, init: RequestInit) => {
@@ -44,7 +47,8 @@ it("sends only public statistics and attaches the matching evidence", async () =
   const { data } = await (await analyze()).json();
   expect(call).toHaveBeenCalledOnce();
   expect(data.report.insights[0].observation).toContain("교전이 관측된 날짜");
-  expect(setDbCache).toHaveBeenCalledOnce();
+  expect(data.report.comparison).toContain("이전 무기 →");
+  expect(setDbCache).toHaveBeenCalledTimes(2);
 });
 
 it("labels a local summary and does not cache it as AI", async () => {

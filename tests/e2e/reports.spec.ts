@@ -111,6 +111,7 @@ test("playstyle report keeps evidence on retry failure and supports manual copy"
     } },
   }));
   await page.goto("/characters/asia/" + encodeURIComponent(process.env.TEST_CHARACTER!) + "#analysis");
+  await expect(page.getByRole("heading", { name: "전적 비교 · 7일과 30일" })).toBeVisible();
   await page.getByRole("button", { name: /^(AI 분석 시작|다시 분석)$/ }).click();
   await expect(page.getByRole("heading", { name: "분석 검증" })).toBeVisible();
   await expect(page.getByText(/분석 시각.*한국 시간/)).toBeVisible();

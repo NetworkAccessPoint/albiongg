@@ -25,7 +25,7 @@ const aiReportSchema = z.object({
   limits: z.string().min(1).max(350),
 });
 
-export type AiCharacterReport = z.infer<typeof aiReportSchema>;
+export type AiCharacterReport = z.infer<typeof aiReportSchema> & { comparison?: string };
 
 const AI_REPORT_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours in PostgreSQL
 
@@ -140,10 +140,20 @@ export async function POST(request: Request) {
   if (snapshot.isFixture || env.AI_COACH_PROVIDER !== "deepseek" || !env.DEEPSEEK_API_BASE_URL ||
       !env.DEEPSEEK_API_KEY || !env.DEEPSEEK_MODEL) return fallback();
 
-  const compactSummary = JSON.stringify({ facts, missing: snapshot.missingFields });
+  const baselineKey = "playstyle-baseline:" + region + ":" + snapshot.externalId;
+  const previous = await getDbCache<{ kills: number; deaths: number; solo: number; weapon: string }>(baselineKey);
+  const current = { kills: soloKills + smallScaleKills + zvzKills, deaths: deathsCount,
+    solo: soloKills, weapon: analysis.preferredWeapons[0]?.weaponName ?? "확인 불가" };
+  const before = previous?.payload;
+  const comparison = before && snapshot.freshnessState === "fresh"
+    ? `이전 분석(${previous.updatedAt.toLocaleDateString("ko-KR", { timeZone: "Asia/Seoul" })}) 대비 공개 표본 · 킬 ${before.kills} → ${current.kills} · 데스 ${before.deaths} → ${current.deaths} · 솔로 킬 ${before.solo} → ${current.solo} · 주 무기 ${before.weapon} → ${current.weapon}`
+    : undefined;
+  const compactSummary = JSON.stringify({ facts, missing: snapshot.missingFields,
+    recent7Days: snapshot.trend?.week, comparison });
   const systemPrompt = `알비온 온라인 캐릭터의 게임 내 플레이 성향만 한국어로 분석한다.
 입력은 제한된 공개 표본이다. 교전 규모, 관측 장비의 집중도와 다양성, 활동 빈도, 누적 생활 기록을 구분하라.
 행동 패턴과 근거가 연결된 해석만 제시하라. 0은 미수집일 수도 있다. 표본이 적으면 판단을 보류하고 한계를 밝혀라.
+이전 분석이 있으면 주 무기와 교전 비중의 변화를 근거로 설명한다. 표본 변화와 실제 실력 변화를 구분한다.
 현실 성격이나 인적 특성, 의도, 스킬 숙련도, 승률, 실제 접속일, 팀 평가를 추측하거나 빌드를 추천하지 마라.
 순수 JSON만 반환한다. title은 짧은 성향명, summary는 두 문장, insights는 1~4개, limits는 자료의 한계다.
 {"title":"...","summary":"...","insights":[{"topic":"...","observation":"...","evidence":"combat"}],"limits":"..."}
@@ -202,6 +212,10 @@ evidence에는 근거가 되는 facts의 키 combat, equipment, activity, econom
       throw lastErr ?? new Error("Failed to parse AI report");
     }
 
+    if (comparison) parsedReport.comparison = comparison;
+    if (snapshot.freshnessState === "fresh") {
+      await setDbCache(baselineKey, "playstyle_baseline", current, 90 * 86400000);
+    }
     await setDbCache(
       cacheKey,
       "ai_report",

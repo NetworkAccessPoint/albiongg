@@ -81,6 +81,14 @@ describe("Live Gameinfo Adapter & Search Candidates", () => {
     const big = buildLiveSnapshotFromGameinfo("asia", { ...person, KillFame: 4_000_000_000 },
       [...events, { ...events[0], EventId: 111111, TimeStamp: "2025-01-01T00:00:00Z" }],
       new Date("2026-03-18T12:00:00Z"));
+    const compared = buildLiveSnapshotFromGameinfo("asia", person, [
+      ...events, events[0], { ...events[0], EventId: 99, TimeStamp: "2026-03-11T12:00:00Z" },
+    ], new Date("2026-03-18T12:00:00Z"));
+    expect(compared.trend?.week).toMatchObject({ kills: 1, deaths: 1 });
+    expect(compared.trend?.month.kills).toBe(2);
+    expect(compared.trend?.weapons.find(w => w.name === "배틀액스")).toMatchObject({
+      week: { kills: 1 }, month: { kills: 2 },
+    });
     expect(big.combatSummary.killFame).toBe(4_000_000_000);
     expect(big.combatSummary.soloKills).toBe(1);
     expect(analyzeCharacterSnapshot(big).evidenceRefs.map(e => e.interpretationKo).join(" ")).not.toContain("고기동 추격형 도끼");

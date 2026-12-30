@@ -60,7 +60,7 @@ export function CharacterAiReport({
   const [model, setModel] = useState<string | null>(initialModel);
   const [generatedAt, setGeneratedAt] = useState(initialGeneratedAt);
   const [copyState, setCopyState] = useState<"idle" | "copied" | "manual">("idle");
-  const summary = report ? [report.title, report.summary,
+  const summary = report ? [report.title, report.summary, ...(report.comparison ? [report.comparison] : []),
     ...report.insights.map(item => item.observation), report.limits].join("\n") : "";
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -238,6 +238,7 @@ export function CharacterAiReport({
             분석 시각 {new Date(generatedAt).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" })} (한국 시간) · 최대 24시간 보관
           </p>}
           <p>{report.summary}</p>
+          {report.comparison && <p className="rounded-lg bg-obsidian-950 p-3 text-sm text-amberforge-200">{report.comparison}</p>}
           <div className="grid gap-3 sm:grid-cols-2">
             {report.insights.map((item, i) => (
               <div key={i} className="rounded-xl bg-obsidian-950/70 p-4">

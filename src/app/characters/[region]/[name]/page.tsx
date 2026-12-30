@@ -242,6 +242,18 @@ export default async function CharacterProfilePage({
 
       {character.isFixture && character.guild?.name === guild && character.name === player && <BattleLog />}
       <div id="analysis" className="scroll-mt-20">
+        {snapshot.trend && <section className="panel-surface mb-4 space-y-3 p-4">
+          <h2 className="font-bold text-amberforge-200">전적 비교 · 7일과 30일</h2>
+          <p className="text-xs text-slate-400">조회된 공개 표본 기준입니다. 30일에는 최근 7일이 포함되며, 무기 정보가 없는 교전은 전체에만 집계합니다.</p>
+          <table className="w-full table-fixed text-right text-xs tabular-nums sm:text-sm">
+            <thead><tr className="text-slate-400"><th className="w-2/5 text-left">무기</th><th>7일 킬 / 데스</th><th>30일 킬 / 데스</th></tr></thead>
+            <tbody>{[{ name: "전체", ...snapshot.trend }, ...snapshot.trend.weapons].map((w,i) =>
+              <tr key={i} className="border-t border-obsidian-800 first:text-amberforge-300">
+                <th className="break-words py-2 text-left">{w.name}</th>
+                <td>{w.week.kills} / {w.week.deaths}</td><td>{w.month.kills} / {w.month.deaths}</td>
+              </tr>)}</tbody>
+          </table>
+        </section>}
         <CharacterAiReport
           region={character.region}
           name={character.name}

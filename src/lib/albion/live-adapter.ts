@@ -60,6 +60,7 @@ export function buildLiveSnapshotFromGameinfo(
     },
   );
 
+  const week = { kills: 0, deaths: 0 };
   let soloKills = 0;
   let smallScaleKills = 0;
   let zvzKills = 0;
@@ -80,6 +81,7 @@ export function buildLiveSnapshotFromGameinfo(
     heads: Map<string, number>;
     chests: Map<string, number>;
     shoes: Map<string, number>;
+    week: typeof week;
     lastSeenAt: string | null;
   }
 
@@ -92,10 +94,12 @@ export function buildLiveSnapshotFromGameinfo(
     const isKill = e.Killer.Id === person.Id;
     const isDeath = e.Victim.Id === person.Id;
 
+    const recent = fetchedAt.getTime() - Date.parse(e.TimeStamp) < 7 * 86400000;
+    if (recent) week[isKill ? "kills" : "deaths"]++;
     if (isKill) {
       const partySize = Math.max(
         1,
-        e.GroupMembers?.length ?? e.Participants?.length ?? 1,
+        e.GroupMembers?.length || e.Participants?.length || 1,
       );
       partySizes.push(partySize);
       if (partySize === 1) soloKills += 1;
@@ -135,9 +139,11 @@ export function buildLiveSnapshotFromGameinfo(
       heads: new Map<string, number>(),
       chests: new Map<string, number>(),
       shoes: new Map<string, number>(),
+      week: { kills: 0, deaths: 0 },
       lastSeenAt: null,
     };
 
+    if (recent) acc.week[isKill ? "kills" : "deaths"]++;
     acc.usageCount += 1;
     if (isKill) acc.killCount += 1;
     if (isDeath) acc.deathCount += 1;
@@ -264,6 +270,12 @@ export function buildLiveSnapshotFromGameinfo(
       avgPartySize,
       activeDays14d: Math.min(30, activeDayKeys.size),
     },
+    trend: {
+      week,
+      month: { kills: soloKills + smallScaleKills + zvzKills, deaths: deathsCount },
+      weapons: [...weaponMap.values()].sort((a,b) => b.usageCount - a.usageCount)
+        .map(w => ({ name: w.weaponName, week: w.week, month: { kills: w.killCount, deaths: w.deathCount } })),
+    },
     loadouts,
     missingFields: [
       ...missing.map(kind => kind + " 기록 조회 실패"),
@@ -273,6 +285,7 @@ export function buildLiveSnapshotFromGameinfo(
     ],
     rawPayload: {
       sampledEvents: events.length,
+      week,
       source: "albion-gameinfo-api",
       fameRatio: detail?.FameRatio ?? null,
       lifetime: {
