@@ -232,6 +232,7 @@ model KillboardEvent {
   scale          String // solo | small_scale | zvz
   participants   Int      @default(1)
   totalKillFame  Int      @default(0)
+  killerName     String?
   killerWeapon   String?
   killerOffhand  String?
   killerHead     String?

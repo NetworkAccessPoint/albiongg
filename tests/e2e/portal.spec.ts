@@ -78,3 +78,19 @@ await expect(page.getByText(/예상 순이익 9,000/)).toBeVisible();
 await page.getByLabel("도착 도시").selectOption("Bridgewatch");
 await expect(page.getByText(/예상 순이익/)).toHaveCount(0);
 });
+test('portal 23',async({page})=>{
+await page.goto('/rankings?region=asia&kind=guild');
+await expect(page.getByRole('heading',{name:'공개 전적 랭킹'})).toBeVisible();
+if(page.url().includes('127.0.0.1')){
+  const row=page.getByRole('row').filter({hasText:"SampleGuild"});
+  await expect(row).toContainText("↑1");
+}
+await page.getByRole('link',{name:'무기',exact:true}).click();
+await expect(page).toHaveURL(/kind=weapon/);
+await page.getByRole('link',{name:'3일',exact:true}).click();
+await expect(page.getByRole('link',{name:'3일',exact:true})).toHaveAttribute('aria-current','page');
+await page.getByRole('link',{name:'유럽',exact:true}).click();
+await expect(page).toHaveURL(/region=europe.*days=3/);
+await page.getByRole('link',{name:'플레이어',exact:true}).click();
+await expect(page.getByText(/플레이어 이름/)).toBeVisible();
+});

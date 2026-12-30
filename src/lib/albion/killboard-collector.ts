@@ -145,6 +145,7 @@ export async function collectKillboardEvents(
           scale: classifyScale(participants),
           participants,
           totalKillFame: clampInt(ev.TotalVictimKillFame),
+          killerName: ev.Killer.Name,
           killerWeapon: stripTierEnchant(kEq?.MainHand?.Type),
           killerOffhand: stripTierEnchant(kEq?.OffHand?.Type),
           killerHead: stripTierEnchant(kEq?.Head?.Type),

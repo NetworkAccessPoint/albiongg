@@ -24,6 +24,7 @@ const sections = [
     title: "전적",
     links: [
       ["/", "캐릭터 검색", Search],
+      ["/rankings", "랭킹", Star],
       ["/battles", "길드 전투", Swords],
     ],
   },

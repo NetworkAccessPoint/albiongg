@@ -8,7 +8,7 @@ test("small screens can reach all sections without horizontal scrolling", async 
   const menu = page.getByRole("button", { name: "전체 메뉴" });
   await menu.click();
   const dialog = page.getByRole("dialog", { name: "전체 메뉴" });
-  await expect(dialog.getByRole("link")).toHaveCount(10);
+  await expect(dialog.getByRole("link")).toHaveCount(11);
   expect(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
     true,
   );
