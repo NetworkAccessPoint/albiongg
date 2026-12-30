@@ -369,6 +369,7 @@ export default async function Battles({
           {guild && (
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amberforge-500/30 bg-amberforge-500/10 px-4 py-2 text-sm">
               <span className="min-w-0 break-all"><strong className="text-amberforge-300">{guild}</strong> 참여 전투</span>
+              <Bookmark region={region} guild={guild} />
               <Link className="py-2 text-slate-200 underline" href={filterHref({ guild: "" })}>전체 길드 보기</Link>
             </div>
           )}

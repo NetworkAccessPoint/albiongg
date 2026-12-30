@@ -10,8 +10,9 @@ export const metadata: Metadata = {
     "알비온 공식 킬보드 기반 공개 전적 킬 비율·관측 비중·평균 IP 메타 빌드 통계와 스태틱 던전·미스트·ZvZ 콘텐츠별 가이드 빌드",
 };
 
-export default async function BuildsPage() {
-  const initialMeta = await getLiveMetaBuilds("asia", "all", "weapon").catch(
+export default async function BuildsPage({searchParams}:{searchParams:Promise<{region?:string}>}) {
+  const {region}=await searchParams;
+  const initialMeta = await getLiveMetaBuilds(region==="europe" || region==="americas" ? region : "asia", "all", "weapon").catch(
     () => null,
   );
   return <BuildsExplorer initialMeta={initialMeta} />;

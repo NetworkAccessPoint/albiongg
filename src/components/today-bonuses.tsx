@@ -1,4 +1,5 @@
 "use client";
+import {useRouter} from "next/navigation";
 import Link from "next/link";
 import { useState, useEffect } from "react";
 import { CalendarDays } from "lucide-react";
@@ -94,7 +95,8 @@ function DailyReport({ region }: { region: ServerKey }) {
 }
 
 export function TodayBonuses({ initialRegion }: { initialRegion: ServerKey }) {
-  const [region, setRegion] = useState<ServerKey>(initialRegion);
+  const region=initialRegion;
+  const router=useRouter();
   return (
     <section
       id="today"
@@ -110,7 +112,10 @@ export function TodayBonuses({ initialRegion }: { initialRegion: ServerKey }) {
           {(Object.keys(servers) as ServerKey[]).map((r) => (
             <button
               key={r}
-              onClick={() => setRegion(r)}
+              onClick={() => {
+                document.cookie="agg-region="+r+"; Max-Age=31536000; Path=/; SameSite=Lax";
+                router.replace("/?region="+r,{scroll:false});
+              }}
               aria-pressed={region === r}
               className="min-h-9 rounded-md border border-obsidian-700 px-3 text-xs font-bold text-slate-300 aria-pressed:border-amberforge-400 aria-pressed:bg-amberforge-400/10 aria-pressed:text-amberforge-300"
             >
