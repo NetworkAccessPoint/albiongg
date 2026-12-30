@@ -89,6 +89,18 @@ test("battle selection follows page links and direct jumps within one result set
   await expect(boxes.first()).not.toBeChecked();
 });
 
+test("guild totals cover the entire search and separate direct opponents", async ({ page, baseURL }) => {
+  const name = baseURL?.startsWith("http://127.0.0.1:") ? "example" : "Bonjour";
+  await page.goto("/battles?region=asia&guild=" + name);
+  const stats = page.getByRole("region", {name: "길드 기간 통계"});
+  await expect(stats).toContainText("참여율");
+  await expect(stats).toContainText("직접 교전");
+  const totals = await stats.innerText();
+  await page.getByRole("link", {name:"다음 페이지"}).click();
+  await expect(page.locator('nav[aria-label="전투 목록 페이지"] [aria-current]')).toHaveText("2");
+  expect(await stats.innerText()).toBe(totals);
+});
+
 test("partial battle report identifies missing IDs and restores the filtered list", async ({page}) => {
   await page.goto("/battles?region=asia&guild=Bonjour&page=2&sort=totalfame&ids=541888473,999999999999");
   await expect(page.getByRole("alert").filter({hasText:"999999999999"})).toBeVisible();

@@ -66,7 +66,6 @@ export function normalizeBattles(
     names.delete("");
     const guilds = allGuilds
       .sort((a, c) => c.kills + c.deaths - (a.kills + a.deaths))
-      .slice(0, 4)
       .map((g) => ({
         id: g.id,
         name: g.name,
@@ -126,7 +125,9 @@ export async function getBattlePage(
   const pages = Math.max(1, Math.ceil(total / battlePageSize));
   const page = Math.min(pages, Math.max(1, requested));
   const items = await readBattles(where, filters.sort, battlePageSize, (page - 1) * battlePageSize);
-  return { items, page, pages, total, asOf, oldest: coverage._min.startTime,
+  const guildStats = filters.guild?.trim() && total
+    ? await guildPeriodStats(region, filters.guild, where) : null;
+  return { items, page, pages, total, asOf, guildStats, oldest: coverage._min.startTime,
     checked: check?.updatedAt ?? coverage._max.collectedAt };
 }
 
@@ -159,6 +160,47 @@ async function readBattles(
     playerCount: row.playerCount,
     totalFame: Number(row.totalFame),
     totalKills: row.totalKills,
-    topGuilds: row.topGuilds as LiveBattleItem["topGuilds"],
+    topGuilds: (row.topGuilds as LiveBattleItem["topGuilds"]).slice(0, 4),
   }));
+}
+
+async function guildPeriodStats(region: AlbionRegion, guild: string,
+  where: ReturnType<typeof battleWhere> & { collectedAt: { lte: Date } }) {
+  const key = guildKey(guild);
+  const [eligible, rows, contacts] = await Promise.all([
+    prisma.battleSummary.count({ where: { ...where, guildKeys: undefined } }),
+    prisma.battleSummary.findMany({ where, select: { guildKeys: true, topGuilds: true } }),
+    prisma.$queryRaw<{ name: string; fights: number }[]>`
+      WITH duels AS (
+        SELECT b."battleId", CASE WHEN lower(k) = ${key} THEN v ELSE k END AS other
+        FROM "BattleSummary" b JOIN "ApiCache" c
+          ON c.key = 'battle:' || b.region || ':' || b."battleId"::text || ':v3'
+        CROSS JOIN LATERAL jsonb_array_elements(c.payload->'events') e
+        CROSS JOIN LATERAL (SELECT
+          coalesce(c.payload->'summary'->'players'->(e#>>'{Killer,Id}')->>'guildName', e#>>'{Killer,GuildName}') k,
+          coalesce(c.payload->'summary'->'players'->(e#>>'{Victim,Id}')->>'guildName', e#>>'{Victim,GuildName}') v) sides
+        WHERE b.region = ${region} AND b."guildKeys" @> ARRAY[${key}]::text[]
+          AND b."startTime" BETWEEN ${where.startTime.gte} AND ${where.startTime.lte}
+          AND b."collectedAt" <= ${where.collectedAt.lte} AND b."playerCount" >= ${where.playerCount.gte}
+          AND c."expiresAt" > now() AND (lower(k) = ${key} OR lower(v) = ${key})
+      )
+      SELECT min(other) AS name, count(DISTINCT "battleId")::int AS fights FROM duels
+      WHERE other <> '' AND lower(other) <> ${key}
+      GROUP BY lower(other) ORDER BY fights DESC, name LIMIT 5`,
+  ]);
+  const names = new Map<string,string>();
+  const counts = new Map<string,number>();
+  let kills = 0, deaths = 0, covered = 0;
+  for (const row of rows) {
+    const guilds = row.topGuilds as LiveBattleItem["topGuilds"];
+    for (const g of guilds) names.set(guildKey(g.name), g.name);
+    const own = guilds.find(g => guildKey(g.name) === key);
+    if (own) { kills += own.kills; deaths += own.deaths; covered++; }
+    for (const other of row.guildKeys) {
+      if (other !== key) counts.set(other, (counts.get(other) ?? 0) + 1);
+    }
+  }
+  const frequent = [...counts].sort(([a,x],[b,y]) => y-x || a.localeCompare(b))
+    .slice(0,5).map(([name,n]) => [names.get(name) ?? name, n] as const);
+  return { eligible, total: rows.length, covered, kills, deaths, frequent, opponents: contacts };
 }

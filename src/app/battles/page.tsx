@@ -384,6 +384,19 @@ export default async function Battles({
               <button className="py-2 font-semibold text-amberforge-300 hover:underline">최신 기록 보기</button>
             </form>
           </div>
+          {result.guildStats && (
+            <section aria-label="길드 기간 통계" className="panel-surface space-y-2 p-4 text-sm">
+              <h2 className="font-bold text-amberforge-200">{guild} · 전체 검색 기간</h2>
+              <p>참여율 {((result.guildStats.total / Math.max(1,result.guildStats.eligible)) * 100).toFixed(2)}% ·
+                인원 조건에 맞는 서버 전투 {result.guildStats.eligible.toLocaleString("ko-KR")}건 중 {result.guildStats.total}건 참여</p>
+              <p className="text-jade-300">누적 전과 {result.guildStats.covered
+                ? `${result.guildStats.kills.toLocaleString("ko-KR")}킬 / ${result.guildStats.deaths.toLocaleString("ko-KR")}데스`
+                : "확인 대기"} · 길드별 전과 확인 {result.guildStats.covered}/{result.guildStats.total}건</p>
+              <p>직접 교전 · {result.guildStats.opponents.map(g => g.name + " " + g.fights + "회").join(" · ") || "확인된 상대 없음"}</p>
+              <p>함께 등장 · {result.guildStats.frequent.map(([name,n]) => name + " " + n + "회").join(" · ") || "없음"}</p>
+              <p className="text-xs text-slate-400">직접 교전은 상세 기록이 저장된 전투에서 서로 처치한 경우만 셉니다. 함께 등장한 길드에는 아군도 포함됩니다. 이전 기록 중 길드 전과가 없는 전투는 합산에서 제외합니다.</p>
+            </section>
+          )}
           <BattleListTable
             key={JSON.stringify(query)}
             selectionScope={JSON.stringify(query)}
