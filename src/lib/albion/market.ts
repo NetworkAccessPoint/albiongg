@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { AlbionRegion } from "./types";
 
-const AODP_HOSTS: Record<AlbionRegion, string> = {
+export const AODP_HOSTS: Record<AlbionRegion, string> = {
   asia: "east.albion-online-data.com",
   europe: "europe.albion-online-data.com",
   americas: "west.albion-online-data.com",
@@ -130,7 +130,7 @@ export async function getItemMarketSnapshot(
   itemId: string,
   quality = 2,
 ): Promise<ItemMarketSnapshot> {
-  const rows = await fetchAodpPrices(region, [itemId], [quality, 1]);
+  const rows = await fetchAodpPrices(region, [itemId], quality===1?[1]:[quality, 1]);
 
   // Prefer requested quality, fall back to quality 1 if 0
   const byCity = new Map<string, CityPriceQuote>();
@@ -149,9 +149,9 @@ export async function getItemMarketSnapshot(
       cityKo: CITY_LABELS_KO[city] ?? city,
       quality: chosen?.quality ?? quality,
       sellPriceMin: chosen?.sell_price_min ?? 0,
-      sellDate, sellStale: !sellDate || Date.parse(sellDate) < cutoff,
+      sellDate, sellStale: !sellDate || Date.parse(sellDate) > Date.now()+60000 || Date.parse(sellDate) < cutoff,
       buyPriceMax: chosen?.buy_price_max ?? 0,
-      buyDate, buyStale: !buyDate || Date.parse(buyDate) < cutoff,
+      buyDate, buyStale: !buyDate || Date.parse(buyDate) > Date.now()+60000 || Date.parse(buyDate) < cutoff,
     });
   }
 

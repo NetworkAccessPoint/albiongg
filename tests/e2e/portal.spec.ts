@@ -64,3 +64,17 @@ await page.getByRole('button',{name:'아시아',exact:true}).click();
 await page.getByRole('button',{name:'길드 원정 삭제'}).click();
 await expect(page.getByRole('checkbox',{name:'길드 원정'})).toHaveCount(0);
 });
+test('portal 22',async({page})=>{
+await page.route("**/api/market/trade?*",r=>r.fulfill({json:{cities:[{city:"Bridgewatch",sellPriceMin:1000,sellStale:false},{city:"Martlock",buyPriceMax:2000,buyStale:false}],history:[{date:"2026-12-29",price:1800}]}}));
+await page.goto("/market");
+await expect(page.getByText(/손익분기 판매가/).first()).toBeVisible();
+await page.getByRole("button",{name:"도시 간 무역"}).click();
+await page.getByRole("button",{name:"무역 시세 조회"}).click();
+await expect(page.getByText(/1,800/)).toBeVisible();
+await page.getByLabel("무역 수량").fill("10");
+await page.getByLabel("판매 세율").fill("4");
+await page.getByLabel("총 운송비").fill("200");
+await expect(page.getByText(/예상 순이익 9,000/)).toBeVisible();
+await page.getByLabel("도착 도시").selectOption("Bridgewatch");
+await expect(page.getByText(/예상 순이익/)).toHaveCount(0);
+});

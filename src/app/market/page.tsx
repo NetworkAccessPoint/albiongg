@@ -15,7 +15,7 @@ const VALID_REGIONS = new Set<AlbionRegion>(["asia", "europe", "americas"]);
 export default async function MarketPage({
   searchParams,
 }: {
-  searchParams: Promise<{ region?: string }>;
+  searchParams: Promise<{ region?: string;item?:string }>;
 }) {
   const sp = await searchParams;
   const region: AlbionRegion =
@@ -23,5 +23,5 @@ export default async function MarketPage({
       ? (sp.region as AlbionRegion)
       : "asia";
 
-  return <MarketExplorer initialRegion={region} />;
+  return <MarketExplorer key={String(sp.item)+region} initialItem={typeof sp.item==="string"?sp.item.slice(0,72):undefined} initialRegion={region} />;
 }

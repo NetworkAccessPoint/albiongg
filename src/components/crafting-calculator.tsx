@@ -571,6 +571,7 @@ export function CraftingCalculator() {
 
     const totalInvestment =
       totalMaterialCost + totalArtifactCost + totalStationFee;
+    const breakEven=totalOutput>0?Math.max(0,Math.ceil((totalInvestment-totalJournalProfit)/(totalOutput*(1-taxRate)))):null;
     const netProfit = netRevenue + totalJournalProfit - totalInvestment;
     const roi = totalInvestment > 0 ? (netProfit / totalInvestment) * 100 : 0;
     const silverPerFocus = usedFocus > 0 ? netProfit / usedFocus : null;
@@ -591,7 +592,7 @@ export function CraftingCalculator() {
       taxRate,
       netRevenue,
       totalInvestment,
-      netProfit,
+      netProfit,breakEven,
       roi,
       silverPerFocus,
     };
@@ -1339,6 +1340,7 @@ export function CraftingCalculator() {
             >
               <div className="flex items-baseline justify-between gap-2">
                 <span className="text-xs font-semibold text-slate-300">
+                  <span className="block text-xs text-slate-300">손익분기 판매가 · 개당 {calc.breakEven?.toLocaleString()??"—"} 은화</span>
                   최종 순이익
                 </span>
                 <span

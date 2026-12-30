@@ -1,5 +1,6 @@
 "use client";
 
+import { Trade } from "./trade";
 import { usePageReturn } from "./use-page-return";
 
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -48,7 +49,7 @@ const IslandPlanner = dynamic(
 );
 
 type EconomyTab =
-  "refine" | "craft" | "enchant" | "island" | "hideout" | "gold";
+  "trade" | "refine" | "craft" | "enchant" | "island" | "hideout" | "gold";
 
 interface GoldSignal {
   verdict:
@@ -715,16 +716,18 @@ const TABS: Array<{
     label: "은신처 RRR · 도시 보너스",
     icon: Shield,
   },
+  { id:"trade", short:"무역", label:"도시 간 무역",icon:Globe2 },
   { id: "gold", short: "골드", label: "골드 · 포트폴리오", icon: TrendingUp },
 ];
 
 export function MarketExplorer({
-  initialRegion,
+  initialRegion, initialItem,
 }: {
+  initialItem?:string;
   initialRegion: AlbionRegion;
 }) {
-  const [tab, setTab] = useState<EconomyTab>("refine");
-  const [visited, setVisited] = useState<EconomyTab[]>(["refine"]);
+  const [tab, setTab] = useState<EconomyTab>(initialItem?"trade":"refine");
+  const [visited, setVisited] = useState<EconomyTab[]>([initialItem?"trade":"refine"]);
   const [region, setRegion] = useState<AlbionRegion>(initialRegion);
   usePageReturn("agg:market", { tab, region, visited }, saved => {
     setTab(saved.tab);
@@ -771,7 +774,7 @@ export function MarketExplorer({
       <div id="market-tools" className="space-y-3">
         <nav
           aria-label="경제 도구"
-          className="grid grid-cols-3 gap-1.5 sm:grid-cols-6"
+          className="grid grid-cols-4 gap-1.5 sm:grid-cols-7"
         >
           {TABS.map(({ id, short, label, icon: Icon }) => (
             <button
@@ -793,7 +796,7 @@ export function MarketExplorer({
             </button>
           ))}
         </nav>
-        {tab === "gold" && (
+        {(tab === "gold" || tab==="trade") && (
           <div className="flex items-center gap-1.5">
             <Globe2 className="h-4 w-4 text-amberforge-400" />
             {(
@@ -822,18 +825,19 @@ export function MarketExplorer({
                 {label}
               </button>
             ))}
-            <a
+            {tab==="gold"&&<a
               className="ml-auto text-xs text-amberforge-300"
               href="#portfolio"
             >
               포트폴리오 ↓
-            </a>
+            </a>}
           </div>
         )}
       </div>
 
       {visited.map((id) => (
         <div key={id} hidden={tab !== id}>
+          {id==="trade"&&<Trade initial={initialItem??"T4_MAIN_SWORD"} region={region}/>}
           {id === "refine" && <RefiningCalculator />}
           {id === "craft" && <CraftingCalculator />}
           {id === "enchant" && <EnchantCalculator />}

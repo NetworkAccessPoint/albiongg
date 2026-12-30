@@ -37,6 +37,7 @@ export default async function Items({searchParams}:{searchParams:Promise<Record<
       <h3 className="font-bold">제작 재료</h3>{item.recipes.length?item.recipes.map((r,i)=><p key={i}>{i>0?"또는 ":""}{r}</p>):"제작 정보 없음"}
       <Link className="btn-forge inline-flex p-3" href={"/builder?"+new URLSearchParams({[item.slot]:item.id,title:item.name,region})}>빌더에서 장착</Link>
       <div className="flex gap-3">{Object.entries(servers).map(([r,v])=><Link key={r} className="py-2 aria-current:text-amberforge-300" aria-current={region===r?"page":undefined} href={href(item.id).replace("region="+region,"region="+r)}>{v.label}</Link>)}</div>
+      <Link className="block py-2 text-amberforge-300" href={"/market?"+new URLSearchParams({item:item.id,region})}>도시 간 무역과 거래 이력 →</Link>
       <ItemQuotes key={item.id+region} id={item.id} region={region}/>
     </section>}
     <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{results.slice((page-1)*size,page*size).map(r=><Link prefetch={false} className="panel-surface flex items-center gap-2 p-2 text-sm hover:text-amberforge-300" href={href(r.id)} key={r.id}><Image unoptimized width={44} height={44} alt="" src={"https://render.albiononline.com/v1/item/"+r.id+".png?size=64"}/>{r.name}</Link>)}</div>
