@@ -4,7 +4,7 @@ import dynamic from "next/dynamic";
 const PortalSearch=dynamic(()=>import("./portal-search"));
 import { usePageReturn } from "./use-page-return";
 
-import { useEffect, useState, useTransition, type FormEvent } from "react";
+import { Suspense, useEffect, useState, useTransition, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { Bookmarks } from "./bookmarks";
 import Link from "next/link";
@@ -107,7 +107,7 @@ export function CharacterSearchForm({
           <span>{busy ? "검색 중" : "검색"}</span>
         </button>
       </form>
-      {onFixtureSearch && query.trim() && !busy && <PortalSearch name={query.trim()} region={region}/>}
+      {onFixtureSearch && query.trim() && !busy && <Suspense fallback={null}><PortalSearch name={query.trim()} region={region}/></Suspense>}
       {error && (
         <p role="alert" className="text-crimson-400">
           {error}

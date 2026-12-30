@@ -9,6 +9,7 @@ await page.goto('/');
 await expect(page.getByRole('link',{name:/유럽.*Bonjour/}).first()).toBeVisible();
 await page.getByLabel('정확한 캐릭터 이름').fill('KaelenVane');
 await page.getByRole('button',{name:'캐릭터 검색',exact:true}).click();
+await expect(page.getByTestId('character-result-KaelenVane')).toBeVisible();
 await page.reload();
 await expect(page.getByText('최근 검색',{exact:true})).toBeVisible();
 await page.getByRole("button",{name:"검색 기록 삭제"}).click();
