@@ -29,3 +29,13 @@ await page.getByLabel("정확한 캐릭터 이름").fill("Adrens");
 await page.getByRole("link",{name:/지역.*Adrens Hill/}).click();
 await expect(page.getByText("Adrens Hill",{exact:true}).first()).toBeVisible();
 });
+test('portal 19',async({page})=>{
+await page.goto("/items?id=T4_MAIN_SWORD");
+await expect(page.getByText("기본 IP 700",{exact:false})).toBeVisible();
+await expect(page.getByText(/× 16.*× 8/).first()).toBeVisible();
+await expect(page.getByText("선택 가능 스킬")).toBeVisible();
+await page.getByRole("link",{name:"T6",exact:true}).click();
+await expect(page.getByText(/기본 IP 900/)).toBeVisible();
+await expect(page.getByRole('heading',{name:/도시별 시세/})).toBeVisible();
+await expect(page.getByRole("link",{name:"빌더에서 장착"})).toHaveAttribute("href",/w=T6_MAIN_SWORD/);
+});

@@ -30,6 +30,7 @@ const sections = [
   {
     title: "장비와 경제",
     links: [
+      ["/items", "아이템 도감", BookOpen],
       ["/builds", "빌드 추천", BookOpen],
       ["/builder", "빌드 빌더", Wrench],
       ["/market", "경제·계산기", Coins],

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import index from "@/lib/albion/gear-index.json";
 import gear from "@/lib/albion/gear-ko.json";
 import weapons from "@/lib/albion/weapons-ko.json";
 import mobs from "@/lib/albion/game-mobs.json";
@@ -6,7 +7,8 @@ import zones from "@/lib/albion/world-zones.json";
 import {itemSearchText} from "@/lib/albion/item-search";
 
 const normalize=(text:string)=>text.toLowerCase().replaceAll(" ","");
-const equipment=Object.entries({...gear,...weapons});
+const labels:Record<string,string>={...gear,...weapons};
+const equipment=Object.entries(index).map(([code,name])=>[code,labels[code]??name]);
 export default function PortalSearch({name,region}:{name:string;region:string}){
   const q=normalize(name);
   const matches=(text:string)=>normalize(text).includes(q);
@@ -15,8 +17,7 @@ export default function PortalSearch({name,region}:{name:string;region:string}){
       .filter(([r])=>region==="all" || r===region)
       .map(([r,label])=>["길드",name+" · "+label,"/battles?"+new URLSearchParams({guild:name,region:r})]),
     ...equipment.filter(([code,label])=>matches(itemSearchText(label)+" "+code)).slice(0,4).map(([code,label])=>{
-      const slot=({HEAD:"h",ARMOR:"a",SHOES:"s",OFF:"o",CAPEITEM:"c"} as Record<string,string>)[code.split("_")[0]]??"w";
-      return ["아이템",label,"/builder?"+new URLSearchParams({[slot]:"T6_"+code,title:label})];
+      return ["아이템",label,"/items?"+new URLSearchParams({id:"T6_"+code,tier:"6",region})];
     }),
     ...mobs.rows.filter(m=>matches(m.ko+" "+m.en+" "+m.code)).slice(0,3).map(m=>["몬스터",m.ko+" · "+m.en,"/mobs?q="+encodeURIComponent(m.code)]),
     ...zones.filter(z=>matches(z.name)).slice(0,4).map(z=>["지역",z.name,"/world?zone="+encodeURIComponent(z.id)])
