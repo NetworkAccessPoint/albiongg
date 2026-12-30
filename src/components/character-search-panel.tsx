@@ -36,7 +36,11 @@ export function CharacterSearchForm({
   const router = useRouter();
   const [query, setQuery] = useState(initialName);
   const [region, setRegion] = useState(initialRegion);
-  useEffect(()=>setRegion(initialRegion),[initialRegion]);
+  const [previousRegion,setPreviousRegion]=useState(initialRegion);
+  if(previousRegion!==initialRegion){
+    setPreviousRegion(initialRegion);
+    setRegion(initialRegion);
+  }
   const [error, setError] = useState<string | null>(null);
   usePageReturn("agg:search", { query, region }, saved => {
     setQuery(saved.query);
@@ -44,9 +48,11 @@ export function CharacterSearchForm({
   });
   const [busy, startTransition] = useTransition();
 
-  function handleSearch(e: FormEvent) {
+  function handleSearch(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const name = query.trim();
+    const fields=new FormData(e.currentTarget);
+    const name=String(fields.get("q")??"").trim();
+    const region=String(fields.get("region")??initialRegion);
     if (!name) {
       setError("캐릭터 이름을 입력해 주세요.");
       return;
@@ -72,7 +78,7 @@ export function CharacterSearchForm({
           <ChevronDown size={14} />
           <select
             aria-label="리전 선택"
-            id="region-select"
+            name="region" id="region-select"
             value={region}
             onChange={(e) => setRegion(e.target.value)}
           >
@@ -84,7 +90,7 @@ export function CharacterSearchForm({
         </div>
         <input
           aria-label="정확한 캐릭터 이름"
-          id="character-search-input"
+          name="q" id="character-search-input"
           required
           maxLength={64}
           type="search"

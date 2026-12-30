@@ -42,6 +42,7 @@ const sections = [
     links: [
       ["/world", "월드맵", Globe2],
       ["/avalon", "아발론 지도", Compass],
+      ["/updates", "패치·공략", BookOpen],
       ["/events", "이벤트", Calendar],
       ["/mobs", "몹 도감", Skull],
     ],

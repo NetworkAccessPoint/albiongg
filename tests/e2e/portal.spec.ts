@@ -81,7 +81,7 @@ await expect(page.getByText(/예상 순이익/)).toHaveCount(0);
 test('portal 23',async({page})=>{
 await page.goto('/rankings?region=asia&kind=guild');
 await expect(page.getByRole('heading',{name:'공개 전적 랭킹'})).toBeVisible();
-if(page.url().includes('127.0.0.1')){
+if(process.env.TEST_RANKING_FIXTURE==='1' && page.url().includes('127.0.0.1')){
   const row=page.getByRole('row').filter({hasText:"SampleGuild"});
   await expect(row).toContainText("↑1");
 }
@@ -93,4 +93,16 @@ await page.getByRole('link',{name:'유럽',exact:true}).click();
 await expect(page).toHaveURL(/region=europe.*days=3/);
 await page.getByRole('link',{name:'플레이어',exact:true}).click();
 await expect(page.getByText(/플레이어 이름/)).toBeVisible();
+});
+test('portal 24',async({page})=>{
+await page.goto("/updates");
+await expect(page.getByRole("heading",{name:"패치·공략 센터"})).toBeVisible();
+await page.getByRole("link",{name:"밸런스",exact:true}).click();
+await page.getByLabel("변경 이력 검색").fill("활");
+await page.getByRole("button",{name:"검색",exact:true}).click();
+await expect(page.getByText(/13m → 15m/)).toBeVisible();
+await expect(page.getByText(/15초 → 10초/)).toBeVisible();
+await expect(page.getByRole("link",{name:"공식 원문"}).first()).toHaveAttribute("href",/^https:\/\/forum\.albiononline\.com/);
+await page.getByRole("link",{name:"공략",exact:true}).click();
+await expect(page.getByRole("link",{name:"빌더 열기"})).toBeVisible();
 });

@@ -1,3 +1,5 @@
+import Link from "next/link";
+import { updates } from "@/lib/albion/updates";
 import { cookies } from "next/headers";
 import type { ServerKey } from "@/lib/albion/bonus-servers";
 import { TodayBonuses } from "@/components/today-bonuses";
@@ -29,6 +31,10 @@ export default async function LandingPage({ searchParams }: {
     <>
       <CharacterSearchPanel region={region} initialFixtures={fixtures} />
       <TodayBonuses initialRegion={region} />
+      <Link href="/updates" className="panel-surface mt-4 flex flex-wrap items-center gap-3 p-4 text-sm hover:border-amberforge-400">
+        <strong className="text-amberforge-300">패치·공략 센터</strong>
+        <span className="text-slate-400">{updates[0].date}</span><span>{updates[0].title} →</span>
+      </Link>
       <Suspense key={region}
         fallback={
           <p role="status" className="mt-8 text-sm text-slate-400">
