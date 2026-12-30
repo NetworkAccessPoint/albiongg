@@ -28,7 +28,7 @@ export default async function LandingPage({ searchParams }: {
   return (
     <>
       <CharacterSearchPanel region={region} initialFixtures={fixtures} />
-      <TodayBonuses key={region} initialRegion={region === "europe" || region === "americas" ? region : "asia"} />
+      <TodayBonuses initialRegion={region} />
       <Suspense key={region}
         fallback={
           <p role="status" className="mt-8 text-sm text-slate-400">

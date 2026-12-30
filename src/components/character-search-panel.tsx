@@ -1,5 +1,7 @@
 "use client";
 
+import dynamic from "next/dynamic";
+const PortalSearch=dynamic(()=>import("./portal-search"));
 import { usePageReturn } from "./use-page-return";
 
 import { useEffect, useState, useTransition, type FormEvent } from "react";
@@ -89,7 +91,7 @@ export function CharacterSearchForm({
           enterKeyHint="search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="캐릭터 이름"
+          placeholder={onFixtureSearch?"캐릭터·길드·아이템·몬스터·지역":"캐릭터 이름"}
         />
         <button
           aria-label="캐릭터 검색"
@@ -105,6 +107,7 @@ export function CharacterSearchForm({
           <span>{busy ? "검색 중" : "검색"}</span>
         </button>
       </form>
+      {onFixtureSearch && query.trim() && !busy && <PortalSearch name={query.trim()} region={region}/>}
       {error && (
         <p role="alert" className="text-crimson-400">
           {error}
@@ -171,7 +174,7 @@ export function CharacterSearchPanel({
           </div>}
           <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2">
             <Link
-              href="/builds"
+              href={"/builds?region="+region}
               className="inline-flex items-center gap-2 text-sm font-semibold text-amberforge-300 hover:underline"
             >
               <ScrollText size={16} />
@@ -179,7 +182,7 @@ export function CharacterSearchPanel({
               <ArrowRight size={15} />
             </Link>
             <Link
-              href="/battles"
+              href={"/battles?region="+region}
               className="inline-flex items-center gap-2 text-sm font-semibold text-amberforge-300 hover:underline"
             >
               <Swords size={16} />

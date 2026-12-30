@@ -80,8 +80,8 @@ function values(m: MobRecord, tier: number) {
     fame: Math.round(m.baseT6Fame * TIER_MULT[tier].fame), verified: false };
 }
 
-function GameRecords() {
-  const [search, setSearch] = useState("");
+function GameRecords({initial}:{initial:string}) {
+  const [search, setSearch] = useState(initial);
   const [tier, setTier] = useState(0);
   const [limit, setLimit] = useState(24);
   usePageReturn("agg:gameSearch", { search, tier, limit }, saved => {
@@ -121,8 +121,8 @@ function GameRecords() {
   </section>;
 }
 
-export function MobsExplorer() {
-  const [gameView, setGameView] = useState(false);
+export function MobsExplorer({initial=""}:{initial?:string}) {
+  const [gameView, setGameView] = useState(!!initial);
   const dialog = useRef<HTMLDialogElement>(null);
   const [query, setQuery] = useState("");
   const [faction, setFaction] = useState<MobFaction | "all">("all");
@@ -205,7 +205,7 @@ export function MobsExplorer() {
         <button aria-pressed={!gameView} className="min-h-10 flex-1 rounded-lg bg-obsidian-900 aria-pressed:text-amberforge-300 aria-pressed:ring-1" onClick={() => setGameView(false)}>이미지·공략</button>
         <button aria-pressed={gameView} className="min-h-10 flex-1 rounded-lg bg-obsidian-900 aria-pressed:text-amberforge-300 aria-pressed:ring-1" onClick={() => setGameView(true)}>게임 데이터</button>
       </div>
-      {gameView ? <GameRecords/> : <>
+      {gameView ? <GameRecords initial={initial}/> : <>
       {/* Faction Pills + Filter Controls */}
       <section className="panel-surface space-y-3 p-3 sm:p-4">
         <div className="relative min-w-[200px] flex-1">

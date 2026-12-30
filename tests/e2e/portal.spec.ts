@@ -14,3 +14,17 @@ await expect(page.getByText('최근 검색',{exact:true})).toBeVisible();
 await page.getByRole("button",{name:"검색 기록 삭제"}).click();
 await expect(page.getByText('최근 검색',{exact:true})).toHaveCount(0);
 });
+test('portal 18',async({page})=>{
+await page.goto('/');
+const input=page.getByLabel("정확한 캐릭터 이름");
+await input.fill("카빙");
+await expect(page.getByRole("link",{name:/아이템.*조각용 소드/}).first()).toBeVisible();
+await expect(page.getByRole("link",{name:/길드.*카빙/})).toHaveAttribute("href",/guild=/);
+await input.fill("Direwolf");
+await page.getByRole("link",{name:/몬스터.*Direwolf/}).first().click();
+await expect(page.getByLabel("게임 몬스터 검색")).not.toHaveValue("");
+await page.goto("/");
+await page.getByLabel("정확한 캐릭터 이름").fill("Adrens");
+await page.getByRole("link",{name:/지역.*Adrens Hill/}).click();
+await expect(page.getByText("Adrens Hill",{exact:true}).first()).toBeVisible();
+});

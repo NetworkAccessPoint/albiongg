@@ -255,8 +255,9 @@ function scoreZoneForContent(
   return { score, hops, reason };
 }
 
-export function WorldMapExplorer() {
-  const [mode, setMode] = useState<"recommend" | "explore" | null>(null);
+export function WorldMapExplorer({initial=""}:{initial?:string}) {
+  const target=WORLD_ZONE_BY_ID.get(initial);
+  const [mode, setMode] = useState<"recommend" | "explore" | null>(target?"explore":null);
 
   // Recommender state
   const [originId, setOriginId] = useState(
@@ -271,7 +272,7 @@ export function WorldMapExplorer() {
   const [risk, setRisk] = useState<"safe" | "red" | "black">("black");
 
   // Explore filter state
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useState(target?.name??"");
   const [pvpFilter, setPvpFilter] = useState<ZonePvpColor | "all">("all");
   const [tierFilter, setTierFilter] = useState<number | "all">("all");
   const [biomeFilter, setBiomeFilter] = useState<ZoneBiome | "all">("all");
@@ -281,7 +282,7 @@ export function WorldMapExplorer() {
 
   const [continentView, setContinentView] = useState<
     "all" | "royal" | "outlands"
-  >("royal");
+  >(target?"all":"royal");
   const [landmark, setLandmark] = useState("");
   const LandmarkIcon = landmarks.find(item => item.key === landmark)?.icon;
   const mapPanel = useRef<HTMLElement>(null);
@@ -469,7 +470,7 @@ export function WorldMapExplorer() {
     } catch { setStorageError(true); }
   }
 
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(target?.id??null);
 
   usePageReturn("agg:world", { originId, desiredContent, risk, mode, search, pvpFilter, tierFilter, biomeFilter, resourceFilter, continentView, landmark, selectedId, avoid }, saved => {
     setOriginId(saved.originId);
