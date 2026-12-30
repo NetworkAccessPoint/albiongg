@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { latestNews } from "@/lib/albion/news-board";
 import { updates } from "@/lib/albion/updates";
 import { cookies } from "next/headers";
 import type { ServerKey } from "@/lib/albion/bonus-servers";
@@ -26,14 +27,15 @@ export default async function LandingPage({ searchParams }: {
 }) {
   const selected = (await searchParams).region ?? (await cookies()).get("agg-region")?.value;
   const region = selected === "europe" || selected === "americas" ? selected : "asia";
-  const fixtures = await searchCharacters("");
+  const [fixtures,latest]=await Promise.all([searchCharacters(""),latestNews().catch(()=>null)]);
+  const headline=latest??updates[0];
   return (
     <>
       <CharacterSearchPanel region={region} initialFixtures={fixtures} />
       <TodayBonuses initialRegion={region} />
       <Link href="/updates" className="panel-surface mt-4 flex flex-wrap items-center gap-3 p-4 text-sm hover:border-amberforge-400">
         <strong className="text-amberforge-300">패치·공략 센터</strong>
-        <span className="text-slate-400">{updates[0].date}</span><span>{updates[0].title} →</span>
+        <span className="text-slate-400">{headline.date}</span><span>{headline.title} →</span>
       </Link>
       <Suspense key={region}
         fallback={

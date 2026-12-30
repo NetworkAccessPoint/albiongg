@@ -1,0 +1,10 @@
+[Unit]
+Description=Translate and publish Albion Online official Steam announcements
+After=docker.service network-online.target
+
+[Service]
+Type=oneshot
+User=ubuntu
+WorkingDirectory=/home/ubuntu/albiongg-uk
+ExecStart=/usr/bin/docker compose --env-file .env.production.local -f compose.prod.yml exec -T app node_modules/.bin/tsx scripts/collect-news.ts
+TimeoutStartSec=12min

@@ -90,3 +90,16 @@ visitor rows on the next day's first activity. Legacy browser IDs are excluded.
 - `"ApiCache"`의 `category='ops'` 행에는 한국 날짜와 화면별 점검 횟수·오류율·응답 시간, DB 바이트 수 및 앱 파일시스템 여유가 31일간 보관됩니다. 요청자의 IP나 검색어는 저장하지 않습니다.
 - 배포할 때 새 앱이 150초 안에 정상화되지 않으면 `ops/activate-app.sh`가 기존 실행 이미지를 다시 사용합니다. 복구에 성공해도 배포 명령은 실패 상태를 반환합니다. DB 스키마와 외부 프록시는 자동 복구 범위에서 제외되므로 마이그레이션은 이전 앱과 호환되도록 설계하세요.
 - 캐릭터 전적은 변경된 경우에만 기록합니다. 90일을 넘긴 실시간 전적은 캐릭터별 최신 관측을 남기고 한 번에 최대 100건 정리합니다.
+
+## 공식 소식 자동 등록
+앱 배포와 Prisma 마이그레이션 후 서버에서 다음을 실행합니다. 앱과 동일한 모델 설정을 사용하며 전투 수집과 독립적으로 실행됩니다.
+
+```sh
+sudo install -m 644 ops/albiongg-news.service ops/albiongg-news.timer /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now albiongg-news.timer
+sudo systemctl start albiongg-news.service
+journalctl -u albiongg-news.service -n 20 --no-pager
+```
+
+Steam 앱 761890의 공식 공지 피드 최근 80건을 15분마다 확인합니다. 2026-12-31 KST부터의 새 공지와 첫 기준 패치인 Dragonfire 5를 처리합니다. Steam에 발행되지 않은 글은 포함되지 않습니다. 본문 숫자·한국어·링크 검사를 통과한 번역만 OfficialPost에 원문 ID별로 저장합니다. 한 번에 최대 4건을 처리하며 변경·실패한 글은 다음 실행에서 다시 확인합니다. 같은 구간이 연속 실패하면 1시간부터 최대 12시간까지 재시도를 늦춥니다. 성공한 부분 번역은 48시간 동안 캐시합니다. 피드에서 글이 사라져도 기존 게시물을 자동 삭제하지 않습니다. 수집 중지는 `sudo systemctl disable --now albiongg-news.timer`로 가능합니다.
