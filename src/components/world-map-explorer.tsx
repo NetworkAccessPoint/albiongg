@@ -447,6 +447,26 @@ export function WorldMapExplorer() {
     };
   }, []);
 
+  const [avoid, setAvoid] = useState(false);
+  const [saved, setSaved] = useState<string[]>([]);
+  const [storageError, setStorageError] = useState(false);
+  const storageKey = "albiongg:world:routes";
+  useEffect(() => {
+    try {
+      const value = JSON.parse(localStorage.getItem(storageKey) ?? "[]");
+      if (Array.isArray(value)) setSaved(value.filter(v => typeof v === "string" &&
+        v.split("|").slice(0,2).every(id => WORLD_ZONE_BY_ID.has(id))));
+    } catch { setStorageError(true); }
+  }, []);
+  function toggleSaved(key: string) {
+    const next = saved.includes(key) ? saved.filter(v => v !== key) : [key, ...saved];
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(next));
+      setSaved(next);
+      setStorageError(false);
+    } catch { setStorageError(true); }
+  }
+
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
   const originZone = useMemo(
@@ -526,8 +546,9 @@ export function WorldMapExplorer() {
   const activeRouteIds = useMemo(() => {
     if (!originZone || !selectedZone || originZone.id === selectedZone.id)
       return [];
-    return findShortestWorldPath(originZone.id, selectedZone.id) ?? [];
-  }, [originZone, selectedZone]);
+    return findShortestWorldPath(originZone.id, selectedZone.id, avoid) ?? [];
+  }, [originZone, selectedZone, avoid]);
+  const routeKey = [originId, selectedId, Number(avoid)].join("|");
 
   const visibleZones = useMemo(
     () =>
@@ -663,6 +684,26 @@ export function WorldMapExplorer() {
           <strong className="text-amberforge-300">{originZone?.name}</strong>
           {selectedZone && <> → {selectedZone.name}</>}
         </span>
+      </div>
+      <div className="flex flex-wrap items-center gap-3 text-xs">
+        <label className="flex min-h-9 items-center gap-2"><input type="checkbox" checked={avoid}
+          onChange={e => setAvoid(e.target.checked)} />경로에서 레드존·블랙존 제외</label>
+        <details className="max-w-full">
+          <summary className="cursor-pointer py-2 text-amberforge-300">저장한 구역·경로 ({saved.length})</summary>
+          {!saved.length && <p>구역을 선택하면 즐겨찾기와 경로 저장을 사용할 수 있습니다.</p>}
+          {saved.map(key => {
+            const [from,to,safe] = key.split("|");
+            const label = WORLD_ZONE_BY_ID.get(from)?.name + (to ? " → " + WORLD_ZONE_BY_ID.get(to)?.name + (safe === "1" ? " · 위험 회피" : "") : "");
+            return <div key={key} className="flex items-center gap-3 border-t border-obsidian-800">
+              <button type="button" className="min-h-10 text-left text-jade-300" onClick={() => {
+                if (to) { setOriginId(from); setAvoid(safe === "1"); }
+                selectZone(WORLD_ZONE_BY_ID.get(to || from)!);
+              }}>{label}</button>
+              <button type="button" className="min-h-10 shrink-0" aria-label={label+" 삭제"} onClick={() => toggleSaved(key)}>삭제</button>
+            </div>;
+          })}
+        </details>
+        {storageError && <span role="alert">브라우저 저장 권한을 확인하세요.</span>}
       </div>
       <div className="grid gap-4 lg:grid-cols-12">
         {mode && (
@@ -1456,11 +1497,18 @@ export function WorldMapExplorer() {
               >
                 ↑ 지도 및 검색으로 돌아가기
               </a>
+              <div className="flex flex-wrap gap-4 text-sm text-amberforge-300">
+                <button className="min-h-10" aria-pressed={saved.includes(selectedZone.id)} onClick={() => toggleSaved(selectedZone.id)}>
+                  {saved.includes(selectedZone.id) ? "즐겨찾기 해제" : "구역 즐겨찾기"}
+                </button>
+                {activeRouteIds.length > 1 && <button className="min-h-10" aria-pressed={saved.includes(routeKey)}
+                  onClick={() => toggleSaved(routeKey)}>{saved.includes(routeKey) ? "저장 경로 삭제" : "이 경로 저장"}</button>}
+              </div>
               {activeRouteIds.length === 0 && (
                 <p className="text-sm">
                   {selectedId === originId
                     ? "현재 출발지입니다."
-                    : "연결된 이동 경로가 없습니다."}
+                    : avoid ? "레드존과 블랙존을 제외하면 갈 수 없습니다. 경로 제외 옵션을 해제하거나 목적지를 바꿔보세요." : "연결된 이동 경로가 없습니다."}
                 </p>
               )}
               {activeRouteIds.length >= 2 && (

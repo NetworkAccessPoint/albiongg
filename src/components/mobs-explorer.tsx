@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import game from "@/lib/albion/game-mobs.json";
 import { useMemo, useRef, useState } from "react";
 import {
   Coins,
@@ -62,7 +63,59 @@ function typeBadgeClass(t: MobType): string {
   return "bg-obsidian-800 text-slate-300 border-obsidian-700";
 }
 
+const codes: Record<string, string> = {
+  "avalon-sir-bedivere": "T6_MOB_RD_AVALON_WOUNDED_KING_ELITE_BOSS",
+  "avalon-gold-chest-boss": "T6_MOB_RD_AVALON_CONSTRUCT_ELITE_BOSS",
+  "mists-fey-dragon": "T8_MOB_MISTS_FAIRYDRAGON",
+  "hide-direwolf": "MOB_DIREWOLF",
+};
+const sourceRows = new Map(game.rows.map(row => [row.code, row]));
+
+function values(m: MobRecord, tier: number) {
+  const original = sourceRows.get(codes[m.id]);
+  if (original?.tier === tier) return { hp: original.hp, fame: original.fame, verified: true };
+  return { hp: Math.round(m.baseT6Hp * TIER_MULT[tier].hp),
+    fame: Math.round(m.baseT6Fame * TIER_MULT[tier].fame), verified: false };
+}
+
+function GameRecords() {
+  const [search, setSearch] = useState("");
+  const [tier, setTier] = useState(0);
+  const [limit, setLimit] = useState(24);
+  const q = search.trim().toLowerCase().replaceAll(" ", "");
+  const matches = game.rows.filter(row => (!tier || row.tier === tier) &&
+    [row.ko, row.en, row.code].some(s => s.toLowerCase().replaceAll(" ", "").includes(q)))
+    .sort((a,b) => Number(b.code.toLowerCase() === q) - Number(a.code.toLowerCase() === q));
+  return <section className="space-y-3">
+    <div className="panel-surface space-y-3 p-4 text-sm">
+      <div className="flex gap-2">
+        <input type="search" aria-label="게임 몬스터 검색" className="min-w-0 grow rounded bg-obsidian-950 p-2"
+          placeholder="한국어·영문 이름 또는 코드" value={search} onChange={e => {setSearch(e.target.value); setLimit(24);}}/>
+        <select aria-label="게임 데이터 티어" className="rounded bg-obsidian-950 p-2" value={tier}
+          onChange={e => {setTier(Number(e.target.value)); setLimit(24);}}>
+          <option value={0}>모든 티어</option>
+          {[1,2,3,4,5,6,7,8].map(t => <option key={t} value={t}>T{t}</option>)}
+        </select>
+      </div>
+      <p role="status">{matches.length} / {game.rows.length}개 항목 · 같은 이름의 변형을 포함합니다.</p>
+      <p className="text-xs text-slate-400">원본에 한국어 이름·체력·명성이 있는 적대 몬스터입니다. 지역·난이도·이벤트 보정 전 값으로 실제 보상과 다를 수 있습니다.{" "}
+        <a href={`https://github.com/ao-data/ao-bin-dumps/blob/${game.revision}/mobs.xml`} target="_blank" rel="noopener noreferrer" className="text-amberforge-300">게임 데이터 출처</a>
+      </p>
+    </div>
+    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      {matches.slice(0,limit).map(m => <article className="panel-surface min-w-0 space-y-2 p-4 text-sm" key={m.code}>
+        <h3 className="font-bold"><span className="mr-2 text-amberforge-300">T{m.tier}</span>{m.ko}</h3>
+        <p className="text-xs text-slate-400">{m.en}</p>
+        <p className="flex flex-wrap gap-x-4 tabular-nums"><span>체력 {fmt(m.hp)}</span><span className="text-jade-300">기본 명성 {fmt(m.fame)}</span></p>
+        <code className="block break-all text-[11px] text-slate-400">{m.code}</code>
+      </article>)}
+    </div>
+    {limit < matches.length && <button className="btn-forge min-h-11 w-full" onClick={() => setLimit(limit+24)}>더 보기 ({matches.length-limit}개 남음)</button>}
+  </section>;
+}
+
 export function MobsExplorer() {
+  const [gameView, setGameView] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
   const [query, setQuery] = useState("");
   const [faction, setFaction] = useState<MobFaction | "all">("all");
@@ -79,8 +132,8 @@ export function MobsExplorer() {
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     function value(m: MobRecord) {
-      const mult = TIER_MULT[displayTier(m, tier)];
-      return Math.round(sortBy === "hp" ? m.baseT6Hp * mult.hp : m.baseT6Fame * mult.fame);
+      const stats = values(m, displayTier(m, tier));
+      return sortBy === "hp" ? stats.hp : stats.fame;
     }
     return MOBS_DB.filter((m) => {
       if (faction !== "all" && m.faction !== faction) return false;
@@ -110,12 +163,11 @@ export function MobsExplorer() {
   const modalStats = useMemo(() => {
     if (!selectedMob) return null;
     const mult = TIER_MULT[modalTier] ?? TIER_MULT[6];
-    const hp = Math.round(selectedMob.baseT6Hp * mult.hp);
+    const { hp, fame: baseFame, verified } = values(selectedMob, modalTier);
     const dmg = Math.round(selectedMob.baseT6Damage * mult.dmg);
-    const baseFame = Math.round(selectedMob.baseT6Fame * mult.fame);
     const fameMult = (blackZoneBonus ? 1.65 : 1.0) * (premiumBonus ? 1.5 : 1.0);
     const boostedFame = Math.round(baseFame * fameMult);
-    return { hp, dmg, baseFame, boostedFame, ip: mult.ip };
+    return { hp, dmg, verified, baseFame, boostedFame, ip: mult.ip };
   }, [selectedMob, modalTier, blackZoneBonus, premiumBonus]);
 
   return (
@@ -129,10 +181,15 @@ export function MobsExplorer() {
           </div>
         </div>
         <p className="text-sm text-slate-200">
-          등록 {MOBS_DB.length}종 · 능력치와 명성은 도감의 T6 기준값에 티어 배율을 적용한 추정치입니다.
+          공략 {MOBS_DB.length}종 · 게임 데이터 {game.rows.length}개 항목. 공략에서 원본 표시가 없는 수치는 추정치입니다.
         </p>
       </section>
 
+      <div className="flex gap-2 text-sm">
+        <button aria-pressed={!gameView} className="min-h-10 flex-1 rounded-lg bg-obsidian-900 aria-pressed:text-amberforge-300 aria-pressed:ring-1" onClick={() => setGameView(false)}>이미지·공략</button>
+        <button aria-pressed={gameView} className="min-h-10 flex-1 rounded-lg bg-obsidian-900 aria-pressed:text-amberforge-300 aria-pressed:ring-1" onClick={() => setGameView(true)}>게임 데이터</button>
+      </div>
+      {gameView ? <GameRecords/> : <>
       {/* Faction Pills + Filter Controls */}
       <section className="panel-surface space-y-3 p-3 sm:p-4">
         <div className="relative min-w-[200px] flex-1">
@@ -248,7 +305,7 @@ export function MobsExplorer() {
         <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
           {filtered.map((m) => {
             const shownTier = displayTier(m, tier);
-            const mult = TIER_MULT[shownTier];
+            const stats = values(m, shownTier);
             return (
               <button
                 key={m.id}
@@ -299,13 +356,13 @@ export function MobsExplorer() {
 
                 <div className="flex flex-wrap gap-1 items-center justify-between border-t border-obsidian-800 pt-2.5 text-xs tabular-nums">
                   <span className="text-slate-400">
-                    T{shownTier} 체력{" "}
+                    {stats.verified && "원본 · "}T{shownTier} 체력{" "}
                     <strong className="text-slate-200">
-                      {fmt(m.baseT6Hp * mult.hp)}
+                      {fmt(stats.hp)}
                     </strong>
                   </span>
                   <span className="font-extrabold text-amberforge-300">
-                    기본 {fmt(m.baseT6Fame * mult.fame)} 명성
+                    기본 {fmt(stats.fame)} 명성
                   </span>
                 </div>
               </button>
@@ -314,6 +371,7 @@ export function MobsExplorer() {
         </div>
       )}
 
+      </>}
       {/* Mob Detail Modal */}
       <dialog
         ref={dialog}
@@ -405,6 +463,7 @@ export function MobsExplorer() {
               </div>
             </div>
 
+            <p className="text-xs text-slate-400">{modalStats.verified ? "체력·기본 명성은 게임 원본입니다. 그 외 수치는 추정치입니다." : "체력과 명성은 T6 기준값에 티어 배율을 적용한 추정치입니다."}</p>
             {/* Stats Grid */}
             <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 text-xs tabular-nums">
               <div className="rounded-xl border border-obsidian-800 bg-obsidian-950 p-3">

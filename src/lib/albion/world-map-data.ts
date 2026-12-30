@@ -184,6 +184,7 @@ export const WORLD_ZONE_BY_ID = new Map(
 export function findShortestWorldPath(
   originId: string,
   targetId: string,
+  avoidLethal = false,
 ): string[] | null {
   if (originId === targetId) return [originId];
   const visited = new Set<string>([originId]);
@@ -196,6 +197,8 @@ export function findShortestWorldPath(
     if (!z) continue;
     for (const next of z.neighbors) {
       if (visited.has(next)) continue;
+      const zone = WORLD_ZONE_BY_ID.get(next);
+      if (!zone || (avoidLethal && (zone.pvp === "red" || zone.pvp === "black"))) continue;
       visited.add(next);
       parent.set(next, cur);
       if (next === targetId) {

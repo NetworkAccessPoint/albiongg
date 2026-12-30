@@ -30,3 +30,12 @@ it("aligns every Royal zone to the high-resolution terrain grid", async () => {
       z.ry >= t.ry && z.ry < t.ry + t.size), z.name).toBe(true);
   }
 });
+
+it("avoids red and black regions and reports an unreachable dangerous destination", async () => {
+  const { findShortestWorldPath, WORLD_ZONE_BY_ID } = await import("@/lib/albion/world-map-data");
+  const red = WORLD_MAP_ZONES.find(z => z.pvp === "red" && z.neighbors.length)!;
+  expect(findShortestWorldPath(red.neighbors[0],red.id,true)).toBeNull();
+  const blue = WORLD_MAP_ZONES.find(z => z.pvp === "blue" && z.neighbors.some(id => WORLD_ZONE_BY_ID.get(id)?.pvp === "blue"))!;
+  const safe = blue.neighbors.find(id => WORLD_ZONE_BY_ID.get(id)?.pvp === "blue")!;
+  expect(findShortestWorldPath(blue.id,safe,true)).toEqual([blue.id,safe]);
+});

@@ -31,6 +31,15 @@ test("world search reaches the full zone list and shows the selected route", asy
   await expect(
     main.getByText("최단 이동 경로:", { exact: true }),
   ).toBeVisible();
+  await main.getByRole("button", {name:"구역 즐겨찾기"}).click();
+  await main.getByRole("button", {name:"이 경로 저장"}).click();
+  await page.reload();
+  await main.getByText("저장한 구역·경로 (2)").click();
+  await main.getByRole("button", {name:"Caerleon → Martlock", exact:true}).click();
+  await expect(main.getByText("최단 이동 경로:", {exact:true})).toBeVisible();
+  await main.getByLabel("경로에서 레드존·블랙존 제외").check();
+  await expect(main.getByText(/제외하면 갈 수 없습니다/)).toBeVisible();
+  await main.getByLabel("경로에서 레드존·블랙존 제외").uncheck();
   await main.getByRole("button", { name: "확대", exact: true }).click();
   await expect(
     main.getByRole("button", { name: "배율 초기화" }),
@@ -264,3 +273,16 @@ for (const mobile of [false, true]) {
     });
   });
 }
+
+test("game records show the source tier and stats for Direwolf", async ({ page }) => {
+  await page.goto("/mobs");
+  await page.getByLabel("몬스터 검색").fill("다이어울프");
+  await expect(page.getByRole("button", {name:/다이어울프.*1,180/})).toBeVisible();
+  await page.getByRole("button", {name:"게임 데이터"}).click();
+  await page.getByLabel("게임 몬스터 검색").fill("MOB_DIREWOLF");
+  const row = page.locator("article").filter({hasText:"다이어울프"}).first();
+  await expect(row).toContainText("T6");
+  await expect(row).toContainText("1,180");
+  await expect(row).toContainText("125");
+  await expect(page.getByRole("link",{name:"게임 데이터 출처"})).toHaveAttribute("href",/ao-bin-dumps/);
+});
