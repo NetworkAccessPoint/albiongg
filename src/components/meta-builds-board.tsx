@@ -301,7 +301,7 @@ function MetaRow({
           </span>
           <div>
             <p className="text-sm font-bold text-slate-100 tabular-nums">
-              {item.matches}건
+              {item.matches}건 · <span className={item.matches < 10 ? "text-amberforge-300" : "text-slate-400"}>{item.sampleLabel}</span>
             </p>
             <p className="text-[11px] text-slate-400 tabular-nums">
               관측 비중 {item.pickRate.toFixed(1)}%
@@ -423,6 +423,7 @@ export function MetaBuildsBoard({
     const params = new URLSearchParams({ region, scale, mode, ip: ipBracket, line: weaponLine,
       q: query, sort: sortKey, page: String(page) });
     setLoading(true);
+    setData(null);
     setError(null);
     const timer = setTimeout(async () => {
       try {
@@ -622,7 +623,7 @@ export function MetaBuildsBoard({
           <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
             <span className="block">
               <BarChart3 className="mr-1 inline h-3.5 w-3.5 text-amberforge-400" />
-              {data?.windowLabel ?? "DB 누적"} · {activeScaleInfo.hint} · 교전{" "}
+              {loading ? "집계 중" : error ? "확인 불가" : data?.windowLabel} · {activeScaleInfo.hint} · 교전{" "}
               <strong className="text-slate-200 tabular-nums">
                 {data?.sampledEvents.toLocaleString("ko-KR") ?? 0}건
               </strong>{" "}
@@ -632,10 +633,10 @@ export function MetaBuildsBoard({
               </strong>
               )
             </span>
-            {data?.fetchedAt && (
+            {!loading && !error && data?.fetchedAt && (
               <span className="tabular-nums">
-                최근 수집:{" "}
-                {new Date(data.fetchedAt).toLocaleTimeString("ko-KR", {
+                최근 교전{" "}
+                {new Date(data.fetchedAt).toLocaleString("ko-KR", {
                   timeZone: "Asia/Seoul",
                   hour12: false,
                 })}{" "}
@@ -655,7 +656,7 @@ export function MetaBuildsBoard({
         </div>
       )}
 
-      <p className="text-xs text-slate-400">킬 비율은 킬 ÷ (킬 + 데스)입니다. 전투 승패와는 다르며, 관측 비중은 전체 장비 표본 중 비율입니다. IP는 선택한 장비를 착용한 쪽에 적용됩니다.</p>
+      <p className="text-xs text-slate-400">킬 비율은 킬 ÷ (킬 + 데스)입니다. 전투 승패와는 다르며, 관측 비중은 전체 장비 표본 중 비율입니다. IP는 선택한 장비를 착용한 쪽에 적용됩니다. 추천순과 킬 비율순에서는 10건 미만의 표본을 뒤에 표시합니다.</p>
       {data && !loading && !error && (page > 1 || data.total > 60) && (
         <nav aria-label="추천 페이지" className="flex items-center justify-center gap-4 text-sm">
           <button className="p-2 disabled:opacity-40" disabled={page === 1} onClick={() => setPage(page - 1)}>이전</button>

@@ -3,7 +3,7 @@ import { inferWeaponLine } from "./weapon-line";
 import { prisma } from "@/lib/db";
 import gearKo from "./gear-ko.json";
 import { weaponLabel } from "./gameinfo";
-import { collectKillboardEvents, getLastCollectedAt } from "./killboard-collector";
+import { collectKillboardEvents } from "./killboard-collector";
 import type { AlbionRegion } from "./types";
 
 const GEAR_KO: Record<string, string> = gearKo;
@@ -45,6 +45,7 @@ export interface MetaBuildStat {
   avgIp: number | null;
   avgKillFame: number;
   metaScore: number;
+  sampleLabel: string;
   estimatedSilver: number | null;
   equipment: MetaEquipmentSummary;
   bestMatchups: WeaponMatchupStat[];
@@ -126,8 +127,7 @@ export async function getLiveMetaBuilds(
       },
       orderBy: { timestamp: "desc" },
       take: 8000,
-    })
-    .catch(() => []);
+    });
 
   const scaleCounts: Record<MetaScale, number> = {
     all: events.length,
@@ -364,6 +364,7 @@ export async function getLiveMetaBuilds(
         avgIp: b.ipCount > 0 ? Math.round(b.ipSum / b.ipCount) : null,
         avgKillFame:
           b.fameCount > 0 ? Math.round(b.fameSum / b.fameCount) : 0,
+        sampleLabel: matches < 10 ? "표본 부족" : matches < 30 ? "표본 보통" : "표본 30건 이상",
         metaScore,
         estimatedSilver: null as number | null,
         equipment,
@@ -376,11 +377,15 @@ export async function getLiveMetaBuilds(
       (!q || [item.weaponLine, ...Object.values(item.equipment).map(slot => itemSearchText(slot?.label ?? ""))].join(" ").toLowerCase().includes(q)))
     .sort((a, b) => {
       const key = filters.sort === "score" || !filters.sort ? "metaScore" : filters.sort === "avgFame" ? "avgKillFame" : filters.sort;
+      if (key === "winRate" || key === "metaScore") {
+        const group = Number(b.matches >= 10) - Number(a.matches >= 10);
+        if (group) return group;
+      }
       return (b[key] ?? 0) - (a[key] ?? 0) || b.matches - a.matches || a.id.localeCompare(b.id);
     });
   const start = ((filters.page ?? 1) - 1) * 60;
 
-  const lastTs = getLastCollectedAt(region) || Date.now();
+  const lastTs = events[0]?.timestamp;
   const oldest = events[events.length - 1]?.timestamp;
   const spanHours = oldest
     ? Math.max(1, Math.round((Date.now() - oldest.getTime()) / 3_600_000))
@@ -395,7 +400,7 @@ export async function getLiveMetaBuilds(
     scale,
     mode,
     ipBracket,
-    fetchedAt: new Date(lastTs).toISOString(),
+    fetchedAt: lastTs?.toISOString() ?? "",
     windowLabel,
     sampledEvents,
     sampledLoadouts: totalLoadouts,

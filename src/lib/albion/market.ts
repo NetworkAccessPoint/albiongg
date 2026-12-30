@@ -50,6 +50,8 @@ export interface CityPriceQuote {
   sellDate: string | null;
   buyPriceMax: number;
   buyDate: string | null;
+  sellStale: boolean;
+  buyStale: boolean;
 }
 
 export interface ItemMarketSnapshot {
@@ -77,7 +79,8 @@ const goldCache = new Map<
 
 function cleanDate(d: string): string | null {
   if (!d || d.startsWith("0001-01-01")) return null;
-  return d.endsWith("Z") ? d : `${d}Z`;
+  const ms = Date.parse(/(Z|[+-]\d{2}:?\d{2})$/i.test(d) ? d : d + "Z");
+  return Number.isFinite(ms) ? new Date(ms).toISOString() : null;
 }
 
 export async function fetchAodpPrices(
@@ -137,14 +140,17 @@ export async function getItemMarketSnapshot(
       preferred && (preferred.sell_price_min > 0 || preferred.buy_price_max > 0)
         ? preferred
         : fallback ?? preferred;
+    const sellDate = chosen ? cleanDate(chosen.sell_price_min_date) : null;
+    const buyDate = chosen ? cleanDate(chosen.buy_price_max_date) : null;
+    const cutoff = Date.now() - 24 * 3600000;
     byCity.set(city, {
       city,
       cityKo: CITY_LABELS_KO[city] ?? city,
       quality: chosen?.quality ?? quality,
       sellPriceMin: chosen?.sell_price_min ?? 0,
-      sellDate: chosen ? cleanDate(chosen.sell_price_min_date) : null,
+      sellDate, sellStale: !sellDate || Date.parse(sellDate) < cutoff,
       buyPriceMax: chosen?.buy_price_max ?? 0,
-      buyDate: chosen ? cleanDate(chosen.buy_price_max_date) : null,
+      buyDate, buyStale: !buyDate || Date.parse(buyDate) < cutoff,
     });
   }
 
@@ -154,12 +160,12 @@ export async function getItemMarketSnapshot(
   let highestBuy: ItemMarketSnapshot["highestBuy"] = null;
 
   for (const c of cities) {
-    if (c.city !== "Black Market" && c.sellPriceMin > 0) {
+    if (c.city !== "Black Market" && !c.sellStale && c.sellPriceMin > 0) {
       if (!lowestSell || c.sellPriceMin < lowestSell.price) {
         lowestSell = { city: c.city, cityKo: c.cityKo, price: c.sellPriceMin };
       }
     }
-    if (c.buyPriceMax > 0) {
+    if (!c.buyStale && c.buyPriceMax > 0) {
       if (!highestBuy || c.buyPriceMax > highestBuy.price) {
         highestBuy = { city: c.city, cityKo: c.cityKo, price: c.buyPriceMax };
       }
@@ -193,6 +199,8 @@ export async function estimateItemPrices(
   const rows = await fetchAodpPrices(region, itemIds, [2, 1]).catch(() => []);
   for (const r of rows) {
     if (r.city === "Black Market" || r.sell_price_min <= 0) continue;
+    const observed = cleanDate(r.sell_price_min_date);
+    if (!observed || Date.now() - Date.parse(observed) > 86400000) continue;
     const prev = result.get(r.item_id);
     if (!prev || r.sell_price_min < prev) {
       result.set(r.item_id, r.sell_price_min);
@@ -229,13 +237,10 @@ export async function getGoldHistory(
     const parsed = z
       .object({ price: z.number(), timestamp: z.string() })
       .safeParse(row);
-    if (parsed.success) {
-      points.push({
-        price: parsed.data.price,
-        timestamp: parsed.data.timestamp.endsWith("Z")
-          ? parsed.data.timestamp
-          : `${parsed.data.timestamp}Z`,
-      });
+    if (parsed.success && parsed.data.price > 0) {
+      const timestamp = cleanDate(parsed.data.timestamp);
+      if (timestamp && Date.parse(timestamp) <= Date.now() + 60000)
+        points.push({ price: parsed.data.price, timestamp });
     }
   }
   points.sort((a, b) => Date.parse(a.timestamp) - Date.parse(b.timestamp));

@@ -549,6 +549,7 @@ function GoldChart({ points }: { points: GoldPricePoint[] }) {
   const span = Math.max(1, max - min);
   const latest = points[points.length - 1];
   const first = points[0];
+  const stale = Date.now() - Date.parse(latest.timestamp) > 7200000;
   const diff = latest.price - first.price;
   const pct = first.price > 0 ? (diff / first.price) * 100 : 0;
 
@@ -566,8 +567,10 @@ function GoldChart({ points }: { points: GoldPricePoint[] }) {
 
   return (
     <div className="space-y-4">
-      {/* Buy / Wait Recommendation Banner */}
-      <div className={`rounded-xl border p-4 sm:p-5 ${signal.boxClass}`}>
+      <p className="text-xs text-slate-300">마지막 시세 · {new Date(latest.timestamp).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" })} (한국 시간)</p>
+      {stale ? <p role="status" className="rounded-lg bg-amberforge-500/10 p-3 text-sm text-amberforge-300">
+        2시간 이상 지난 시세입니다. 평가 손익은 마지막 가격 기준이며 매매 신호는 보류합니다.
+      </p> : <div className={`rounded-xl border p-4 sm:p-5 ${signal.boxClass}`}>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
             <span className={signal.badgeClass}>{signal.verdict}</span>
@@ -609,11 +612,11 @@ function GoldChart({ points }: { points: GoldPricePoint[] }) {
             있습니다.
           </span>
         </div>
-      </div>
+      </div>}
 
       <div className="grid gap-3 sm:grid-cols-3">
         <div className="rounded-xl border border-obsidian-700 bg-obsidian-950 p-4">
-          <p className="text-xs text-slate-400">현재 골드 시세 (1골드)</p>
+          <p className="text-xs text-slate-400">마지막 골드 시세 (1골드)</p>
           <p className="mt-1 text-2xl font-extrabold text-amberforge-300 tabular-nums">
             {latest.price.toLocaleString("ko-KR")} 실버
           </p>
@@ -744,7 +747,10 @@ export function MarketExplorer({
       }
     }
     void loadGold();
-    return () => controller.abort();
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === "visible") void loadGold();
+    }, 900000);
+    return () => { clearInterval(timer); controller.abort(); };
   }, [tab, region, retry]);
 
   return (
@@ -851,7 +857,7 @@ export function MarketExplorer({
                   <GoldChart points={gold} />
                 )}
               </section>
-              <GoldPortfolio key={region} region={region} currentGoldPrice={gold?.at(-1)?.price ?? 0} />
+              <GoldPortfolio key={region} region={region} currentGoldPrice={gold && gold.length >= 2 ? gold.at(-1)!.price : 0} />
             </div>
           )}
         </div>

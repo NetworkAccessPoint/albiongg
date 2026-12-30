@@ -68,6 +68,7 @@ test("gold loads on demand and reports a server error without showing stale pric
   await page.getByRole("button", { name: "다시 조회" }).click();
   const unitPrice = page.getByLabel("1골드당 실버 단가");
   await expect(unitPrice).toHaveValue("7200");
+  await expect(page.getByText(/2시간 이상 지난 시세/)).toBeVisible();
   await page
     .locator("#market-tools")
     .getByRole("button", { name: "아시아" })

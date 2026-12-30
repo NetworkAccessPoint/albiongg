@@ -5,6 +5,7 @@ test.use({ viewport: { width: 375, height: 812 } });
 test("guide opens its equipment in the builder", async ({ page }) => {
   await page.goto("/builds");
   await expect(page.getByLabel("메타 빌드 검색")).toBeInViewport();
+  await expect(page.getByText(/10건 미만의 표본/)).toBeVisible();
   await page.getByRole("button", { name: /콘텐츠 가이드/ }).click();
   await page.getByLabel("빌드 검색").fill("섀도우콜러");
   await page.getByRole("link", { name: "빌더에서 편집" }).first().click();

@@ -75,7 +75,7 @@ export function HomeLiveDashboard({
                     {item.weaponName}
                   </p>
                   <p className="text-xs text-slate-400">
-                    {item.weaponLine} · 표본 {item.matches}건
+                    {item.weaponLine} · 표본 {item.matches}건{item.matches < 10 && " · 표본 부족"}
                   </p>
                   <div className="mt-1 flex items-center gap-2 text-xs tabular-nums">
                     <span className="font-extrabold text-jade-400">

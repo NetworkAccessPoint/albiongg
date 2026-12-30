@@ -21,3 +21,15 @@ it("filters before ranking, including matchups from the selected side's IP only"
   const high = await getLiveMetaBuilds("asia", "all", "weapon", "high", { line: "도끼" });
   expect(high.items).toHaveLength(0);
 });
+
+it("ranks ten observations above two lucky kills in ratio order", async () => {
+  events.splice(0);
+  const row = { timestamp:new Date("2026-01-02T00:00Z"), scale:"solo", killerIp:1200, victimIp:1200,
+    killerWeapon:"MAIN_AXE",victimWeapon:"MAIN_MACE",totalKillFame:250 };
+  for(let i=0;i<10;i++) events.push(i<6?row:{...row,killerWeapon:"MAIN_MACE",victimWeapon:"MAIN_AXE"});
+  events.push(...Array(2).fill({...row,killerWeapon:"MAIN_SWORD"}));
+  const data = await getLiveMetaBuilds("asia","all","weapon","all",{sort:"winRate"});
+  expect(data.items[0].weaponCode).toBe("MAIN_AXE");
+  expect(data.items.find(r=>r.weaponCode==="MAIN_SWORD")?.sampleLabel).toBe("표본 부족");
+  expect(data.fetchedAt).toBe(row.timestamp.toISOString());
+});
