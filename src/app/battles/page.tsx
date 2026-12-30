@@ -86,6 +86,7 @@ export default async function Battles({
     events: KillEvent[];
   };
 
+  const notFoundIds = new Set<number>();
   async function loadBattleWithDbCache(
     r: "asia" | "europe" | "americas",
     battleId: number,
@@ -95,7 +96,10 @@ export default async function Battles({
     if (hit?.payload?.summary && (hit.payload.events.length >= hit.payload.summary.totalKills ||
       Date.now() - hit.updatedAt.getTime() < 60000)) return hit.payload;
 
-    const fetchedSummary = await battleSummary(r, battleId).catch(() => null);
+    const fetchedSummary = await battleSummary(r, battleId).catch(err => {
+      if (err?.message === "Gameinfo HTTP 404") notFoundIds.add(battleId);
+      return null;
+    });
     if (!fetchedSummary) return null;
     const fetchedEvents = await battleEvents(
       r,
@@ -346,13 +350,22 @@ export default async function Battles({
         <p role="alert">서버와 전투 ID를 확인하세요. 양의 정수로 최대 5개까지 입력할 수 있습니다.</p>
       ) : hasBattleSelection && !mergedSummary ? (
         <p role="alert">
-          전투 #{targetIds.join(", #")}을 불러오지 못했습니다. 서버와 전투 ID를
-          확인하거나 잠시 후 다시 시도하세요.
+          전투 #{targetIds.join(", #")} · {notFoundIds.size === targetIds.length
+            ? "해당 서버에서 전투를 찾지 못했습니다. 서버와 ID를 확인하세요."
+            : "전투 기록을 불러오지 못했습니다. 잠시 후 다시 시도하세요."}
         </p>
       ) : null}
 
       {!hasBattleSelection && (result ? (
         <div id="battle-results" className="scroll-mt-24 space-y-4">
+          <p className="text-xs text-slate-400" data-testid="battle-coverage">
+            서버 전체 수집 범위 · {result.oldest?.toLocaleString("ko-KR", { timeZone: "Asia/Seoul" }) ?? "수집 대기"}
+            부터 · 마지막 갱신 {result.checked?.toLocaleString("ko-KR", { timeZone: "Asia/Seoul" }) ?? "미확인"} (한국 시간)
+            {(!result.checked || Date.now() - result.checked.getTime() > 900000) &&
+              <strong className="text-amberforge-300"> · 수집 지연 가능성</strong>}
+            {result.oldest && result.oldest.getTime() > result.asOf - (range === "week" ? 7 : 1) * 86400000 + 1800000 &&
+              <strong className="text-amberforge-300"> · 선택 기간 중 일부만 수집됨</strong>}
+          </p>
           {guild && (
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amberforge-500/30 bg-amberforge-500/10 px-4 py-2 text-sm">
               <span className="min-w-0 break-all"><strong className="text-amberforge-300">{guild}</strong> 참여 전투</span>

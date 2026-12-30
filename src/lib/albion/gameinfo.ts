@@ -234,7 +234,12 @@ const summary = z.object({
 export type Roster = z.infer<typeof participant>[];
 
 export async function battleSummary(region: AlbionRegion, battleId: number) {
-  const result = await request(region, "battles/" + battleId, summary);
+  const load = () => request(region, "battles/" + battleId, summary);
+  const result = await load().catch(async err => {
+    if (!(err instanceof TypeError || err?.name === "TimeoutError" || /^Gameinfo HTTP 5/.test(err?.message))) throw err;
+    await new Promise(resolve => setTimeout(resolve, 350));
+    return load();
+  });
   if (result.id !== battleId) throw new Error("Battle ID mismatch");
   return { ...result, roster: Object.values(result.players) };
 }
@@ -247,7 +252,7 @@ export async function battleEvents(
   const collected = new Map<number, KillEvent>();
   const maxEvents = Math.min(1500, totalKills ? Math.max(50, totalKills) : 1500);
   const pageSize = 50;
-  const batchSize = 5;
+  const batchSize = 2;
   const deadline = Date.now() + 20_000;
 
   // Fetch pages in small parallel batches bounded by time budget and retain successful pages on partial failures.

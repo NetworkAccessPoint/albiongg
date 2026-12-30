@@ -66,6 +66,7 @@ test("battle selection follows page links and direct jumps within one result set
   const results = page.locator("#battle-results");
   const boxes = results.getByRole("checkbox");
   const nav = results.getByRole("navigation", { name: "전투 목록 페이지" });
+  await expect(page.getByTestId("battle-coverage")).toContainText("마지막 갱신");
   const firstId = (await boxes.first().getAttribute("aria-label"))!.match(/\d+/)![0];
   await boxes.first().check();
   await expect(results.getByText("1 / 5 선택")).toBeVisible();

@@ -136,3 +136,14 @@ it("only forwards official guild images and leaves missing crests blank", async 
   fetch.mockResolvedValueOnce(Response.json({ Logo }));
   expect(await guildLogo("asia", "abc")).toBe(Logo);
 });
+
+it("retries a temporary battle failure once but never retries a missing ID", async () => {
+  const { battleSummary } = await import("@/lib/albion/gameinfo");
+  const call = vi.fn().mockResolvedValueOnce(new Response(null, {status: 503}))
+    .mockResolvedValueOnce(Response.json({ id: 9, startTime: kill.TimeStamp, totalKills: 0, players: {} }))
+    .mockResolvedValueOnce(new Response(null, {status: 404}));
+  vi.stubGlobal("fetch", call);
+  expect((await battleSummary("asia", 9)).id).toBe(9);
+  await expect(battleSummary("asia", 10)).rejects.toThrow("404");
+  expect(call).toHaveBeenCalledTimes(3);
+});

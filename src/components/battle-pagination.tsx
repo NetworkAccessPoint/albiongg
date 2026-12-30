@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from "lucide-react";
 
 export function BattlePagination({
@@ -17,11 +16,11 @@ export function BattlePagination({
     }
     const params = new URLSearchParams({ ...query, page: String(target) });
     return (
-      <Link href={`/battles?${params}#battle-results`} prefetch={false}
+      <a href={`/battles?${params}#battle-results`}
         aria-label={label} title={label}
         className={button + " text-slate-200 hover:bg-obsidian-800 hover:text-amberforge-300"}>
         {content}
-      </Link>
+      </a>
     );
   };
 

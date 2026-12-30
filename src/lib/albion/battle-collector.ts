@@ -72,7 +72,21 @@ export async function collectRegion(
 // The upstream ceiling applies only to backfill, never to stored list queries.
 export async function backfillRegion(region: AlbionRegion, delayMs = 3000) {
   const count = await prisma.battleSummary.count({ where: { region } });
-  if (count >= maxOffset) return 0;
+  if (count >= maxOffset) {
+    // Recheck a suspected gap, rotating through older pages even after initial backfill.
+    const gaps = await prisma.$queryRaw<{ pos: number }[]>`
+      SELECT pos FROM (SELECT (row_number() OVER w)::int pos,
+        lag("startTime") OVER w - "startTime" AS gap
+        FROM "BattleSummary" WHERE region = ${region}
+        WINDOW w AS (ORDER BY "startTime" DESC, "battleId" DESC) LIMIT 10000) s
+      WHERE gap > interval '30 minutes' ORDER BY gap DESC LIMIT 20`;
+    const tick = Math.floor(Date.now() / 300000);
+    const page = gaps.length && tick % 2
+      ? Math.floor((gaps[Math.floor(tick / 2) % gaps.length].pos - 1) / pageSize)
+      : Math.floor(tick / 2) % (maxOffset / pageSize);
+    const offset = Math.max(0, page - 1) * pageSize;
+    return collectRegion(region, true, delayMs, Math.min(offset + 2 * pageSize, maxOffset), offset);
+  }
   const start = Math.max(0, Math.floor((count - 1) / pageSize) * pageSize);
   const end = Math.min(maxOffset, start + 3 * pageSize);
   return collectRegion(region, true, delayMs, end, start);

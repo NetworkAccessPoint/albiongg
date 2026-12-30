@@ -9,6 +9,12 @@ async function main() {
       const expired = await pruneBattles(region);
       const seeded = await prisma.battleSummary.findFirst({ where: { region }, select: { battleId: true } });
       const count = seeded ? await collectRegion(region) : 0;
+      if (seeded) {
+        const key = "battle-check:" + region;
+        const expiresAt = new Date(Date.now() + 86400000);
+        await prisma.apiCache.upsert({ where: { key }, update: { expiresAt },
+          create: { key, category: "battle-check", payload: {}, expiresAt } });
+      }
       console.log(region, "inserted", count, "expired", expired);
       ready.push(region);
     } catch (error) {

@@ -115,15 +115,19 @@ export async function getBattlePage(
   // Freeze both late imports and new battles while navigating a result set.
   const asOf = snapshot && snapshot <= now && snapshot > now - 86400000 ? snapshot : now;
   const where = {
-    ...battleWhere(region, filters, now),
+    ...battleWhere(region, filters, asOf),
     collectedAt: { lte: new Date(asOf) },
   };
-  where.startTime.lte = new Date(asOf);
-  const total = await prisma.battleSummary.count({ where });
+  const [total, coverage, check] = await Promise.all([
+    prisma.battleSummary.count({ where }),
+    prisma.battleSummary.aggregate({ where: { region }, _min: { startTime: true }, _max: { collectedAt: true } }),
+    prisma.apiCache.findUnique({ where: { key: "battle-check:" + region }, select: { updatedAt: true } }),
+  ]);
   const pages = Math.max(1, Math.ceil(total / battlePageSize));
   const page = Math.min(pages, Math.max(1, requested));
   const items = await readBattles(where, filters.sort, battlePageSize, (page - 1) * battlePageSize);
-  return { items, page, pages, total, asOf };
+  return { items, page, pages, total, asOf, oldest: coverage._min.startTime,
+    checked: check?.updatedAt ?? coverage._max.collectedAt };
 }
 
 export function getRecentTopBattles(

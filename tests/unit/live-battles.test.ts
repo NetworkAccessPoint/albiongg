@@ -94,6 +94,8 @@ it("pages through the full week without shifting when new or historical rows arr
     { ...rows[0], battleId: BigInt(44), startTime: new Date(now - hour), collectedAt: new Date(first.asOf + 1) },
     { ...rows[0], battleId: BigInt(45), collectedAt: new Date(first.asOf + 1) },
   ] });
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(first.asOf + 600000);
   const second = await getBattlePage(region, filters, 2, first.asOf);
   const last = await getBattlePage(region, filters, 999, first.asOf);
   expect(last.page).toBe(3);
@@ -132,4 +134,16 @@ it("pages exact guild participation outside the top four without upstream lookup
   expect((await getBattlePage(region, { ...filters, minPlayers: 10 }, 1)).total).toBe(0);
   expect((await getBattlePage(region, { ...filters, guild: "night" }, 1)).total).toBe(0);
   expect(upstream).toHaveBeenCalledTimes(1);
+});
+
+it("revisits gaps even after ten thousand records with a bounded fetch", async () => {
+  const { backfillRegion } = await import("@/lib/albion/battle-collector");
+  await prisma.$executeRaw`INSERT INTO "BattleSummary" ("region","battleId","startTime","playerCount","totalFame","totalKills","topGuilds")
+    SELECT ${region}, i, now() - CASE WHEN i <= 150 THEN interval '1 hour' ELSE interval '3 hours' END, 5, 100, 1, '[]'::jsonb FROM generate_series(1,10000) i`;
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(Math.floor(now / 600000) * 600000 + 300000);
+  const call = vi.fn(async () => Response.json([battle(10001, 2)]));
+  vi.stubGlobal("fetch", call);
+  expect(await backfillRegion(region, 0)).toBe(1);
+  expect(call).toHaveBeenCalledWith(expect.stringContaining("offset=100"), expect.anything());
 });
