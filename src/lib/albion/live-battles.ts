@@ -171,18 +171,22 @@ async function guildPeriodStats(region: AlbionRegion, guild: string,
     prisma.battleSummary.count({ where: { ...where, guildKeys: undefined } }),
     prisma.battleSummary.findMany({ where, select: { guildKeys: true, topGuilds: true } }),
     prisma.$queryRaw<{ name: string; fights: number }[]>`
-      WITH duels AS (
-        SELECT b."battleId", CASE WHEN lower(k) = ${key} THEN v ELSE k END AS other
+      WITH reports AS MATERIALIZED (
+        SELECT b."battleId", c.payload->'events' AS events, c.payload->'summary'->'players' AS players
         FROM "BattleSummary" b JOIN "ApiCache" c
           ON c.key = 'battle:' || b.region || ':' || b."battleId"::text || ':v3'
-        CROSS JOIN LATERAL jsonb_array_elements(c.payload->'events') e
-        CROSS JOIN LATERAL (SELECT
-          coalesce(c.payload->'summary'->'players'->(e#>>'{Killer,Id}')->>'guildName', e#>>'{Killer,GuildName}') k,
-          coalesce(c.payload->'summary'->'players'->(e#>>'{Victim,Id}')->>'guildName', e#>>'{Victim,GuildName}') v) sides
         WHERE b.region = ${region} AND b."guildKeys" @> ARRAY[${key}]::text[]
           AND b."startTime" BETWEEN ${where.startTime.gte} AND ${where.startTime.lte}
           AND b."collectedAt" <= ${where.collectedAt.lte} AND b."playerCount" >= ${where.playerCount.gte}
-          AND c."expiresAt" > now() AND (lower(k) = ${key} OR lower(v) = ${key})
+          AND c."expiresAt" > now()
+      ), sides AS MATERIALIZED (
+        SELECT r."battleId",
+          coalesce(r.players->(e#>>'{Killer,Id}')->>'guildName', e#>>'{Killer,GuildName}') k,
+          coalesce(r.players->(e#>>'{Victim,Id}')->>'guildName', e#>>'{Victim,GuildName}') v
+        FROM reports r CROSS JOIN LATERAL jsonb_array_elements(r.events) e
+      ), duels AS (
+        SELECT "battleId", CASE WHEN lower(k) = ${key} THEN v ELSE k END AS other
+        FROM sides WHERE lower(k) = ${key} OR lower(v) = ${key}
       )
       SELECT min(other) AS name, count(DISTINCT "battleId")::int AS fights FROM duels
       WHERE other <> '' AND lower(other) <> ${key}
