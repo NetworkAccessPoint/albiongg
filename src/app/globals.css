@@ -884,7 +884,7 @@ dialog.panel-surface::after {
   }
   .battle-list tbody tr {
     display: grid;
-    grid-template-columns: auto auto minmax(0, 1fr) auto;
+    grid-template-columns: auto auto minmax(0, 1fr) auto auto;
     align-items: center;
     gap: 6px 12px;
     padding: 10px 12px;
@@ -895,12 +895,21 @@ dialog.panel-surface::after {
   }
   .battle-list td:first-child {
     grid-row: 1;
+    grid-column: 5;
+    justify-self: end;
+  }
+  .battle-list td:last-child {
+    grid-row: 1;
     grid-column: 4;
     justify-self: end;
   }
   .battle-list td:nth-child(2) {
+    white-space: normal;
     grid-row: 1;
     grid-column: 1 / 4;
+  }
+  .battle-list td:nth-child(6) {
+    grid-column: 3 / -1;
   }
   .battle-list td:nth-child(3) {
     grid-column: 1 / -1;

@@ -50,7 +50,10 @@ test("battle list offers details and selection without sideways scrolling", asyn
 }) => {
   await page.goto("/battles");
   const row = page.locator("tbody tr").first();
-  await expect(row.getByRole("link")).toBeInViewport();
+  await row.locator("td").nth(2).evaluate(cell => {
+    cell.textContent = "[RCDF] WARDGUARD, [EzWin] AAAAA, EXL NEMESIS, Another long guild";
+  });
+  await expect(row.getByRole("link")).toBeInViewport({ ratio: 1 });
   await row.getByRole("checkbox").check();
   await expect(page.getByText("1 / 5 선택")).toBeVisible();
   await page.locator("tbody tr").nth(1).getByRole("checkbox").check();
