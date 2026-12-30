@@ -51,3 +51,16 @@ await expect(page.getByText(/IP 차이 0/)).toBeVisible();
 await page.getByLabel("구매 도시").selectOption("Martlock");
 await expect(page.getByText(/5세트 · 5,000/)).toHaveCount(0);
 });
+test('portal 21',async({page})=>{
+await page.goto('/events?region=asia');
+await page.getByLabel('주간 계획 추가').fill('길드 원정');
+await page.getByLabel('주간 계획 추가').press('Enter');
+await page.getByRole('checkbox',{name:'길드 원정'}).check();
+await page.reload();
+await expect(page.getByRole('checkbox',{name:'길드 원정'})).toBeChecked();
+await page.getByRole('button',{name:'유럽',exact:true}).click();
+await expect(page.getByRole('checkbox',{name:'길드 원정'})).toHaveCount(0);
+await page.getByRole('button',{name:'아시아',exact:true}).click();
+await page.getByRole('button',{name:'길드 원정 삭제'}).click();
+await expect(page.getByRole('checkbox',{name:'길드 원정'})).toHaveCount(0);
+});

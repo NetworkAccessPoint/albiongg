@@ -1,5 +1,6 @@
 "use client";
 
+import { Planner } from "./planner";
 import { usePageReturn } from "./use-page-return";
 
 import { servers, sourceUrl, type ServerKey } from "@/lib/albion/bonus-servers";
@@ -442,6 +443,10 @@ function TimerPanel({
           </div>
         ))}
       </div>
+      {now&&<div id="planner" className="grid scroll-mt-24 gap-3 md:grid-cols-2">
+        <h2 className="text-sm font-semibold text-amberforge-300 md:col-span-2">{servers[server].label} 개인 체크리스트 · 이 브라우저에 저장</h2>
+        {[false,true].map(weekly=><Planner key={server+weekly} server={server} weekly={weekly} now={now.getTime()}/>)}
+      </div>}
       <details className="text-xs text-slate-300">
         <summary className="cursor-pointer py-1 text-amberforge-300">
           <Clock className="mr-1 inline size-4" />

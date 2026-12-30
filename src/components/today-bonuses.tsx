@@ -125,7 +125,7 @@ export function TodayBonuses({ initialRegion }: { initialRegion: ServerKey }) {
         </div>
       </div>
       <DailyReport key={region} region={region} />
-      <div className="flex flex-wrap justify-between gap-2 border-t border-obsidian-800 pt-2 text-xs">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-obsidian-800 pt-2 text-xs">
         <a
           href={sourceUrl(region)}
           target="_blank"
@@ -134,6 +134,7 @@ export function TodayBonuses({ initialRegion }: { initialRegion: ServerKey }) {
         >
           Albion Butler · 커뮤니티 집계 ↗
         </a>
+        <Link className="p-2 text-amberforge-300" href={"/events?region="+region+"#planner"}>나의 일정</Link>
         <Link href={"/events?region=" + region} className="text-amberforge-300">
           이벤트 도감 · 일정 →
         </Link>
