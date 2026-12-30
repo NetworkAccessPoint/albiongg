@@ -56,6 +56,7 @@ export default async function BuilderPage({
   const defaultEnchant = [0, 1, 2, 3, 4].includes(enchantNum) ? enchantNum : 1;
 
   const initial: BuildBuilderInitial = {
+    region: sp.region==="europe"||sp.region==="americas"?sp.region:"asia",
     title: pick("title") || "배틀액스 만능 세팅",
     note: pick("note") ?? "",
     slots: {

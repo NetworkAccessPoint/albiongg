@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import Image from "next/image";
 import { useState, useId } from "react";
 import type { Equipment, loadouts } from "@/lib/albion/gameinfo";
@@ -110,7 +111,7 @@ function ItemIcon({ slot, item }: { slot: Slot; item: Equipment[Slot] }) {
   );
 }
 
-export function Loadout({ records }: { records: ReturnType<typeof loadouts> }) {
+export function Loadout({ records,region }: { region:string;records: ReturnType<typeof loadouts> }) {
   const [choice, setChoice] = useState(0);
   const current = records.find((r) => r.id === choice) ?? records[0];
   if (!current)
@@ -123,6 +124,11 @@ export function Loadout({ records }: { records: ReturnType<typeof loadouts> }) {
     <section className="rounded-xl border border-obsidian-700 bg-obsidian-950 p-4 sm:p-6">
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <h3 className="font-bold">교전 당시 장비</h3>
+        <Link prefetch={false} className="text-sm text-amberforge-300 underline" href={"/builder?"+new URLSearchParams({
+          region,title:"교전 장비",w:current.gear.MainHand?.Type??"",o:current.gear.OffHand?.Type??"",
+          h:current.gear.Head?.Type??"",a:current.gear.Armor?.Type??"",s:current.gear.Shoes?.Type??"",
+          c:current.gear.Cape?.Type??"",f:current.gear.Food?.Type??"",p:current.gear.Potion?.Type??""
+        })}>빌더에서 비용 비교</Link>
         <select
           className="max-w-full rounded-lg border border-obsidian-600 bg-obsidian-900 p-2 text-sm"
           aria-label="장비 확인 시점"

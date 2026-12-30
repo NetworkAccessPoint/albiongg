@@ -39,3 +39,15 @@ await expect(page.getByText(/기본 IP 900/)).toBeVisible();
 await expect(page.getByRole('heading',{name:/도시별 시세/})).toBeVisible();
 await expect(page.getByRole("link",{name:"빌더에서 장착"})).toHaveAttribute("href",/w=T6_MAIN_SWORD/);
 });
+test('portal 20',async({page})=>{
+await page.route("**/api/market/set?*",r=>r.fulfill({json:{prices:{T4_MAIN_SWORD:1000}}}));
+await page.goto("/builder?w=T4_MAIN_SWORD&o=&h=&s=&a=&c=&p=&f=");
+await expect(page.getByText(/예상 IP 700/)).toBeVisible();
+await page.getByRole("button",{name:"세트 시세 조회"}).click();
+await page.getByLabel("재구매 세트 수").selectOption("5");
+await expect(page.getByText(/5세트 · 5,000/)).toBeVisible();
+await page.getByRole("button",{name:"비교 기준 저장"}).click();
+await expect(page.getByText(/IP 차이 0/)).toBeVisible();
+await page.getByLabel("구매 도시").selectOption("Martlock");
+await expect(page.getByText(/5세트 · 5,000/)).toHaveCount(0);
+});

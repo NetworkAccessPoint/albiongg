@@ -1,5 +1,6 @@
 "use client";
 
+import { SetCost } from "./set-cost";
 import { itemSearchText } from "@/lib/albion/item-search";
 import Image from "next/image";
 import Link from "next/link";
@@ -26,6 +27,7 @@ export interface EquippedSlotState {
 export interface BuildBuilderInitial {
   title: string;
   note: string;
+  region?: "asia"|"americas"|"europe";
   slots: Record<SlotKey, EquippedSlotState>;
 }
 
@@ -333,6 +335,7 @@ export function BuildBuilder({ initial }: { initial: BuildBuilderInitial }) {
 
   function sharePath() {
     const params = new URLSearchParams();
+    if(initial.region) params.set("region",initial.region);
     if (title.trim()) params.set("title", title.trim());
     if (note.trim()) params.set("note", note.trim());
     for (const k of SLOT_ORDER) {
@@ -818,6 +821,7 @@ export function BuildBuilder({ initial }: { initial: BuildBuilderInitial }) {
               />
             </div>
           </div>
+          <SetCost ids={resolvedIds} initialRegion={initial.region??"asia"}/>
         </section>
 
         <div className="panel-surface hidden min-w-0 p-5 lg:col-span-7 lg:block">

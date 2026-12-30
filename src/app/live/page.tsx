@@ -252,7 +252,7 @@ async function Report({
               label: "장비·무기",
               content: (
                 <>
-                  <Loadout records={loadouts(events, person.Id)} />
+                  <Loadout region={region} records={loadouts(events, person.Id)} />
 
                   <div className="space-y-3">
                     <h3 className="font-bold">개인 전적에서 확인된 주무기</h3>
@@ -348,7 +348,7 @@ async function Report({
             <summary className="cursor-pointer text-sm font-bold">
               장비 보기
             </summary>
-            <Loadout key={selected} records={loadouts(rows, person.Id)} />
+            <Loadout region={region} key={selected} records={loadouts(rows, person.Id)} />
           </details>
           {personal.length > 0 && (
             <details open className="rounded-lg border border-obsidian-700 p-4">

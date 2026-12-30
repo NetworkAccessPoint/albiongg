@@ -62,3 +62,4 @@ print(len(rows))
 
 index = {r["id"][3:]: r["name"].split(" ",1)[-1] for r in rows if r["id"].startswith("T6_")}
 Path("src/lib/albion/gear-index.json").write_text(json.dumps(index,ensure_ascii=False,indent=2)+"\n")
+Path("src/lib/albion/ip.json").write_text(json.dumps({r["id"]:r["ip"] for r in rows},separators=(",",":"))+"\n")

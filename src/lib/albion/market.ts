@@ -77,7 +77,7 @@ const goldCache = new Map<
   { fetchedAt: number; points: GoldPricePoint[] }
 >();
 
-function cleanDate(d: string): string | null {
+export function cleanDate(d: string): string | null {
   if (!d || d.startsWith("0001-01-01")) return null;
   const ms = Date.parse(/(Z|[+-]\d{2}:?\d{2})$/i.test(d) ? d : d + "Z");
   return Number.isFinite(ms) ? new Date(ms).toISOString() : null;
@@ -120,6 +120,7 @@ export async function fetchAodpPrices(
     }
   }
 
+  if(priceCache.size>=300) priceCache.delete(priceCache.keys().next().value??"");
   priceCache.set(cacheKey, { fetchedAt: Date.now(), rows: allRows });
   return allRows;
 }
