@@ -4,8 +4,9 @@ import dynamic from "next/dynamic";
 const PortalSearch=dynamic(()=>import("./portal-search"));
 import { usePageReturn } from "./use-page-return";
 
-import { Suspense, useEffect, useState, useTransition, type FormEvent } from "react";
+import { Suspense, useState, useTransition, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import { RecentSearches, rememberSearch } from "./recent-searches";
 import { Bookmarks } from "./bookmarks";
 import Link from "next/link";
 import {
@@ -60,6 +61,7 @@ export function CharacterSearchForm({
     if (busy) return;
     setError(null);
     if (onFixtureSearch?.(name, region)) return;
+    rememberSearch(name, region);
     startTransition(() =>
       router.push("/live?" + new URLSearchParams({ q: name, region })),
     );
@@ -126,25 +128,12 @@ export function CharacterSearchForm({
 export function CharacterSearchPanel({
   region, initialFixtures,
 }: CharacterSearchPanelProps) {
-  const [recent,setRecent]=useState<{name:string,server:string}[]>([]);
-  const key="agg:recent";
-  useEffect(()=>{
-    try {
-      const list=JSON.parse(localStorage.getItem(key)??"[]");
-      if(Array.isArray(list))setRecent(list.filter(x=>typeof x?.name==="string" && ["asia","americas","europe","all"].includes(x.server)).slice(0,6));
-    } catch {}
-  },[]);
-  function save(list:typeof recent){
-    setRecent(list);
-    try { localStorage.setItem(key,JSON.stringify(list)); } catch {}
-  }
   const [results, setResults] = useState<CharacterSearchHit[]>([]);
 
   usePageReturn("agg:examples", { results }, saved => {
     setResults(saved.results);
   });
   function searchFixture(name: string, region: string) {
-    save([{name,server:region},...recent.filter(x=>x.server!==region||x.name.toLowerCase()!==name.toLowerCase())].slice(0,6));
     const lowered = name.toLowerCase();
     const matches = initialFixtures.filter(
       (hit) =>
@@ -154,6 +143,9 @@ export function CharacterSearchPanel({
         ),
     );
     if (!matches.length) return false;
+    const exact = matches.find(hit => hit.name.toLowerCase() === lowered);
+    if (exact) rememberSearch(exact.name, exact.region, "profile");
+    else rememberSearch(name, region);
     setResults(matches);
     requestAnimationFrame(() =>
       document.getElementById("profiles")?.scrollIntoView({ block: "center" }),
@@ -173,11 +165,7 @@ export function CharacterSearchPanel({
             캐릭터 전적부터 길드별 전투 조합까지 한눈에 살펴보세요.
           </p>
           <CharacterSearchForm initialRegion={region} onFixtureSearch={searchFixture} />
-          {recent.length>0 && <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
-            <span className="text-slate-400">최근 검색</span>
-            {recent.map(({name,server})=><Link prefetch={false} key={server+":"+name} className="badge-slate max-w-full break-all" href={"/live?"+new URLSearchParams({region:server,q:name})}>{name} · {({asia:"아시아",americas:"아메리카",europe:"유럽"} as Record<string,string>)[server]??"전체"}</Link>)}
-            <button className="p-2 text-slate-400 underline" onClick={()=>save([])}>검색 기록 삭제</button>
-          </div>}
+          <RecentSearches />
           <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2">
             <Link
               href={"/builds?region="+region}

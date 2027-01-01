@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Star, X, Swords, UserRound } from "lucide-react";
+import { Star, X, Swords, UserRound, Shield } from "lucide-react";
 import Link from "next/link";
 import { z } from "zod";
 
@@ -10,13 +10,15 @@ const entry = z
     region: z.enum(["asia", "americas", "europe"]),
     guild: z.string().min(1).max(100).optional(),
     name: z.string().min(1).max(64).optional(),
+    profile: z.boolean().optional(),
     battle: z.number().int().positive().safe().optional(),
   })
   .refine((x) => x.battle || x.name || x.guild);
 type Entry = z.infer<typeof entry>;
 const key = "albiongg.bookmarks.v1";
 const labels = { asia: "아시아", americas: "아메리카", europe: "유럽" };
-function href({ region, name, battle, guild }: Entry) {
+function href({ region, name, battle, guild, profile }: Entry) {
+  if (profile && name) return "/characters/" + region + "/" + encodeURIComponent(name);
   const params = new URLSearchParams({ region });
   if (guild) params.set("guild",guild);
   if (name) params.set("q", name);
@@ -28,10 +30,12 @@ function href({ region, name, battle, guild }: Entry) {
   );
 }
 function read() {
-  const result = z
-    .array(entry)
-    .safeParse(JSON.parse(localStorage.getItem(key) ?? "[]"));
-  return result.success ? result.data : [];
+  const rows: unknown = JSON.parse(localStorage.getItem(key) ?? "[]");
+  if (!Array.isArray(rows)) return [];
+  return rows.flatMap(row => {
+    const item = entry.safeParse(row);
+    return item.success ? [item.data] : [];
+  });
 }
 function useBookmarks() {
   const [items, setItems] = useState<Entry[]>([]);
@@ -55,7 +59,7 @@ function useBookmarks() {
   function toggle(item: Entry) {
     try {
       const current = read();
-      const filtered = current.filter((x) => href(x) !== href(item));
+      const filtered = current.filter((x) => href(x).toLowerCase() !== href(item).toLowerCase());
       if (filtered.length === current.length) filtered.unshift(item);
       localStorage.setItem(key, JSON.stringify(filtered));
       window.dispatchEvent(new Event(key));
@@ -65,20 +69,21 @@ function useBookmarks() {
   }
   return { items, toggle, error };
 }
-export function Bookmark(item: Entry) {
+export function Bookmark({ compact, ...item }: Entry & { compact?: boolean }) {
   const { items, toggle, error } = useBookmarks();
-  const saved = items.some((x) => href(x) === href(item));
+  const saved = items.some((x) => href(x).toLowerCase() === href(item).toLowerCase());
   if (error)
     return <span className="text-xs text-slate-400">브라우저 저장 불가</span>;
   return (
     <button
       type="button"
-      className="badge-slate py-2 aria-pressed:text-amberforge-400"
+      aria-label={compact ? [labels[item.region], item.guild ? "길드" : "캐릭터", item.guild ?? item.name, "즐겨찾기"].join(" ") : undefined}
+      className={(compact ? "p-2" : "badge-slate py-2") + " aria-pressed:text-amberforge-400"}
       aria-pressed={saved}
       onClick={() => toggle(item)}
     >
       <Star size={14} fill={saved ? "currentColor" : "none"} />
-      {item.guild ? "길드" : item.battle ? "전투" : "캐릭터"} {saved ? "저장됨" : "저장"}
+      {!compact && <>{item.guild ? "길드" : item.battle ? "전투" : "캐릭터"} {saved ? "저장됨" : "저장"}</>}
     </button>
   );
 }
@@ -115,7 +120,7 @@ export function Bookmarks({ showEmpty = false }: { showEmpty?: boolean }) {
                 href={href(item)}
                 prefetch={false}
               >
-                {item.battle ? <Swords size={17} /> : <UserRound size={17} />}
+                {item.battle ? <Swords size={17} /> : item.guild ? <Shield size={17} /> : <UserRound size={17} />}
                 <span>
                   <span className="block text-xs text-slate-400">
                     {labels[item.region]}
