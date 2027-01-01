@@ -62,6 +62,12 @@ export interface MetaBuildsPayload {
   windowLabel: string;
   sampledEvents: number;
   sampledLoadouts: number;
+  periods: { start: string; split: string; end: string; previous: number; recent: number };
+  gearStats: {
+    slot: string; code: string; label: string; matches: number; kills: number;
+    winRate: number; pickRate: number; winChange: number | null; pickChange: number | null;
+    previous: number; recent: number;
+  }[];
   scaleCounts: Record<MetaScale, number>;
   weaponLines: string[];
   total: number;
@@ -183,6 +189,17 @@ export async function getLiveMetaBuilds(
     map.set(code, (map.get(code) ?? 0) + 1);
   }
 
+  const startTime = filteredEvents.at(-1)?.timestamp.getTime() ?? 0;
+  const endTime = filteredEvents[0]?.timestamp.getTime() ?? 0;
+  const split = Math.floor((startTime + endTime) / 2);
+  const periods = {
+    start: new Date(startTime).toISOString(), split: new Date(split).toISOString(),
+    end: new Date(endTime).toISOString(), previous: 0, recent: 0,
+  };
+  const gear = new Map<string, {
+    slot: string; code: string; recent: number; previous: number; recentKills: number; previousKills: number;
+  }>();
+
   for (const ev of filteredEvents) {
     let counted = false;
 
@@ -241,6 +258,18 @@ export async function getLiveMetaBuilds(
         matchupMap.set(key, pairs);
       }
       totalLoadouts++;
+      const period = ev.timestamp.getTime() >= split ? "recent" : "previous";
+      periods[period]++;
+      for (const [slot, code] of Object.entries({
+        주무기: s.weapon, 보조무기: s.offhand, 머리: s.head, 갑옷: s.armor, 신발: s.shoes, 망토: s.cape,
+      })) {
+        if (!code) continue;
+        const id = slot + ":" + code;
+        const stat = gear.get(id) ?? { slot, code, recent: 0, previous: 0, recentKills: 0, previousKills: 0 };
+        stat[period]++;
+        if (s.isKill) stat[period === "recent" ? "recentKills" : "previousKills"]++;
+        gear.set(id, stat);
+      }
       let bucket = buckets.get(key);
       if (!bucket) {
         bucket = {
@@ -289,6 +318,19 @@ export async function getLiveMetaBuilds(
       }
     }
   }
+
+  const percent = (fraction: number) => Math.round(fraction * 1000) / 10;
+  const gearStats = Array.from(gear.values(), ({ slot, code, recent, previous, recentKills, previousKills }) => {
+    const matches = recent + previous;
+    const kills = recentKills + previousKills;
+    const compare = recent >= 10 && previous >= 10;
+    return {
+      slot, code, label: labelGear(code), matches, kills, previous, recent,
+      winRate: percent(kills / matches), pickRate: percent(matches / totalLoadouts),
+      winChange: compare ? percent(recentKills / recent - previousKills / previous) : null,
+      pickChange: compare ? percent(recent / periods.recent - previous / periods.previous) : null,
+    };
+  }).sort((a, b) => b.matches - a.matches || a.code.localeCompare(b.code));
 
   const minMatches = mode === "weapon" ? 2 : 1;
   const lineSet = new Set<string>();
@@ -404,6 +446,7 @@ export async function getLiveMetaBuilds(
     windowLabel,
     sampledEvents,
     sampledLoadouts: totalLoadouts,
+    periods, gearStats,
     scaleCounts,
     weaponLines: [...lineSet].sort((a, b) => a.localeCompare(b, "ko")),
     total: ranked.length,

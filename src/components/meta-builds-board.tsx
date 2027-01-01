@@ -1,5 +1,6 @@
 "use client";
 
+import { MetaGearStats } from "./meta-gear-stats";
 import { usePageReturn } from "./use-page-return";
 
 import Image from "next/image";
@@ -669,7 +670,8 @@ export function MetaBuildsBoard({
         </div>
       )}
 
-      <p className="text-xs text-slate-400">킬 비율은 킬 ÷ (킬 + 데스)입니다. 전투 승패와는 다르며, 관측 비중은 전체 장비 표본 중 비율입니다. IP는 선택한 장비를 착용한 쪽에 적용됩니다. 추천순과 킬 비율순에서는 10건 미만의 표본을 뒤에 표시합니다.</p>
+      <p className="text-xs text-slate-400">최근 14일 중 최신 킬보드 최대 8,000건에서 처치자·사망자만 집계합니다. 킬 비율은 킬 ÷ (킬 + 데스)로, 전투 승률과 다릅니다. 같은 이용자의 반복 기록과 다인전이 포함돼 전체 이용자의 사용률을 대표하지 않습니다. IP는 선택한 장비를 착용한 쪽에 적용됩니다. 추천순과 킬 비율순에서는 10건 미만의 표본을 뒤에 표시합니다.</p>
+      {data && data.sampledLoadouts > 0 && <MetaGearStats data={data} />}
       {data && !loading && !error && (page > 1 || data.total > 60) && (
         <nav aria-label="추천 페이지" className="flex items-center justify-center gap-4 text-sm">
           <button className="p-2 disabled:opacity-40" disabled={page === 1} onClick={() => setPage(page - 1)}>이전</button>
