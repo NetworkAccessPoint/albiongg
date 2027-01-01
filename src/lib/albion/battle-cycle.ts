@@ -25,7 +25,7 @@ export async function runCycle(sleep: (ms:number) => Promise<void> = wait) {
     if (Math.max(nextRequest, Date.now()) >= deadline) throw new BudgetReached();
     if (nextRequest > Date.now()) await sleep(nextRequest - Date.now());
     if (Date.now() >= deadline) throw new BudgetReached();
-    nextRequest = Date.now() + 20000;
+    nextRequest = Date.now() + (historyPaused ? 40000 : 20000);
   }
 
   async function throttle(error: Throttled) {
@@ -49,6 +49,14 @@ export async function runCycle(sleep: (ms:number) => Promise<void> = wait) {
       await pace();
       try {
         const page = await refreshPage(region,resume);
+        if (failures) {
+          // Reset only the consecutive failure streak. Keep optional scans paused.
+          await prisma.apiCache.updateMany({
+            where: { key: pauseKey, payload: { path: ["until"], lte: Date.now() } },
+            data: { payload: { until: 0, failures: 0 } },
+          });
+          failures = 0;
+        }
         console.log(region, resume ? "recovery" : "recent", page);
         if (page.pending) work.push({region,resume:true});
         else pending.push(region);
@@ -76,7 +84,7 @@ export async function runCycle(sleep: (ms:number) => Promise<void> = wait) {
     }
   } catch (error) {
     if (!(error instanceof BudgetReached)) throw error;
-    console.log("battle work deferred to next tick", work.length);
+    console.log("battle work deferred to next tick", work.length + 1);
   }
   if (errors.length) throw new Error("Battle requests failed: " + errors.length);
 }

@@ -3,7 +3,7 @@ import { prisma } from "@/lib/db";
 import { Throttled, refreshPage, backfillRegion } from "@/lib/albion/battle-collector";
 import { runCycle } from "@/lib/albion/battle-cycle";
 
-vi.mock("@/lib/db", () => ({prisma:{apiCache:{findUnique:vi.fn(),upsert:vi.fn()}}}));
+vi.mock("@/lib/db", () => ({prisma:{apiCache:{findUnique:vi.fn(),upsert:vi.fn(),updateMany:vi.fn()}}}));
 vi.mock("@/lib/albion/battle-collector",async original=>({
   ...await original<typeof import("@/lib/albion/battle-collector")>(),
   refreshPage:vi.fn(), backfillRegion:vi.fn(), pruneBattles:vi.fn(),
@@ -65,6 +65,25 @@ it("delays the next region after a 429 and keeps the failed region in the queue"
     return {pending:false,inserted:3};
   });
   await runCycle(async ms=>{vi.setSystemTime(Date.now()+ms)});
-  expect(calls).toEqual(["asia:0","europe:60000","americas:80000","asia:100000"]);
+  expect(calls).toEqual(["asia:0","europe:60000","americas:100000","asia:140000"]);
   expect(backfillRegion).not.toHaveBeenCalled();
+});
+
+it("slows the entire queue and resets the failure streak after a successful page", async()=>{
+  vi.useFakeTimers();
+  vi.setSystemTime(0);
+  vi.mocked(prisma.apiCache.findUnique).mockResolvedValue({
+    key:"battle-history-pause",category:"history-pause",payload:{until:0,failures:3},
+    createdAt:new Date(),updatedAt:new Date(),expiresAt:new Date(3600000),
+  });
+  const calls:number[]=[];
+  vi.mocked(refreshPage).mockImplementation(async()=>{
+    calls.push(Date.now());
+    if(calls.length===4) throw new Throttled(60000,45);
+    return {pending:true,inserted:1};
+  });
+  await runCycle(async ms=>{vi.setSystemTime(Date.now()+ms)});
+  expect(calls).toEqual([0,40000,80000,120000,180000]);
+  expect(vi.mocked(prisma.apiCache.upsert).mock.calls.some(([arg])=>
+    (arg.create.payload as {until:number}).until===180000)).toBe(true);
 });

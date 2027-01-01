@@ -73,8 +73,10 @@ for initial seeding before switching the web container.
   overlap by five rows and continue until reaching the previous feed. The
   battle-check timestamp indicates the last successful first page only.
 - On HTTP 429 all regions share the longer of Retry-After and a 60–300 second
-  exponential delay. The database keeps this deadline across restarts. During
-  the following hour, skip optional history scans and reduce meta refreshes
+  exponential delay. A successful page resets the consecutive failure count.
+  The database keeps this deadline across restarts. During
+  the following hour, space requests 40 seconds apart, skip optional history
+  scans and reduce meta refreshes
   to one page. Interrupted recent ranges still have priority after cooldown.
 - Check pending offsets without reading individual battle data using
   `SELECT key, payload->>'next' FROM "ApiCache" WHERE category='battle-recovery';`
