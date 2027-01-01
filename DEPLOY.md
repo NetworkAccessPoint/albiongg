@@ -62,16 +62,25 @@ Apply migrations before switching to the new app. Run the following inside the
 app image with its production database connection. Use a one-off Compose run
 for initial seeding before switching the web container.
 
-- `node_modules/.bin/tsx scripts/collect-battles.ts` primes three pages per empty region.
+- `node_modules/.bin/tsx scripts/collect-battles.ts` refreshes the latest page in each region first.
 - Install both files from `ops/` in `/etc/systemd/system/` after adjusting the
   service account and working directory for the host. Reload systemd and
   enable `albiongg-battles.timer` with `--now`. Check the journal for
   `albiongg-battles.service`. The timer runs every five minutes.
-- The same timer gradually loads up to three historical pages per region
-  after refreshing recent records. There is a three-second pause before
-  each history request. A 429 stops history work until the next tick.
-  The upstream offset ceiling limits initial coverage to about 10,000
-  records per region. New summaries continue to accumulate for seven days.
+- Every five minutes, rotate the starting region and space requests at least
+  20 seconds apart. Stop issuing requests after 190 seconds per run. Each
+  50-row page and its recovery cursor are committed together. Recovery pages
+  overlap by five rows and continue until reaching the previous feed. The
+  battle-check timestamp indicates the last successful first page only.
+- On HTTP 429 all regions share the longer of Retry-After and a 60–300 second
+  exponential delay. The database keeps this deadline across restarts. During
+  the following hour, skip optional history scans and reduce meta refreshes
+  to one page. Interrupted recent ranges still have priority after cooldown.
+- Check pending offsets without reading individual battle data using
+  `SELECT key, payload->>'next' FROM "ApiCache" WHERE category='battle-recovery';`
+  A zero means there is no outstanding recent range. Rotating history scans
+  recheck older gaps within the 10,000-record API ceiling. Stored summaries
+  expire after seven days. A gap alone does not prove missing battles.
 
 ### Visitor estimates
 

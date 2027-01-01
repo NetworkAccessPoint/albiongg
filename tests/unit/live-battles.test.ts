@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { prisma } from "@/lib/db";
 import { getRecentTopBattles } from "@/lib/albion/live-battles";
-import { collectRegion, pruneBattles } from "@/lib/albion/battle-collector";
+import { pruneBattles, refreshPage } from "@/lib/albion/battle-collector";
 
 // Keep test inserts and retention deletes isolated from real server regions.
 const region = `test-${process.pid}-${Date.now()}` as "asia";
@@ -19,6 +19,7 @@ afterEach(async () => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
   await prisma.battleSummary.deleteMany({ where: { region } });
+  await prisma.apiCache.deleteMany({where:{key:{in:["battle-check:"+region,"battle-recovery:"+region]}}});
 });
 
 it("pages past 400 small battles, stores summaries once and reads without upstream", async () => {
@@ -32,12 +33,21 @@ it("pages past 400 small battles, stores summaries once and reads without upstre
     return Response.json(rows.slice(offset, offset + 50));
   });
   vi.stubGlobal("fetch", fetchPage);
-  expect(await collectRegion(region, false, 0)).toBe(405);
+  await prisma.battleSummary.create({data:{region,battleId:999n,startTime:new Date(now-100*hour),
+    playerCount:1,totalFame:0n,totalKills:0,topGuilds:[]}});
+  let result = await refreshPage(region);
+  let inserted = result.inserted;
+  while (result.pending) {
+    result = await refreshPage(region,true);
+    inserted += result.inserted;
+  }
+  await prisma.battleSummary.deleteMany({where:{region,battleId:999n}});
+  expect(inserted).toBe(405);
   expect(fetchPage).toHaveBeenCalledTimes(9);
-  expect(await collectRegion(region, false, 0)).toBe(0);
+  expect((await refreshPage(region)).inserted).toBe(0);
   expect(fetchPage).toHaveBeenCalledTimes(10);
   vi.stubGlobal("fetch", async () => new Response(null, { status: 503 }));
-  await expect(collectRegion(region, false, 0)).rejects.toThrow();
+  await expect(refreshPage(region)).rejects.toThrow();
   const load = () => getRecentTopBattles(region, 8, { sort: "recent", minPlayers: 50 });
   expect((await load()).map(b => b.id)).toEqual([5, 4, 1]);
   expect(await getRecentTopBattles((region + "-other") as "europe")).toEqual([]);
@@ -49,16 +59,34 @@ it("pages past 400 small battles, stores summaries once and reads without upstre
   expect(await prisma.battleSummary.count({ where: { region } })).toBe(404);
 });
 
-it("keeps the last successful overlap when a later page fails", async () => {
-  const rows = Array.from({ length: 50 }, (_, i) => battle(i + 1, 1));
-  vi.stubGlobal("fetch", vi.fn()
-    .mockResolvedValueOnce(Response.json(rows))
-    .mockResolvedValueOnce(new Response(null, { status: 503 })));
-  await expect(collectRegion(region, false, 0)).rejects.toThrow("503");
-  expect(await prisma.battleSummary.count({ where: { region } })).toBe(0);
-  vi.stubGlobal("fetch", async () => Response.json(rows));
-  expect(await collectRegion(region, true, 0, 50)).toBe(50);
-  expect(await collectRegion(region, true, 0, 50)).toBe(0);
+it("persists partial progress and resumes past a known page after new battles shift the feed", async () => {
+  const rows = Array.from({ length: 175 }, (_, i) => battle(i + 1, 1));
+  let feed = rows.slice(150);
+  let fail = false;
+  const offsets: number[] = [];
+  vi.stubGlobal("fetch", async (url: string) => {
+    const offset = Number(new URL(url).searchParams.get("offset"));
+    offsets.push(offset);
+    if (fail && offset >= 90) return new Response(null, {status:429,headers:{"Retry-After":"90"}});
+    return Response.json(feed.slice(offset,offset+50));
+  });
+  await refreshPage(region);
+  feed = rows;
+  fail = true;
+  await refreshPage(region);
+  await refreshPage(region,true);
+  await expect(refreshPage(region,true)).rejects.toMatchObject({retryMs:90000});
+  const saved = await prisma.battleSummary.count({where:{region}});
+  expect(saved).toBeGreaterThan(100);
+  expect(saved).toBeLessThan(175);
+  fail = false;
+  feed = [battle(999,0), ...rows];
+  await refreshPage(region);
+  expect(await refreshPage(region,true)).toMatchObject({pending:true});
+  expect(offsets.at(-1)).toBeGreaterThanOrEqual(90);
+  await refreshPage(region,true);
+  expect(await prisma.battleSummary.count({where:{region}})).toBe(176);
+  expect(await refreshPage(region)).toMatchObject({pending:false,inserted:0});
 });
 
 it("paces history in small batches and resumes after throttling", async () => {
@@ -123,7 +151,7 @@ it("pages exact guild participation outside the top four without upstream lookup
     { ...battle(25, 169), guilds },
   ]));
   vi.stubGlobal("fetch", upstream);
-  expect(await collectRegion(region, false, 0)).toBe(24);
+  expect((await refreshPage(region)).inserted).toBe(24);
   const filters = { guild: "  nIGHT Owls  ", range: "week", sort: "recent" } as const;
   const first = await getBattlePage(region, filters, 1);
   const last = await getBattlePage(region, filters, 2, first.asOf);

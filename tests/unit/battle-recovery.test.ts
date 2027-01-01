@@ -47,3 +47,12 @@ it("rotates regions and never requests the forbidden offset at the end of histor
   expect(call).toHaveBeenCalledWith(expect.stringContaining("offset=9950"), expect.anything());
   expect(call).toHaveBeenCalledTimes(1);
 });
+
+it("respects server cooldowns and backs off even when Retry-After is zero", async () => {
+  const { cooldown } = await import("@/lib/albion/battle-collector");
+  const now = Date.parse("2027-01-01T00:00:00Z");
+  expect(cooldown("0", 0, now)).toBe(60000);
+  expect(cooldown(null, 1, now)).toBe(120000);
+  expect(cooldown("900", 4, now)).toBe(900000);
+  expect(cooldown("Fri, 01 Jan 2027 00:07:00 GMT", 0, now)).toBe(420000);
+});
