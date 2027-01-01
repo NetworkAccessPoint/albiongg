@@ -72,26 +72,31 @@ export async function collectRegion(
 // The upstream ceiling applies only to backfill, never to stored list queries.
 export async function backfillRegion(region: AlbionRegion, delayMs = 3000) {
   const count = await prisma.battleSummary.count({ where: { region } });
-  if (count >= maxOffset) {
-    // Rotate one server per tick. Recent collection above always runs on all servers.
-    const turn = Math.floor(Date.now() / 300000);
-    const slot = ["asia", "europe", "americas"].indexOf(region);
-    if (slot >= 0 && turn % 3 !== slot) return 0;
-    // Recheck a suspected gap, rotating through older pages even after initial backfill.
-    const gaps = await prisma.$queryRaw<{ pos: number }[]>`
-      SELECT pos FROM (SELECT (row_number() OVER w)::int pos,
-        lag("startTime") OVER w - "startTime" AS gap
+  const turn = Math.floor(Date.now() / 300000);
+  const slot = ["asia", "europe", "americas"].indexOf(region);
+  const active = slot < 0 || turn % 3 === slot;
+  const tick = slot < 0 ? turn : Math.floor(turn / 3);
+  if (count >= maxOffset && !active) return 0;
+
+  // Alternate gap checks with normal history scans, even during initial import.
+  let start = count >= maxOffset
+    ? tick % (maxOffset / pageSize) * pageSize
+    : Math.max(0, Math.floor((count - 1) / pageSize) * pageSize);
+  let pages = count >= maxOffset ? 2 : 3;
+  if (active && tick % 2 && count > 1) {
+    const gaps = await prisma.$queryRaw<{ pos: number; minutes: number }[]>`
+      SELECT pos, floor(extract(epoch FROM gap) / 60)::int AS minutes FROM (
+        SELECT (row_number() OVER w)::int pos, lag("startTime") OVER w - "startTime" AS gap
         FROM "BattleSummary" WHERE region = ${region}
-        WINDOW w AS (ORDER BY "startTime" DESC, "battleId" DESC) LIMIT 10000) s
-      WHERE gap > interval '30 minutes' ORDER BY gap DESC LIMIT 20`;
-    const tick = slot < 0 ? turn : Math.floor(turn / 3);
-    const page = gaps.length && tick % 2
-      ? Math.floor((gaps[Math.floor(tick / 2) % gaps.length].pos - 1) / pageSize)
-      : Math.floor(tick / 2) % (maxOffset / pageSize);
-    const offset = Math.max(0, page - 1) * pageSize;
-    return collectRegion(region, true, delayMs, Math.min(offset + 2 * pageSize, maxOffset), offset);
+        WINDOW w AS (ORDER BY "startTime" DESC, "battleId" DESC)
+        ORDER BY "startTime" DESC, "battleId" DESC LIMIT 10000
+      ) s WHERE gap >= interval '15 minutes' ORDER BY gap DESC, pos LIMIT 20`;
+    if (gaps.length) {
+      const gap = gaps[Math.floor(tick / 2) % gaps.length];
+      start = Math.max(0, Math.floor((gap.pos - 1) / pageSize) - 1) * pageSize;
+      pages = 2;
+      console.log(region, "suspected battle gap (minutes)", gap.minutes, "offset", start);
+    }
   }
-  const start = Math.max(0, Math.floor((count - 1) / pageSize) * pageSize);
-  const end = Math.min(maxOffset, start + 3 * pageSize);
-  return collectRegion(region, true, delayMs, end, start);
+  return collectRegion(region, true, delayMs, Math.min(maxOffset, start + pages * pageSize), start);
 }
