@@ -50,7 +50,8 @@ export async function setDbCache(
 export async function pruneExpiredDbCache(): Promise<number> {
   try {
     const res = await prisma.apiCache.deleteMany({
-      where: { expiresAt: { lt: new Date() } },
+      // The service check archives visitor totals before deleting their keys.
+      where: { expiresAt: { lt: new Date() }, NOT: { category: { startsWith: "visitors:v2:" } } },
     });
     return res.count;
   } catch {

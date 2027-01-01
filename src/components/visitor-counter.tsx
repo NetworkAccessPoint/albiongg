@@ -66,17 +66,26 @@ export function VisitorCounter({
       if (performance.now() - lastSent >= 30_000) void ping(true);
     };
     for (const event of events) window.addEventListener(event, onActivity, { passive: true });
-    void ping();
-    const timer = window.setInterval(() => void ping(), 45_000);
+    let dwell: number | undefined;
     const onVis = () => {
-      if (document.visibilityState === "visible") void ping();
+      window.clearTimeout(dwell);
+      if (document.visibilityState !== "visible") return;
+      void ping();
+      if (!navigator.webdriver && lastSent === -Infinity) {
+        dwell = window.setTimeout(() => {
+          if (lastSent === -Infinity) void ping(true);
+        }, 15_000);
+      }
     };
+    onVis();
+    const timer = window.setInterval(() => void ping(), 45_000);
     document.addEventListener("visibilitychange", onVis);
 
     return () => {
       cancelled = true;
       for (const event of events) window.removeEventListener(event, onActivity);
       window.clearInterval(timer);
+      window.clearTimeout(dwell);
       document.removeEventListener("visibilitychange", onVis);
       window.removeEventListener(EVENT_NAME, onUpdate);
     };

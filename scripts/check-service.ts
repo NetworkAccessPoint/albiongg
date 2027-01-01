@@ -1,3 +1,4 @@
+import { archiveVisitors } from "../src/lib/visitor-archive";
 import { statfs } from "node:fs/promises";
 import { prisma } from "../src/lib/db";
 
@@ -9,6 +10,7 @@ const probes = [
 
 // One internal read per five-minute tick. No JS, visitor POST, names or query strings.
 export async function checkService(now = Date.now()) {
+  await archiveVisitors(prisma, now);
   const [path, marker] = probes[Math.floor(now / 300000) % probes.length];
   const started = Date.now();
   let status = 0, ok = false;

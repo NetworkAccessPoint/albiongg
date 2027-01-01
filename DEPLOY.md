@@ -79,8 +79,12 @@ Set VISITOR_HASH_SECRET to a random 32-byte hex string in .env.production.local.
 Keep the origin private behind Cloudflare Tunnel so CF-Connecting-IP is trustworthy.
 Without the secret or Cloudflare address, activity recording is disabled.
 The counter merges activity by IP or signed cookie for one Korean calendar day.
-It stores a daily HMAC and activity timestamps in ApiCache and removes expired
-visitor rows on the next day's first activity. Legacy browser IDs are excluded.
+A trusted interaction or 15 uninterrupted seconds in a visible browser tab
+qualifies a visit. Idle tabs do not keep refreshing their activity timestamps.
+The five-minute service check atomically replaces expired daily HMAC rows
+with an anonymous total (ApiCache category visitors:daily, payload.total).
+Totals expire 30 days after the KST day ends. Days without records are absent.
+Do not sum different dates to estimate rolling unique visitors.
 
 ## 상태 점검과 복구
 

@@ -21,8 +21,6 @@ export async function GET() {
   return counts(now, kstDay(now));
 }
 
-let cleanedDay = "";
-
 export async function POST(request: NextRequest) {
   const now = Date.now();
   const day = kstDay(now);
@@ -38,12 +36,6 @@ export async function POST(request: NextRequest) {
     create: { key, category, payload: {}, expiresAt: midnight },
     update: { updatedAt: new Date(now) },
   });
-  if (cleanedDay !== day) {
-    await prisma.apiCache.deleteMany({
-      where: { category: { startsWith: "visitors:v2:" }, expiresAt: { lte: new Date(now) } },
-    });
-    cleanedDay = day;
-  }
   const response = await counts(now, day);
   if (cookie !== token) {
     response.cookies.set(cookieName, token, {
