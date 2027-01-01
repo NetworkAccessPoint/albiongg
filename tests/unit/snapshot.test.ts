@@ -27,3 +27,10 @@ it("merges simultaneous requests, keeps actual changes and stores analysis atomi
     await prisma.character.deleteMany({ where: { externalId } });
   }
 });
+
+it("distinguishes a temporary upstream failure from a missing character and permits a retry", async () => {
+  const query = () => syncAndGetCharacterProfile("asia", "AbsentExample", {allowLive:true});
+  vi.mocked(fetchLiveCharacterSnapshot).mockRejectedValueOnce(new Error("HTTP 429")).mockResolvedValueOnce(null);
+  await expect(query()).rejects.toThrow("공식 서버");
+  await expect(query()).resolves.toBeNull();
+});

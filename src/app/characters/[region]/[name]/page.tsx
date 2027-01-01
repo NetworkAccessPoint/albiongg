@@ -1,3 +1,5 @@
+import { CombatTrend } from "@/components/combat-trend";
+import { Bookmark } from "@/components/bookmarks";
 import { BattleLog } from "@/components/battle-log";
 import { CharacterAiReport } from "@/components/character-ai-report";
 import { guild, player } from "@/lib/albion/battles";
@@ -17,7 +19,7 @@ import {
   Users,
 } from "lucide-react";
 import type { AiCharacterReport } from "@/app/api/characters/ai-analyze/route";
-import { syncAndGetCharacterProfile } from "@/lib/albion/character-service";
+import { syncAndGetCharacterProfile, ProfileUnavailable, profileFailure } from "@/lib/albion/character-service";
 import type { AlbionRegion } from "@/lib/albion/types";
 import { getDbCache } from "@/lib/db-cache";
 
@@ -77,7 +79,14 @@ export default async function CharacterProfilePage({
     region as AlbionRegion,
     decodedName,
     { allowLive },
-  );
+  ).catch(profileFailure);
+  if (profile instanceof ProfileUnavailable) {
+    return <section role="alert" className="panel-surface space-y-3 p-5">
+      <h1 className="font-bold">캐릭터 조회 지연</h1>
+      <p>{profile.message}</p>
+      <a className="inline-block py-2 text-amberforge-300 underline" href={"/characters/" + region + "/" + encodeURIComponent(name)}>다시 조회</a>
+    </section>;
+  }
   if (!profile) {
     notFound();
   }
@@ -115,6 +124,7 @@ export default async function CharacterProfilePage({
               <span className="badge-slate">
                 {REGION_LABEL[character.region] ?? character.region}
               </span>
+              <Bookmark region={character.region} name={character.name} profile={character.isFixture} />
               <span className={freshness.className}>{freshness.label}</span>
               <span className="badge-amber">
                 최근 {analysis.windowDays}일 기준 · 분석 신뢰도{" "}
@@ -244,7 +254,13 @@ export default async function CharacterProfilePage({
       <div id="analysis" className="scroll-mt-20">
         {snapshot.trend && <section className="panel-surface mb-4 space-y-3 p-4">
           <h2 className="font-bold text-amberforge-200">전적 비교 · 7일과 30일</h2>
-          <p className="text-xs text-slate-400">조회된 공개 표본 기준입니다. 30일에는 최근 7일이 포함되며, 무기 정보가 없는 교전은 전체에만 집계합니다.</p>
+          <CombatTrend daily={snapshot.trend.daily} fetchedAt={snapshot.fetchedAt} />
+          {snapshot.missingFields.some(field => field.endsWith("기록 조회 실패")) && (
+            <p className="text-xs text-amberforge-300" role="alert">
+              {snapshot.missingFields.filter(field => field.endsWith("기록 조회 실패")).join(" · ")} · 해당 수치는 일부 또는 전부 누락되었습니다.
+            </p>
+          )}
+          <p className="text-xs text-slate-400">최근 킬·데스 각 최대 51건과 월간 주요 교전의 공개 표본입니다. 빈 구간은 조회된 기록이 없다는 뜻입니다. 30일에는 최근 7일이 포함되며, 무기 미상 기록은 전체에만 집계합니다.</p>
           <table className="w-full table-fixed text-right text-xs tabular-nums sm:text-sm">
             <thead><tr className="text-slate-400"><th className="w-2/5 text-left">무기</th><th>7일 킬 / 데스</th><th>30일 킬 / 데스</th></tr></thead>
             <tbody>{[{ name: "전체", ...snapshot.trend }, ...snapshot.trend.weapons].map((w,i) =>

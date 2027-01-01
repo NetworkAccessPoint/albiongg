@@ -95,6 +95,17 @@ export async function searchCharacters(
   return provider.searchCharacters(query, region);
 }
 
+export class ProfileUnavailable extends Error {
+  constructor() {
+    super("공식 서버에서 캐릭터 정보를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.");
+  }
+}
+
+export function profileFailure(error: unknown) {
+  if (error instanceof ProfileUnavailable) return error;
+  throw error;
+}
+
 const pendingProfiles = new Map<string, Promise<CharacterProfileBundle | null>>();
 
 export function syncAndGetCharacterProfile(
@@ -118,9 +129,9 @@ async function loadProfile(
   const provider = getAlbionDataProvider();
   let snapshot = await provider.getCharacterSnapshot(region, nameOrId);
   if (!snapshot && options?.allowLive) {
-    snapshot = await fetchLiveCharacterSnapshot(region, nameOrId).catch(
-      () => null,
-    );
+    snapshot = await fetchLiveCharacterSnapshot(region, nameOrId).catch(() => {
+      throw new ProfileUnavailable();
+    });
   }
   if (!snapshot) return null;
 

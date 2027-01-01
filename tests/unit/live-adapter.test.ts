@@ -86,6 +86,13 @@ describe("Live Gameinfo Adapter & Search Candidates", () => {
     ], new Date("2026-03-18T12:00:00Z"));
     expect(compared.trend?.week).toMatchObject({ kills: 1, deaths: 1 });
     expect(compared.trend?.month.kills).toBe(2);
+    const daily = compared.trend!.daily;
+    expect(daily).toHaveLength(30);
+    expect(daily[29]).toEqual({ kills: 1, deaths: 0 });
+    expect(daily[28]).toEqual({ kills: 0, deaths: 1 });
+    expect(daily[22]).toEqual({ kills: 1, deaths: 0 });
+    expect(daily.slice(-7).reduce((n, d) => n + d.kills, 0)).toBe(compared.trend?.week.kills);
+    expect(big.trend?.daily.reduce((n, d) => n + d.kills, 0)).toBe(1);
     expect(compared.trend?.weapons.find(w => w.name === "배틀액스")).toMatchObject({
       week: { kills: 1 }, month: { kills: 2 },
     });

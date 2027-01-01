@@ -60,6 +60,7 @@ export function buildLiveSnapshotFromGameinfo(
     },
   );
 
+  const daily = Array.from({ length: 30 }, () => ({ kills: 0, deaths: 0 }));
   const week = { kills: 0, deaths: 0 };
   let soloKills = 0;
   let smallScaleKills = 0;
@@ -94,7 +95,9 @@ export function buildLiveSnapshotFromGameinfo(
     const isKill = e.Killer.Id === person.Id;
     const isDeath = e.Victim.Id === person.Id;
 
-    const recent = fetchedAt.getTime() - Date.parse(e.TimeStamp) < 7 * 86400000;
+    const daysAgo = Math.floor((fetchedAt.getTime() - Date.parse(e.TimeStamp)) / 86400000);
+    daily[29 - daysAgo][isKill ? "kills" : "deaths"]++;
+    const recent = daysAgo < 7;
     if (recent) week[isKill ? "kills" : "deaths"]++;
     if (isKill) {
       const partySize = Math.max(
@@ -271,6 +274,7 @@ export function buildLiveSnapshotFromGameinfo(
       activeDays14d: Math.min(30, activeDayKeys.size),
     },
     trend: {
+      daily,
       week,
       month: { kills: soloKills + smallScaleKills + zvzKills, deaths: deathsCount },
       weapons: [...weaponMap.values()].sort((a,b) => b.usageCount - a.usageCount)

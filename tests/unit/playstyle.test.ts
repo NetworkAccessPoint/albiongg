@@ -5,11 +5,12 @@ import { FICTIONAL_CHARACTER_FIXTURES } from "@/lib/albion/providers/fixture-dat
 import { getDbCache, setDbCache } from "@/lib/db-cache";
 
 vi.mock("@/lib/db-cache", () => ({ getDbCache: vi.fn(async () => null), setDbCache: vi.fn() }));
-vi.mock("@/lib/albion/character-service", () => ({
-  syncAndGetCharacterProfile: async () => {
+vi.mock("@/lib/albion/character-service", async importOriginal => ({
+  ...await importOriginal<typeof import("@/lib/albion/character-service")>(),
+  syncAndGetCharacterProfile: vi.fn(async () => {
     const snapshot = { ...FICTIONAL_CHARACTER_FIXTURES[0], isFixture: false, freshnessState: "fresh" as const };
     return { snapshot, analysis: analyzeCharacterSnapshot(snapshot) };
-  },
+  }),
 }));
 
 afterEach(() => {
@@ -55,5 +56,13 @@ it("labels a local summary and does not cache it as AI", async () => {
   vi.stubEnv("AI_COACH_PROVIDER", "fake");
   const { data } = await (await analyze()).json();
   expect(data.model).toBe("summary");
+  expect(setDbCache).not.toHaveBeenCalled();
+});
+
+
+it("returns 503 when the official server is unavailable", async () => {
+  const { syncAndGetCharacterProfile, ProfileUnavailable } = await import("@/lib/albion/character-service");
+  vi.mocked(syncAndGetCharacterProfile).mockRejectedValueOnce(new ProfileUnavailable());
+  expect((await analyze()).status).toBe(503);
   expect(setDbCache).not.toHaveBeenCalled();
 });

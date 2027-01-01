@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { syncAndGetCharacterProfile } from "@/lib/albion/character-service";
+import { syncAndGetCharacterProfile, ProfileUnavailable, profileFailure } from "@/lib/albion/character-service";
 import type { AlbionRegion } from "@/lib/albion/types";
 import { checkCoachRateLimit } from "@/lib/coach/rate-limit";
 import { getDbCache, setDbCache } from "@/lib/db-cache";
@@ -111,7 +111,10 @@ export async function POST(request: Request) {
     region as AlbionRegion,
     name,
     { allowLive: true },
-  );
+  ).catch(profileFailure);
+  if (profile instanceof ProfileUnavailable) {
+    return NextResponse.json({ ok: false, error: { message: profile.message } }, { status: 503 });
+  }
   if (!profile) {
     return NextResponse.json(
       { ok: false, error: { message: "캐릭터 데이터를 찾을 수 없습니다." } },
