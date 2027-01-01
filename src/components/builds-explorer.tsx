@@ -1,5 +1,7 @@
 "use client";
 
+import { buildLine } from "@/lib/albion/updates";
+import { BuildUpdateLinks } from "./build-update-links";
 import { usePageReturn } from "./use-page-return";
 
 import { itemSearchText } from "@/lib/albion/item-search";
@@ -125,6 +127,8 @@ function BuildCard({ build }: { build: CuratedBuild }) {
           {build.tierGuide}
         </p>
 
+        <BuildUpdateLinks line={buildLine(build)} />
+
         {/* Gear Grid */}
         <div>
           <div className="mb-2 flex items-center justify-between gap-2">
@@ -224,20 +228,23 @@ function BuildCard({ build }: { build: CuratedBuild }) {
 }
 
 export function BuildsExplorer({
-  initialMeta,
+  initialMeta, guideLine,
 }: {
+  guideLine: string;
   initialMeta: MetaBuildsPayload | null;
 }) {
-  const [view, setView] = useState<"meta" | "guides">("meta");
+  const [view, setView] = useState<"meta" | "guides">(guideLine ? "guides" : "meta");
   const [content, setContent] = useState<"all" | BuildContentCategory>("all");
   const [role, setRole] = useState<"all" | BuildRole>("all");
+  const [line, setLine] = useState(guideLine);
   const [query, setQuery] = useState("");
 
-  usePageReturn("agg:guides", { view, content, role, query }, saved => {
+  usePageReturn("agg:guides", { view, content, role, query, line }, saved => {
     setView(saved.view);
     setContent(saved.content);
     setRole(saved.role);
     setQuery(saved.query);
+    setLine(saved.line ?? guideLine);
   });
   const counts = useMemo(() => {
     const map: Record<string, number> = { all: CURATED_BUILDS.length };
@@ -253,6 +260,7 @@ export function BuildsExplorer({
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     return CURATED_BUILDS.filter((b) => {
+      if (line && buildLine(b) !== line) return false;
       if (content !== "all" && b.content !== content) return false;
       if (role !== "all" && b.role !== role) return false;
       if (!q) return true;
@@ -268,7 +276,7 @@ export function BuildsExplorer({
         .toLowerCase();
       return haystack.includes(q);
     });
-  }, [content, role, query]);
+  }, [content, role, query, line]);
 
   return (
     <div className="space-y-4">
@@ -372,12 +380,13 @@ export function BuildsExplorer({
           <section className="space-y-3">
             <div className="flex items-center gap-2 text-sm font-bold text-slate-200">
               <Swords className="h-4 w-4 text-amberforge-400" />
-              <span role="status">가이드 빌드 {filtered.length}개</span>
-              {(query || content !== "all" || role !== "all") && (
+              <span role="status">{line && line + " 계열 "}가이드 빌드 {filtered.length}개</span>
+              {(line || query || content !== "all" || role !== "all") && (
                 <button
                   className="ml-auto py-2 text-xs text-amberforge-300"
                   onClick={() => {
                     setQuery("");
+                    setLine("");
                     setRole("all");
                     setContent("all");
                   }}

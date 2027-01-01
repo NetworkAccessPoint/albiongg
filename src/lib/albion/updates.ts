@@ -1,3 +1,6 @@
+import type { CuratedBuild } from "./build-catalog";
+import { inferWeaponLine } from "./weapon-line";
+
 const news="https://albiononline.com/news/";
 const notes="https://forum.albiononline.com/index.php/Thread/";
 export const updates=[
@@ -16,16 +19,16 @@ export const updates=[
   {date:"2026-10-12",kind:"패치",title:"Dragonfire 3 · 소형 포탈과 모바일 조준",
    text:"옐로존 소형 포탈의 출현 빈도가 높아졌습니다. 잠금 시간은 5분, 입장 가능 시간은 10분으로 조정됐습니다. 모바일에는 전투 대상 선택 옵션이 추가됐습니다.",
    source:news+"dragonfire-patch-3",href:"/world",label:"지역 찾기"},
-  {date:"2026-06-29",kind:"밸런스",title:"활 · Speed Shot · Radiant Wilds 3",
+  {date:"2026-06-29",kind:"밸런스",line:"활",title:"활 · Speed Shot · Radiant Wilds 3",
    text:"사거리 13m → 15m. 첫 타격 피해가 낮아진 대신 4초 안에 한 번 더 사용할 수 있습니다. 재사용 시 대기시간은 15초입니다.",
    source:notes+"223405-29-June-2026-Combat-Balance-Changes-Radiant-Wilds-Patch-3/",href:"/items?id=T4_2H_BOW",label:"활 도감"},
-  {date:"2026-05-26",kind:"밸런스",title:"그레이트 아케인 스태프 · Time Freeze",
+  {date:"2026-05-26",kind:"밸런스",line:"비전 지팡이",title:"그레이트 아케인 스태프 · Time Freeze",
    text:"몬스터 기절 시간 3.5초 → 2.5초. 아케인 계열 공통 스킬 Magic Shock의 시전 후 제자리 대기 시간은 0.2초에서 0초로 줄었습니다.",
    source:notes+"222805-26-May-2026-Combat-Balance-Changes-Radiant-Wilds-Patch-2/",href:"/items?id=T4_2H_ARCANESTAFF",label:"스태프 도감"},
-  {date:"2026-05-04",kind:"밸런스",title:"도끼 · Adrenaline Boost와 Rending Strike",
+  {date:"2026-05-04",kind:"밸런스",line:"도끼",title:"도끼 · Adrenaline Boost와 Rending Strike",
    text:"Adrenaline Boost의 최대 지속 시간은 7초 → 9초로 늘었습니다. Rending Strike 사용 후 제자리 대기 시간이 사라졌습니다.",
    source:notes+"222332-4-May-2026-Combat-Balance-Changes-Radiant-Wilds-Patch-1/",href:"/items?id=T4_MAIN_AXE",label:"도끼 도감"},
-  {date:"2026-02-23",kind:"밸런스",title:"활 · Speed Shot · Realm Divided II",
+  {date:"2026-02-23",kind:"밸런스",line:"활",title:"활 · Speed Shot · Realm Divided II",
    text:"재사용 대기시간 15초 → 10초. 이동 속도 증가는 5초간 20%에서 2초간 30%로 조정됐습니다. 6월 후속 변경도 함께 확인하세요.",
    source:notes+"220738-23-February-2026-Combat-Balance-Changes-Realm-Divided-Part-II/",href:"/updates?kind=밸런스&q=활",label:"활 변경 이력"},
   {date:"2026-12-31",kind:"공략",title:"사망 후 재구매 예산 잡기",
@@ -38,3 +41,12 @@ export const updates=[
    text:"출발지 판매 주문과 도착지 구매 주문의 잔량을 게임 안에서 확인하세요. 실제 판매 세율과 왕복 운송비를 넣고, 도시별 거래 이력의 날짜와 가격 편차도 함께 확인하세요.",
    source:"",href:"/market?item=T4_MAIN_SWORD",label:"무역 계산기"}
 ];
+
+export function buildLine(build: CuratedBuild) {
+  const code = build.gear.find(item => item.slot === "주무기")?.itemCode ?? "";
+  return inferWeaponLine(code.replace(/^T\d+_/, ""));
+}
+
+export function balanceUpdates(line: string) {
+  return updates.filter(note => note.line === line);
+}

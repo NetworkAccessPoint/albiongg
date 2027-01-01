@@ -1,6 +1,7 @@
 "use client";
 
 import { MetaGearStats } from "./meta-gear-stats";
+import { BuildUpdateLinks } from "./build-update-links";
 import { usePageReturn } from "./use-page-return";
 
 import Image from "next/image";
@@ -371,6 +372,7 @@ function MetaRow({
               </Link>
             </div>
           </div>
+          <BuildUpdateLinks line={item.weaponLine} />
           <div className="grid gap-3 sm:grid-cols-2">
             <MatchupList
               title="유리한 상성 (킬 비율 55%+)"

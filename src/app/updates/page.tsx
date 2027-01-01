@@ -26,6 +26,7 @@ export default async function Updates({searchParams}:{searchParams:Promise<{q?:s
       <h2 className="text-lg font-bold">{r.title}</h2><p className="grow whitespace-pre-line break-words text-sm leading-6 text-slate-300">{r.text.length>290?r.text.slice(0,290)+"…":r.text}</p>
       <footer className="flex flex-wrap justify-between gap-2 border-t border-obsidian-800 pt-2 text-sm">
         <Link prefetch={false} href={r.href} className="py-2 text-amberforge-300">{r.label}</Link>
+        {"line" in r && typeof r.line === "string" && <Link prefetch={false} className="py-2 text-amberforge-300" href={"/builds?line="+encodeURIComponent(r.line)}>{r.line} 계열 가이드 빌드 →</Link>}
         {r.source&&<a className="py-2 underline" href={r.source} target="_blank" rel="noreferrer">공식 원문</a>}
       </footer>
     </article>)}</div>
