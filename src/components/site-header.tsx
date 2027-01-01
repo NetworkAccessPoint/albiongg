@@ -82,7 +82,7 @@ export function SiteHeader() {
           {primary.map(([href, label, Icon]) => (
             <Link
               key={href}
-              href={href}
+              prefetch={false} href={href}
               aria-current={active === href ? "page" : undefined}
             >
               <Icon size={16} />
@@ -150,7 +150,7 @@ export function SiteHeader() {
                   {links.map(([href, label, Icon]) => (
                     <Link
                       key={href}
-                      href={href}
+                      prefetch={false} href={href}
                       aria-current={active === href ? "page" : undefined}
                       className="flex min-h-12 items-center gap-2 rounded-md bg-white/5 px-2 text-sm hover:bg-white/10 aria-[current=page]:bg-amberforge-400/15 aria-[current=page]:text-amberforge-300 sm:px-4"
                     >

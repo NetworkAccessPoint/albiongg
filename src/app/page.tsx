@@ -1,3 +1,4 @@
+import { unstable_cache } from "next/cache";
 import Link from "next/link";
 import { latestNews } from "@/lib/albion/news-board";
 import { updates } from "@/lib/albion/updates";
@@ -13,13 +14,32 @@ import { getLiveMetaBuilds } from "@/lib/albion/meta-builds";
 
 export const dynamic = "force-dynamic";
 
+export const metadata = { alternates: { canonical: "/" } };
+
+async function LatestHeadline() {
+  const latest = await latestNews().catch(() => null);
+  const headline = latest ?? updates[0];
+  return (
+      <Link href={latest?.href ?? "/updates"} className="panel-surface mt-4 flex flex-wrap items-center gap-3 p-4 text-sm hover:border-amberforge-400">
+        <strong className="text-amberforge-300">패치·공략 센터</strong>
+        <span className="text-slate-400">{headline.date}</span><span>{headline.title} →</span>
+      </Link>
+  );
+}
+
+// Keep only the three public cards per server, never an individual search.
+const homeMeta = unstable_cache(async (region: ServerKey) => {
+  const data = await getLiveMetaBuilds(region, "all", "weapon", "all");
+  return data.items.slice(0, 3);
+}, ["home-meta-v1"], { revalidate: 60 });
+
 async function LiveDashboard({region}:{region:ServerKey}) {
   const [battles, meta] = await Promise.all([
     getRecentTopBattles(region, 8, { sort: "recent", minPlayers: 50 }).catch(() => null),
-    getLiveMetaBuilds(region, "all", "weapon", "all").catch(() => null),
+    homeMeta(region).catch(() => []),
   ]);
 
-  return <HomeLiveDashboard region={region} battles={battles} topMeta={meta?.items ?? []} />;
+  return <HomeLiveDashboard region={region} battles={battles} topMeta={meta} />;
 }
 
 export default async function LandingPage({ searchParams }: {
@@ -27,16 +47,14 @@ export default async function LandingPage({ searchParams }: {
 }) {
   const selected = (await searchParams).region ?? (await cookies()).get("agg-region")?.value;
   const region = selected === "europe" || selected === "americas" ? selected : "asia";
-  const [fixtures,latest]=await Promise.all([searchCharacters(""),latestNews().catch(()=>null)]);
-  const headline=latest??updates[0];
+  const fixtures = await searchCharacters("");
   return (
     <>
       <CharacterSearchPanel region={region} initialFixtures={fixtures} />
       <TodayBonuses initialRegion={region} />
-      <Link href="/updates" className="panel-surface mt-4 flex flex-wrap items-center gap-3 p-4 text-sm hover:border-amberforge-400">
-        <strong className="text-amberforge-300">패치·공략 센터</strong>
-        <span className="text-slate-400">{headline.date}</span><span>{headline.title} →</span>
-      </Link>
+      <Suspense fallback={<Link href="/updates" className="mt-4 block p-4 text-sm">패치·공략 센터 →</Link>}>
+        <LatestHeadline />
+      </Suspense>
       <Suspense key={region}
         fallback={
           <p role="status" className="mt-8 text-sm text-slate-400">

@@ -1,13 +1,32 @@
+import { cache } from "react";
 import Link from "next/link";
 import {notFound} from "next/navigation";
 import {prisma} from "@/lib/db";
 import {original} from "@/lib/albion/official-news";
 
-export default async function Article({params}:{params:Promise<{id:string}>}){
-  const {id}=await params;
-  if(!/^\d{1,22}$/.test(id))notFound();
-  const post=await prisma.officialPost.findUnique({where:{id}});
-  if(!post)notFound();
+type Props = { params: Promise<{ id: string }> };
+
+const getArticle = cache(async (id: string) => {
+  if (!/^\d{1,22}$/.test(id)) notFound();
+  const post = await prisma.officialPost.findUnique({ where: { id } });
+  if (!post) notFound();
+  return post;
+});
+
+export async function generateMetadata({ params }: Props) {
+  const post = await getArticle((await params).id);
+  const title = post.title + " · AlbionGG";
+  const description = post.summary.slice(0, 155);
+  const url = "/updates/" + post.id;
+  return {
+    title, description, alternates: { canonical: url },
+    openGraph: { type: "article", url, title, description, publishedTime: post.publishedAt.toISOString() },
+  };
+}
+
+export default async function Article({ params }: Props) {
+  const { id } = await params;
+  const post = await getArticle(id);
   return <article className="mx-auto max-w-3xl space-y-5 break-words">
     <Link href="/updates" className="text-sm text-amberforge-300">← 패치·공략 센터</Link>
     <header className="space-y-3">

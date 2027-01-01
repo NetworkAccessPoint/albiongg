@@ -23,6 +23,8 @@ import {
 } from "@/lib/albion/gameinfo";
 import type { AlbionRegion } from "@/lib/albion/types";
 
+export const metadata = { title: "캐릭터 전적 검색 · AlbionGG", robots: { index: false } };
+
 const params = z.object({
   q: z.string().trim().min(1).max(64),
   region: z.enum(["all", "asia", "europe", "americas"]).default("all"),

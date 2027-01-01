@@ -17,6 +17,7 @@ const mobileBanner = getImageProps({
 }).props.src;
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://albiongg.uk"),
   title: "AlbionGG — 알비온 온라인 전적 · 캐릭터 분석 · 빌드",
   description:
     "공개 전적 기반 AI 플레이 성향 분석, 길드 전투, 빌드, 경제 계산기와 월드맵",
