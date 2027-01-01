@@ -167,30 +167,27 @@ async function readBattles(
 async function guildPeriodStats(region: AlbionRegion, guild: string,
   where: ReturnType<typeof battleWhere> & { collectedAt: { lte: Date } }) {
   const key = guildKey(guild);
-  const [eligible, rows, contacts] = await Promise.all([
+  const [eligible, rows, events] = await Promise.all([
     prisma.battleSummary.count({ where: { ...where, guildKeys: undefined } }),
     prisma.battleSummary.findMany({ where, select: { guildKeys: true, topGuilds: true } }),
-    prisma.$queryRaw<{ name: string; fights: number }[]>`
+    prisma.$queryRaw<DuelEvent[]>`
       WITH reports AS MATERIALIZED (
-        SELECT b."battleId", c.payload->'events' AS events, c.payload->'summary'->'players' AS players
+        SELECT b."battleId", b."startTime",
+          greatest(b."totalKills", (c.payload#>>'{summary,totalKills}')::int) AS expected,
+          c.payload->'events' AS events, c.payload->'summary'->'players' AS players
         FROM "BattleSummary" b JOIN "ApiCache" c
           ON c.key = 'battle:' || b.region || ':' || b."battleId"::text || ':v3'
         WHERE b.region = ${region} AND b."guildKeys" @> ARRAY[${key}]::text[]
           AND b."startTime" BETWEEN ${where.startTime.gte} AND ${where.startTime.lte}
           AND b."collectedAt" <= ${where.collectedAt.lte} AND b."playerCount" >= ${where.playerCount.gte}
-          AND c."expiresAt" > now()
-      ), sides AS MATERIALIZED (
-        SELECT r."battleId",
-          coalesce(r.players->(e#>>'{Killer,Id}')->>'guildName', e#>>'{Killer,GuildName}') k,
-          coalesce(r.players->(e#>>'{Victim,Id}')->>'guildName', e#>>'{Victim,GuildName}') v
-        FROM reports r CROSS JOIN LATERAL jsonb_array_elements(r.events) e
-      ), duels AS (
-        SELECT "battleId", CASE WHEN lower(k) = ${key} THEN v ELSE k END AS other
-        FROM sides WHERE lower(k) = ${key} OR lower(v) = ${key}
+          AND c."expiresAt" > (now() AT TIME ZONE 'UTC')
       )
-      SELECT min(other) AS name, count(DISTINCT "battleId")::int AS fights FROM duels
-      WHERE other <> '' AND lower(other) <> ${key}
-      GROUP BY lower(other) ORDER BY fights DESC, name LIMIT 5`,
+      SELECT r."battleId"::text AS battle, r.expected, e->>'EventId' AS id,
+        trim(coalesce(r.players->(e#>>'{Killer,Id}')->>'guildName', e#>>'{Killer,GuildName}')) AS killer,
+        trim(coalesce(r.players->(e#>>'{Victim,Id}')->>'guildName', e#>>'{Victim,GuildName}')) AS victim
+      FROM reports r CROSS JOIN LATERAL jsonb_array_elements(r.events) e
+      WHERE e->>'EventId' IS NOT NULL
+      ORDER BY r."startTime" DESC, r."battleId" DESC`,
   ]);
   const names = new Map<string,string>();
   const counts = new Map<string,number>();
@@ -206,5 +203,53 @@ async function guildPeriodStats(region: AlbionRegion, guild: string,
   }
   const frequent = [...counts].sort(([a,x],[b,y]) => y-x || a.localeCompare(b))
     .slice(0,5).map(([name,n]) => [names.get(name) ?? name, n] as const);
-  return { eligible, total: rows.length, covered, kills, deaths, frequent, opponents: contacts };
+  return { eligible, total: rows.length, covered, kills, deaths, frequent, ...battleRivals(key, events) };
+}
+
+type DuelEvent = {
+  battle: string; id: string; expected: number; killer: string | null; victim: string | null;
+};
+
+export function battleRivals(key: string, events: DuelEvent[]) {
+  const reports = new Map<string, Map<string, DuelEvent>>();
+  for (const event of events) {
+    const report = reports.get(event.battle) ?? new Map<string, DuelEvent>();
+    report.set(event.id, event);
+    reports.set(event.battle, report);
+  }
+
+  const rivals = new Map<string, {
+    name: string; fights: number; kills: number; deaths: number;
+    wins: number; losses: number; draws: number; battles: string[];
+  }>();
+  let complete = 0;
+  for (const [battle, report] of reports) {
+    const scores = new Map<string, number>();
+    const full = report.size === report.values().next().value?.expected;
+    for (const { killer, victim } of report.values()) {
+      if (!killer || !victim) continue;
+      const kill = guildKey(killer) === key;
+      const death = guildKey(victim) === key;
+      if (kill === death) continue;
+      const name = kill ? victim : killer;
+      const other = guildKey(name);
+      const rival = rivals.get(other) ?? {
+        name, fights: 0, kills: 0, deaths: 0, wins: 0, losses: 0, draws: 0, battles: [] as string[],
+      };
+      if (kill) rival.kills++;
+      else rival.deaths++;
+      scores.set(other, (scores.get(other) ?? 0) + (kill ? 1 : -1));
+      rivals.set(other, rival);
+    }
+    if (full) complete++;
+    for (const [other, score] of scores) {
+      const rival = rivals.get(other)!;
+      rival.fights++;
+      if (rival.battles.length < 5) rival.battles.push(battle);
+      if (full) rival[score > 0 ? "wins" : score < 0 ? "losses" : "draws"]++;
+    }
+  }
+  const opponents = [...rivals.values()].sort((a, b) => b.fights - a.fights ||
+    b.kills + b.deaths - a.kills - a.deaths || a.name.localeCompare(b.name));
+  return { detailed: reports.size, complete, opponents };
 }

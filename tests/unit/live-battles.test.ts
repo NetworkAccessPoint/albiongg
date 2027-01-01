@@ -133,11 +133,13 @@ it("pages exact guild participation outside the top four without upstream lookup
   expect(first.guildStats?.opponents).toEqual([]);
   expect(last.guildStats).toEqual(first.guildStats);
   const key = "battle:" + region + ":1:v3";
-  const e = { Killer: { GuildName: "Night Owls" }, Victim: { GuildName: "Rival" } };
+  const e = { EventId: 1, Killer: { GuildName: "Night Owls" }, Victim: { GuildName: "Rival" } };
   await prisma.apiCache.create({data: {key, category:"battle", expiresAt:new Date(Date.now()+60000),
-    payload: { events: [e, e, {Killer:{GuildName:"A"},Victim:{GuildName:"B"}}] } }});
+    payload: { summary: {totalKills: 2}, events: [e, e, {EventId: 2,Killer:{GuildName:"A"},Victim:{GuildName:"B"}}] } }});
   try {
-    expect((await getBattlePage(region, filters, 1)).guildStats?.opponents).toEqual([{name:"Rival",fights:1}]);
+    expect((await getBattlePage(region, filters, 1)).guildStats).toMatchObject({
+      detailed: 1, complete: 1, opponents: [{ name: "Rival", fights: 1, kills: 1, deaths: 0, wins: 1 }],
+    });
   } finally { await prisma.apiCache.delete({ where: {key} }); }
   expect(first.items[0].id).toBe(24);
   expect(last.items.map(b => b.id)).toEqual([20, 21, 22]);

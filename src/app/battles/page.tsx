@@ -19,9 +19,16 @@ import {
 } from "@/lib/albion/gameinfo";
 import {
   getBattlePage,
+  guildKey,
   battlePageSize,
 } from "@/lib/albion/live-battles";
 import { getDbCache, setDbCache } from "@/lib/db-cache";
+
+export const metadata = {
+  title: "길드 전투 분석 · 상대 전적 · AlbionGG",
+  description: "알비온 온라인 서버별 최근 7일 전투와 길드별 참전 기록, 상대 길드와의 교전 내역을 확인하세요.",
+  alternates: { canonical: "/battles" },
+};
 
 export const dynamic = "force-dynamic";
 
@@ -172,6 +179,10 @@ export default async function Battles({
   }
 
   const teams = observedTeams(mergedEvents, mergedSummary?.roster);
+  const rival = z.string().trim().max(64).optional().catch(undefined).parse(sp.rival);
+  const findTeam = (name: string) => teams.find(t => t.key !== "unguilded" && guildKey(t.name) === guildKey(name))?.key;
+  const left = guild && findTeam(guild);
+  const right = rival && findTeam(rival);
   const analytics = mergedSummary
     ? buildBattleAnalytics(mergedEvents, mergedSummary.roster)
     : null;
@@ -395,9 +406,30 @@ export default async function Battles({
               <p className="text-jade-300">누적 전과 {result.guildStats.covered
                 ? `${result.guildStats.kills.toLocaleString("ko-KR")}킬 / ${result.guildStats.deaths.toLocaleString("ko-KR")}데스`
                 : "확인 대기"} · 길드별 전과 확인 {result.guildStats.covered}/{result.guildStats.total}건</p>
-              <p>직접 교전 · {result.guildStats.opponents.map(g => g.name + " " + g.fights + "회").join(" · ") || "확인된 상대 없음"}</p>
+              <h3 className="border-t border-obsidian-700 pt-3 font-bold text-amberforge-200">라이벌 전적 · 직접 교전</h3>
+              <p className="text-xs text-slate-300">참여 전투 {result.guildStats.total}건 중 상세 킬 기록 {result.guildStats.detailed}건 · 전체 킬 수와 일치 {result.guildStats.complete}건</p>
+              <p className="text-xs text-slate-400">두 길드 사이의 킬과 데스만 집계합니다. 전체 킬 수와 일치하는 전투에서만 킬 차이로 우세·동률·열세를 판정합니다. 실제 전투 승패와 다를 수 있습니다.</p>
+              {result.guildStats.opponents.length === 0 && <p>확인된 상대 없음</p>}
+              {result.guildStats.opponents.length > 0 && (
+                <div className="max-h-80 divide-y divide-obsidian-800 overflow-auto">
+                  {result.guildStats.opponents.map(rival => (
+                    <details key={rival.name} className="py-2">
+                      <summary className="cursor-pointer break-words">
+                        <strong className="text-amberforge-300">{rival.name}</strong> · {rival.fights}회 · {rival.kills}킬 / {rival.deaths}데스
+                        <span className="ml-2 text-xs text-slate-300">{rival.wins}우세 · {rival.draws}동률 · {rival.losses}열세</span>
+                      </summary>
+                      <div className="flex flex-wrap items-center gap-3 pt-2 text-xs">
+                        <span>최근 맞대결</span>
+                        {rival.battles.map(id => (
+                          <Link key={id} className="py-2 text-sky-300 underline" href={filterHref({ id, rival: rival.name, page: result.page, asOf: result.asOf }) + "#duel"}>#{id}</Link>
+                        ))}
+                      </div>
+                    </details>
+                  ))}
+                </div>
+              )}
               <p>함께 등장 · {result.guildStats.frequent.map(([name,n]) => name + " " + n + "회").join(" · ") || "없음"}</p>
-              <p className="text-xs text-slate-400">직접 교전은 상세 기록이 저장된 전투에서 서로 처치한 경우만 셉니다. 함께 등장한 길드에는 아군도 포함됩니다. 이전 기록 중 길드 전과가 없는 전투는 합산에서 제외합니다.</p>
+              <p className="text-xs text-slate-400">함께 등장한 길드에는 아군도 포함됩니다. 이전 기록 중 길드 전과가 없는 전투는 합산에서 제외합니다.</p>
             </section>
           )}
           <BattleListTable
@@ -499,8 +531,10 @@ export default async function Battles({
             <h3 className="mb-4 text-base font-extrabold text-slate-100">
               길드 1:1 맞대결 · 교전 로그
             </h3>
+            {rival && (!left || !right) && <p role="status">요청한 길드 쌍을 명단에서 확인하지 못해 기본 맞대결을 표시합니다.</p>}
             <CompareGuilds
-              key={region + mergedSummary.ids.join(",")}
+              key={JSON.stringify([region, mergedSummary.ids, left, right])}
+              initialPair={left && right && left !== right ? [left, right] : undefined}
               region={region}
               teams={teams}
               feed={battleFeed(teams, mergedEvents)}
