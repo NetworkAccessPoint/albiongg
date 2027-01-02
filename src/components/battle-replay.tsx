@@ -314,7 +314,7 @@ export function BattleReplay({
   return (
     <section
       aria-label="전투 리플레이"
-      className="rounded-xl border border-obsidian-700 bg-obsidian-950/80 p-4 sm:p-5"
+      className="flex flex-col rounded-xl border border-obsidian-700 bg-obsidian-950/80 p-4 sm:p-5"
     >
       <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
         <h3 className="flex items-center gap-2 text-sm font-extrabold text-slate-100">
@@ -344,6 +344,79 @@ export function BattleReplay({
         <p className="order-2 text-base font-bold text-slate-100">
           {clock(t)} / {clock(duration)}
         </p>
+      </div>
+
+      {/* Under the score on phones, below the cells on wide screens */}
+      <div className="mt-3 lg:order-1 lg:mt-2">
+        <div className="relative">
+          <KillHistogram buckets={buckets} />
+          <span
+            aria-hidden="true"
+            className="absolute inset-y-0 w-0.5 bg-slate-50"
+            style={{ left: `${(t / duration) * 100}%` }}
+          />
+        </div>
+        <input
+          type="range"
+          min={0}
+          max={duration}
+          step={100}
+          value={t}
+          onChange={(e) => seek(Number(e.target.value))}
+          aria-label="재생 위치"
+          aria-valuetext={clock(t)}
+          className="mt-1 w-full accent-amberforge-400"
+        />
+
+        <div className="mt-3 flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={togglePlay}
+            className={`${button} inline-flex items-center gap-1.5 border-amberforge-400 bg-amberforge-500 text-obsidian-950`}
+          >
+            {playing ? (
+              <Pause className="h-4 w-4" aria-hidden="true" />
+            ) : (
+              <Play className="h-4 w-4" aria-hidden="true" />
+            )}
+            {playing ? "멈춤" : "재생"}
+          </button>
+          {SPEEDS.map((s) => (
+            <button
+              key={s}
+              type="button"
+              aria-pressed={speed === s}
+              onClick={() => setSpeed(s)}
+              className={`${button} ${speed === s ? active : idle}`}
+            >
+              {s}x
+            </button>
+          ))}
+          <button
+            type="button"
+            onClick={() => step(prevKillTime(replay, now.current))}
+            className={`${button} ${idle}`}
+          >
+            이전 킬
+          </button>
+          <button
+            type="button"
+            onClick={() => step(nextKillTime(replay, now.current))}
+            className={`${button} ${idle}`}
+          >
+            다음 킬
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              seek(busiestStart(replay));
+              setPlaying(true);
+            }}
+            className={`${button} ${idle}`}
+          >
+            최대 격전
+          </button>
+        </div>
       </div>
 
       <div className="mt-4 grid grid-cols-2 gap-4 lg:grid-cols-[minmax(0,1fr)_18rem_minmax(0,1fr)]">
@@ -411,76 +484,7 @@ export function BattleReplay({
         )}
       </div>
 
-      <div className="relative mt-2">
-        <KillHistogram buckets={buckets} />
-        <span
-          aria-hidden="true"
-          className="absolute inset-y-0 w-0.5 bg-slate-50"
-          style={{ left: `${(t / duration) * 100}%` }}
-        />
-      </div>
-      <input
-        type="range"
-        min={0}
-        max={duration}
-        step={100}
-        value={t}
-        onChange={(e) => seek(Number(e.target.value))}
-        aria-label="재생 위치"
-        aria-valuetext={clock(t)}
-        className="mt-1 w-full accent-amberforge-400"
-      />
-
-      <div className="mt-3 flex flex-wrap gap-2">
-        <button
-          type="button"
-          onClick={togglePlay}
-          className={`${button} inline-flex items-center gap-1.5 border-amberforge-400 bg-amberforge-500 text-obsidian-950`}
-        >
-          {playing ? (
-            <Pause className="h-4 w-4" aria-hidden="true" />
-          ) : (
-            <Play className="h-4 w-4" aria-hidden="true" />
-          )}
-          {playing ? "멈춤" : "재생"}
-        </button>
-        {SPEEDS.map((s) => (
-          <button
-            key={s}
-            type="button"
-            aria-pressed={speed === s}
-            onClick={() => setSpeed(s)}
-            className={`${button} ${speed === s ? active : idle}`}
-          >
-            {s}x
-          </button>
-        ))}
-        <button
-          type="button"
-          onClick={() => step(prevKillTime(replay, now.current))}
-          className={`${button} ${idle}`}
-        >
-          이전 킬
-        </button>
-        <button
-          type="button"
-          onClick={() => step(nextKillTime(replay, now.current))}
-          className={`${button} ${idle}`}
-        >
-          다음 킬
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            seek(busiestStart(replay));
-            setPlaying(true);
-          }}
-          className={`${button} ${idle}`}
-        >
-          최대 격전
-        </button>
-      </div>
-      <p className="mt-3 text-[11px] text-slate-400">
+      <p className="mt-3 text-[11px] text-slate-400 lg:order-2">
         공개 처치 기록으로 재구성했습니다. 진영은 추정이며, 기록에 없는 위치와
         부활 시점은 표시하지 않습니다.
       </p>

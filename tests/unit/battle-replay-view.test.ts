@@ -32,3 +32,9 @@ it("keeps the existing chart for merged battles", () => {
 });
 it("hides the replay when there are fewer than two kills", () =>
   expect(draw(1, { battleId: 9, totalKills: 1 })).not.toContain("전투 리플레이"));
+
+it("puts the controls before the player cells so phones show them under the score", () => {
+  const html = draw(2, { battleId: 9, totalKills: 2 });
+  expect(html.indexOf("최대 격전")).toBeGreaterThan(html.indexOf("0:00 / 0:31"));
+  expect(html.indexOf("최대 격전")).toBeLessThan(html.indexOf("data-player"));
+});
