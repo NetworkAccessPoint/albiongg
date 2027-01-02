@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 import { buildBattleAnalytics } from "@/lib/albion/battle-analytics";
 import {
   advance, buildReplayEvents, busiestStart, coverageText, highlightMs, killBuckets,
-  nextKillTime, prevKillTime, replayDuration, replayStateAt,
+  nextKillTime, prevKillTime, replayDuration, replayMarks, replayStateAt,
   type ReplayEvent, type ReplaySide,
 } from "@/lib/albion/battle-replay";
 
@@ -78,4 +78,18 @@ it("keeps highlights readable at high speed and states missing records", () => {
 it("ends on a 100ms step so the slider can reach the end and replay restarts", () => {
   expect(replayDuration([ev(0, 0, 1), ev(567042, 0, 1)])).toBe(568100);
   expect(replayDuration([])).toBe(0);
+});
+
+it("keeps marking a kill for its full time when others follow or tie", () => {
+  const e = [ev(0, 0, 1, [2]), ev(1000, 3, 4), ev(1000, 5, 6)];
+  const all = { 0: "killer", 1: "victim", 2: "assist", 3: "killer", 4: "victim", 5: "killer", 6: "victim" };
+  expect(Object.fromEntries(replayMarks(e, 1000, 2500))).toEqual(all);
+  expect(Object.fromEntries(replayMarks(e, 2500, 2500))).toEqual(all);
+  expect([...replayMarks(e, 2501, 2500).keys()].sort()).toEqual([3, 4, 5, 6]);
+});
+
+it("does not let a later kill or assist hide a death", () => {
+  const e = [ev(0, 0, 1), ev(500, 1, 2, [0]), ev(600, 3, 0)];
+  expect(Object.fromEntries(replayMarks(e, 600, 2500))).toEqual({ 0: "victim", 1: "victim", 2: "victim", 3: "killer" });
+  expect(replayMarks(e, 500, 2500).get(0)).toBe("killer");
 });

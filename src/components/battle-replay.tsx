@@ -24,7 +24,9 @@ import {
   nextKillTime,
   prevKillTime,
   replayDuration,
+  replayMarks,
   replayStateAt,
+  type ReplayMark,
   type ReplaySide,
 } from "@/lib/albion/battle-replay";
 
@@ -55,8 +57,7 @@ const SIDE_FILL: Record<ReplaySide, string> = {
   C: "fill-slate-500",
 };
 
-type Mark = "killer" | "victim" | "assist" | null;
-const MARK_RING: Record<Exclude<Mark, null>, string> = {
+const MARK_RING: Record<ReplayMark, string> = {
   killer: "ring-2 ring-amberforge-400",
   victim: "ring-2 ring-white",
   assist: "ring-2 ring-slate-400",
@@ -78,7 +79,7 @@ const PlayerCell = memo(function PlayerCell({
   index: number;
   player: BattlePlayerRow;
   down: boolean;
-  mark: Mark;
+  mark: ReplayMark | null;
   selected: boolean;
   tabStop: boolean;
 }) {
@@ -111,7 +112,7 @@ function SidePanel({
   side: ReplaySide;
   players: BattlePlayerRow[];
   down: Set<number>;
-  marks: Map<number, Mark>;
+  marks: Map<number, ReplayMark>;
   selected: number | null;
   onSelect: (index: number) => void;
   className?: string;
@@ -291,13 +292,7 @@ export function BattleReplay({
     seek(to ?? now.current);
   }
 
-  const latest = state.applied > 0 ? replay[state.applied - 1] : null;
-  const marks = new Map<number, Mark>();
-  if (latest && t - latest.t <= highlightMs(speed)) {
-    for (const i of latest.assists) marks.set(i, "assist");
-    marks.set(latest.k, "killer");
-    marks.set(latest.v, "victim");
-  }
+  const marks = replayMarks(replay, t, highlightMs(speed));
 
   const recent = replay
     .slice(Math.max(0, state.applied - 7), state.applied)

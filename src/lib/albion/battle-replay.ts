@@ -137,6 +137,30 @@ export function highlightMs(speed: number): number {
   return Math.max(2500, speed * 600);
 }
 
+export type ReplayMark = "assist" | "killer" | "victim";
+const MARK_RANK: Record<ReplayMark, number> = { assist: 0, killer: 1, victim: 2 };
+
+/** Who to outline at `t`: everyone in a kill no older than `windowMs`. */
+export function replayMarks(
+  events: ReplayEvent[],
+  t: number,
+  windowMs: number,
+): Map<number, ReplayMark> {
+  const marks = new Map<number, ReplayMark>();
+  const mark = (player: number, as: ReplayMark) => {
+    const current = marks.get(player);
+    if (!current || MARK_RANK[as] > MARK_RANK[current]) marks.set(player, as);
+  };
+  for (const e of events) {
+    if (e.t > t) break;
+    if (t - e.t > windowMs) continue;
+    for (const p of e.assists) mark(p, "assist");
+    mark(e.k, "killer");
+    mark(e.v, "victim");
+  }
+  return marks;
+}
+
 export function coverageText(received: number, total: number): string | null {
   if (received >= total) return null;
   const n = (value: number) => value.toLocaleString("ko-KR");
