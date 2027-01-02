@@ -1,3 +1,4 @@
+import {servers,type ServerKey} from "@/lib/albion/bonus-servers";
 import Image from "next/image";
 import Link from "next/link";
 import {
@@ -17,13 +18,22 @@ function formatFame(n: number): string {
   return String(n);
 }
 
+function elapsed(ms: number) {
+  const minutes = Math.floor(ms / 60000);
+  if (minutes < 1) return "방금 전";
+  if (minutes < 60) return `${minutes}분 전`;
+  return `${Math.floor(minutes / 60)}시간 전`;
+}
+
 export function HomeLiveDashboard({
-  battles,
+  region, battles,
   topMeta,
 }: {
-  battles: LiveBattleItem[];
+  region: ServerKey;
+  battles: LiveBattleItem[] | null;
   topMeta: MetaBuildStat[];
 }) {
+  const now = Date.now();
   return (
     <div className="mt-10 space-y-8">
       {/* Today's Live Meta Top 3 + Quick Tool Cards */}
@@ -31,10 +41,10 @@ export function HomeLiveDashboard({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="flex items-center gap-2 text-xl font-bold text-slate-50">
             <BarChart3 className="text-amberforge-400" size={21} />
-            아시아 서버 실시간 메타 TOP 3
+            {servers[region].label} 서버 실시간 메타 TOP 3
           </h2>
           <Link
-            href="/builds"
+            href={"/builds?region="+region}
             className="inline-flex items-center gap-1 text-xs font-semibold text-amberforge-400 hover:underline"
           >
             전체 메타 통계 · 상성표 보기 <ArrowRight size={14} />
@@ -46,7 +56,7 @@ export function HomeLiveDashboard({
             {topMeta.slice(0, 3).map((item, idx) => (
               <Link
                 key={item.id}
-                href="/builds"
+                href={"/builds?region="+region}
                 className="panel-surface flex items-center gap-3.5 p-4 transition hover:border-amberforge-400/60"
               >
                 <div className="relative shrink-0">
@@ -67,11 +77,11 @@ export function HomeLiveDashboard({
                     {item.weaponName}
                   </p>
                   <p className="text-xs text-slate-400">
-                    {item.weaponLine} · 표본 {item.matches}건
+                    {item.weaponLine} · 표본 {item.matches}건{item.matches < 10 && " · 표본 부족"}
                   </p>
                   <div className="mt-1 flex items-center gap-2 text-xs tabular-nums">
                     <span className="font-extrabold text-jade-400">
-                      승률 {item.winRate.toFixed(1)}%
+                      킬 비율 {item.winRate.toFixed(1)}%
                     </span>
                     {item.avgIp && (
                       <span className="text-slate-400">
@@ -100,7 +110,7 @@ export function HomeLiveDashboard({
                   경제 · 제작 · 인챈트 · 섬 계산기
                 </p>
                 <p className="text-xs text-slate-400">
-                  제련·제련 체인·제작·인챈트 손익 · 섬 플래너 · HO RRR · 골드 포트폴리오
+                  제련·제련 체인·제작·인챈트 손익 · 섬 플래너 · 은신처 자원 반환율 · 골드 포트폴리오
                 </p>
               </div>
             </div>
@@ -135,25 +145,27 @@ export function HomeLiveDashboard({
           <div>
             <h2 className="flex items-center gap-2 text-xl font-bold text-slate-50">
               <Swords className="text-amberforge-400" size={21} />
-              아시아 서버 최근 24시간 대형 전투
+              {servers[region].label} 서버 최근 24시간 대형 전투
             </h2>
             <p className="mt-1 text-xs text-slate-400">
-              알비온 공식 킬보드 기준 킬 명성 상위 전투 · 클릭하면 길드 조합과
+              공식 킬보드 기준 50명 이상 · 시작 시각 최신순 · 클릭하면 길드 조합과
               교전 로그를 바로 분석합니다.
             </p>
           </div>
           <Link
-            href="/battles"
+            href={"/battles?region="+region+"&range=day&sort=recent&minPlayers=50"}
             className="inline-flex items-center gap-1 text-xs font-semibold text-amberforge-400 hover:underline"
           >
             길드명·전투 ID로 조회 <ArrowRight size={14} />
           </Link>
         </div>
 
-        {battles.length === 0 ? (
+        {!battles?.length ? (
           <div className="panel-surface p-6 text-sm text-slate-400">
-            실시간 대형 전투 정보를 불러오지 못했습니다.{" "}
-            <Link href="/battles" className="text-amberforge-400 underline">
+            {battles
+              ? "조회한 최근 24시간 전투 중 50명 이상인 전투가 없습니다."
+              : "실시간 대형 전투 정보를 불러오지 못했습니다."}{" "}
+            <Link href={"/battles?region="+region+"&range=day&sort=recent&minPlayers=50"} className="text-amberforge-400 underline">
               길드 전투 분석 페이지
             </Link>
             에서 직접 조회해 보세요.
@@ -188,7 +200,7 @@ export function HomeLiveDashboard({
                       minute: "2-digit",
                       hour12: false,
                     })}{" "}
-                    KST
+                    KST · {elapsed(now - Date.parse(b.startTime))}
                   </p>
                 </div>
 

@@ -1,6 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
 import {
-  battleCacheTtl,
   battleEvents,
   findPlayer,
   guildLogo,
@@ -138,12 +137,13 @@ it("only forwards official guild images and leaves missing crests blank", async 
   expect(await guildLogo("asia", "abc")).toBe(Logo);
 });
 
-it("caches a battle for 7 days only when it is settled and fully recorded", () => {
-  const start = "2026-03-01T10:00:00Z";
-  const at = (ms: number) => Date.parse(start) + ms;
-  const WEEK = 604_800_000, SHORT = 600_000, TWO_HOURS = 7_200_000;
-  expect(battleCacheTtl(497, 497, start, at(TWO_HOURS))).toBe(WEEK);
-  expect(battleCacheTtl(350, 497, start, at(TWO_HOURS))).toBe(SHORT);
-  expect(battleCacheTtl(497, 497, start, at(TWO_HOURS - 1))).toBe(SHORT);
-  expect(battleCacheTtl(1500, 2000, start, at(TWO_HOURS))).toBe(WEEK);
+it("retries a temporary battle failure once but never retries a missing ID", async () => {
+  const { battleSummary } = await import("@/lib/albion/gameinfo");
+  const call = vi.fn().mockResolvedValueOnce(new Response(null, {status: 503}))
+    .mockResolvedValueOnce(Response.json({ id: 9, startTime: kill.TimeStamp, totalKills: 0, players: {} }))
+    .mockResolvedValueOnce(new Response(null, {status: 404}));
+  vi.stubGlobal("fetch", call);
+  expect((await battleSummary("asia", 9)).id).toBe(9);
+  await expect(battleSummary("asia", 10)).rejects.toThrow("404");
+  expect(call).toHaveBeenCalledTimes(3);
 });

@@ -1,12 +1,18 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import dynamic from "next/dynamic";
+const PortalSearch=dynamic(()=>import("./portal-search"));
+import { usePageReturn } from "./use-page-return";
+
+import { Suspense, useState, useTransition, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import { RecentSearches, rememberSearch } from "./recent-searches";
 import { Bookmarks } from "./bookmarks";
 import Link from "next/link";
 import {
   ArrowRight,
   Search,
+  LoaderCircle,
   Swords,
   Globe2,
   ChevronDown,
@@ -15,70 +21,136 @@ import {
 import type { CharacterSearchHit } from "@/lib/albion/types";
 
 interface CharacterSearchPanelProps {
+  region: string;
   initialFixtures: CharacterSearchHit[];
 }
 
-export function CharacterSearchPanel({
-  initialFixtures,
-}: CharacterSearchPanelProps) {
+export function CharacterSearchForm({
+  initialName = "",
+  initialRegion = "asia",
+  onFixtureSearch,
+}: {
+  initialName?: string;
+  initialRegion?: string;
+  onFixtureSearch?: (name: string, region: string) => boolean;
+}) {
   const router = useRouter();
-  const [query, setQuery] = useState("");
-  const [region, setRegion] = useState("asia");
-  const [results, setResults] = useState<CharacterSearchHit[]>(initialFixtures);
-  const [loading, setLoading] = useState(false);
+  const [query, setQuery] = useState(initialName);
+  const [region, setRegion] = useState(initialRegion);
+  const [previousRegion,setPreviousRegion]=useState(initialRegion);
+  if(previousRegion!==initialRegion){
+    setPreviousRegion(initialRegion);
+    setRegion(initialRegion);
+  }
   const [error, setError] = useState<string | null>(null);
-  const [hasSearched, setHasSearched] = useState(false);
+  usePageReturn("agg:search", { query, region }, saved => {
+    setQuery(saved.query);
+    setRegion(saved.region);
+  });
+  const [busy, startTransition] = useTransition();
 
-  async function handleSearch(e: FormEvent) {
+  function handleSearch(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const name = query.trim();
+    const fields=new FormData(e.currentTarget);
+    const name=String(fields.get("q")??"").trim();
+    const region=String(fields.get("region")??initialRegion);
     if (!name) {
       setError("캐릭터 이름을 입력해 주세요.");
       return;
     }
+    if (busy) return;
+    setError(null);
+    if (onFixtureSearch?.(name, region)) return;
+    rememberSearch(name, region);
+    startTransition(() =>
+      router.push("/live?" + new URLSearchParams({ q: name, region })),
+    );
+  }
+
+  return (
+    <>
+      <form
+        role="search"
+        aria-busy={busy}
+        onSubmit={handleSearch}
+        className="search-bar character-search"
+      >
+        <div className="server-select">
+          <Globe2 size={17} />
+          <ChevronDown size={14} />
+          <select
+            aria-label="리전 선택"
+            name="region" id="region-select"
+            value={region}
+            onChange={(e) => setRegion(e.target.value)}
+          >
+            <option value="all">전체 서버</option>
+            <option value="asia">아시아</option>
+            <option value="americas">아메리카</option>
+            <option value="europe">유럽</option>
+          </select>
+        </div>
+        <input
+          aria-label="정확한 캐릭터 이름"
+          name="q" id="character-search-input"
+          required
+          maxLength={64}
+          type="search"
+          enterKeyHint="search"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder={onFixtureSearch?"캐릭터·길드·아이템·몬스터·지역":"캐릭터 이름"}
+        />
+        <button
+          aria-label="캐릭터 검색"
+          type="submit"
+          disabled={busy}
+          className="btn-forge"
+        >
+          {busy ? (
+            <LoaderCircle className="animate-spin" size={19} />
+          ) : (
+            <Search size={19} />
+          )}
+          <span>{busy ? "검색 중" : "검색"}</span>
+        </button>
+      </form>
+      {onFixtureSearch && query.trim() && !busy && <Suspense fallback={null}><PortalSearch name={query.trim()} region={region}/></Suspense>}
+      {error && (
+        <p role="alert" className="text-crimson-400">
+          {error}
+        </p>
+      )}
+    </>
+  );
+}
+
+export function CharacterSearchPanel({
+  region, initialFixtures,
+}: CharacterSearchPanelProps) {
+  const [results, setResults] = useState<CharacterSearchHit[]>([]);
+
+  usePageReturn("agg:examples", { results }, saved => {
+    setResults(saved.results);
+  });
+  function searchFixture(name: string, region: string) {
     const lowered = name.toLowerCase();
-    const matchesFixture = initialFixtures.some(
+    const matches = initialFixtures.filter(
       (hit) =>
         (region === "all" || region === hit.region) &&
         [hit.name, hit.guildName].some((value) =>
           value?.toLowerCase().includes(lowered),
         ),
     );
-    if (!matchesFixture) {
-      router.push("/live?" + new URLSearchParams({ q: name, region }));
-      return;
-    }
-    setLoading(true);
-    setError(null);
-    try {
-      const params = new URLSearchParams();
-      if (query.trim()) params.set("q", query.trim());
-      if (region !== "all") params.set("region", region);
-
-      const res = await fetch(`/api/characters/search?${params.toString()}`);
-      const json = (await res.json()) as {
-        ok: boolean;
-        data?: { results: CharacterSearchHit[] };
-        error?: { message: string };
-      };
-
-      if (!res.ok || !json.ok || !json.data) {
-        setError(json.error?.message ?? "캐릭터 검색 중 오류가 발생했습니다.");
-        setResults([]);
-      } else {
-        setResults(json.data.results);
-        setHasSearched(true);
-        requestAnimationFrame(() =>
-          document
-            .getElementById("profiles")
-            ?.scrollIntoView({ block: "center" }),
-        );
-      }
-    } catch {
-      setError("검색 요청을 처리하는 중 네트워크 오류가 발생했습니다.");
-    } finally {
-      setLoading(false);
-    }
+    if (!matches.length) return false;
+    const exact = matches.find(hit => hit.name.toLowerCase() === lowered);
+    if (exact) rememberSearch(exact.name, exact.region, "profile");
+    else rememberSearch(name, region);
+    setResults(matches);
+    requestAnimationFrame(() =>
+      document.getElementById("profiles")?.scrollIntoView({ block: "center" }),
+    );
+    return true;
   }
 
   return (
@@ -92,45 +164,11 @@ export function CharacterSearchPanel({
           <p className="subtitle">
             캐릭터 전적부터 길드별 전투 조합까지 한눈에 살펴보세요.
           </p>
-          <form onSubmit={handleSearch} className="search-bar character-search">
-            <div className="server-select">
-              <Globe2 size={17} />
-              <ChevronDown size={14} />
-              <select
-                aria-label="리전 선택"
-                id="region-select"
-                value={region}
-                onChange={(e) => setRegion(e.target.value)}
-              >
-                <option value="all">전체 서버</option>
-                <option value="asia">아시아</option>
-                <option value="americas">아메리카</option>
-                <option value="europe">유럽</option>
-              </select>
-            </div>
-            <input
-              aria-label="정확한 캐릭터 이름"
-              id="character-search-input"
-              required
-              maxLength={64}
-              type="text"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="캐릭터 이름을 입력하세요"
-            />
-            <button
-              aria-label="캐릭터 검색"
-              type="submit"
-              disabled={loading}
-              className="btn-forge"
-            >
-              <Search size={19} />
-              <span>{loading ? "검색 중" : "검색"}</span>
-            </button>
-          </form>
-          <div className="mt-5 flex flex-wrap items-center gap-5">
+          <CharacterSearchForm initialRegion={region} onFixtureSearch={searchFixture} />
+          <RecentSearches />
+          <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2">
             <Link
-              href="/builds"
+              href={"/builds?region="+region}
               className="inline-flex items-center gap-2 text-sm font-semibold text-amberforge-300 hover:underline"
             >
               <ScrollText size={16} />
@@ -138,34 +176,26 @@ export function CharacterSearchPanel({
               <ArrowRight size={15} />
             </Link>
             <Link
-              href="/battles"
+              href={"/battles?region="+region}
               className="inline-flex items-center gap-2 text-sm font-semibold text-amberforge-300 hover:underline"
             >
               <Swords size={16} />
-              전투 ID로 조회
+              길드·전투 검색
               <ArrowRight size={15} />
             </Link>
           </div>
-          {error && (
-            <p role="alert" className="text-crimson-400">
-              {error}
-            </p>
-          )}
         </div>
       </section>
       <div className="mt-8">
         <Bookmarks />
       </div>
-      {hasSearched && (
+      {results.length > 0 && (
         <div className="ledger ledger-single">
           <aside id="profiles">
             <h2 className="flex items-center gap-2 text-xl font-bold">
               <ScrollText className="text-amberforge-400" size={21} />
               캐릭터 검색 결과
             </h2>
-            {!results.length && (
-              <p className="panel-surface p-6">일치하는 캐릭터가 없습니다.</p>
-            )}
             {results.map((hit) => {
               const url = `/characters/${hit.region}/${encodeURIComponent(hit.name)}`;
               return (
@@ -203,10 +233,10 @@ export function CharacterSearchPanel({
                       프로필 보기
                     </Link>
                     <Link
-                      href={url + "/coach"}
+                      href={url + "#analysis"}
                       className="inline-flex items-center gap-1 hover:underline"
                     >
-                      코칭 받기 <ArrowRight size={15} />
+                      성향 분석 <ArrowRight size={15} />
                     </Link>
                   </div>
                 </article>

@@ -1,3 +1,5 @@
+import { CombatTrend } from "@/components/combat-trend";
+import { Bookmark } from "@/components/bookmarks";
 import { BattleLog } from "@/components/battle-log";
 import { CharacterAiReport } from "@/components/character-ai-report";
 import { guild, player } from "@/lib/albion/battles";
@@ -17,7 +19,7 @@ import {
   Users,
 } from "lucide-react";
 import type { AiCharacterReport } from "@/app/api/characters/ai-analyze/route";
-import { syncAndGetCharacterProfile } from "@/lib/albion/character-service";
+import { syncAndGetCharacterProfile, ProfileUnavailable, profileFailure } from "@/lib/albion/character-service";
 import type { AlbionRegion } from "@/lib/albion/types";
 import { getDbCache } from "@/lib/db-cache";
 
@@ -38,9 +40,18 @@ const FRESHNESS_BADGE: Record<string, { label: string; className: string }> = {
   unknown: { label: "상태 미확인", className: "badge-slate" },
 };
 
+const EVIDENCE_LABEL: Record<string, string> = {
+  sig_solo_small_scale_mix: "전투 규모별 킬 비중",
+  sig_active_cadence: "활동일과 킬·데스",
+  sig_primary_weapon_preference: "가장 많이 사용한 무기",
+  sig_secondary_weapon_preference: "두 번째로 많이 사용한 무기",
+  sig_guild_context: "길드 정보",
+  sig_missing_fields: "확인할 수 없는 기록",
+};
+
 const SOURCE_LABEL: Record<string, string> = {
-  "albion-gameinfo-api": "알비온 공식 API (실시간)",
-  "fixture-albion-provider": "예시 샘플 데이터",
+  "albion-gameinfo-api": "알비온 공식 API",
+  "fixture-albion-provider": "예시 캐릭터",
 };
 
 function formatFame(value: number): string {
@@ -62,13 +73,20 @@ export default async function CharacterProfilePage({
     notFound();
   }
 
-  const decodedName = decodeURIComponent(name);
+  const decodedName = name;
   const allowLive = source !== "fixture";
   const profile = await syncAndGetCharacterProfile(
     region as AlbionRegion,
     decodedName,
     { allowLive },
-  );
+  ).catch(profileFailure);
+  if (profile instanceof ProfileUnavailable) {
+    return <section role="alert" className="panel-surface space-y-3 p-5">
+      <h1 className="font-bold">캐릭터 조회 지연</h1>
+      <p>{profile.message}</p>
+      <a className="inline-block py-2 text-amberforge-300 underline" href={"/characters/" + region + "/" + encodeURIComponent(name)}>다시 조회</a>
+    </section>;
+  }
   if (!profile) {
     notFound();
   }
@@ -76,7 +94,7 @@ export default async function CharacterProfilePage({
   const { character, snapshot, analysis, recentBuildSheets } = profile;
   const cachedAi = !character.isFixture
     ? await getDbCache<{ report: AiCharacterReport; model: string }>(
-        `ai_report:${character.region}:${character.name.toLowerCase()}`,
+        `playstyle:v1:${character.region}:${character.name.toLowerCase()}`,
       )
     : null;
   const freshness = FRESHNESS_BADGE[snapshot.freshnessState] ?? {
@@ -84,7 +102,6 @@ export default async function CharacterProfilePage({
     className: "badge-slate",
   };
 
-  const coachHref = `/characters/${character.region}/${encodeURIComponent(character.name)}/coach${character.isFixture ? "" : "?source=live"}`;
 
   return (
     <div className="space-y-6">
@@ -107,6 +124,7 @@ export default async function CharacterProfilePage({
               <span className="badge-slate">
                 {REGION_LABEL[character.region] ?? character.region}
               </span>
+              <Bookmark region={character.region} name={character.name} profile={character.isFixture} />
               <span className={freshness.className}>{freshness.label}</span>
               <span className="badge-amber">
                 최근 {analysis.windowDays}일 기준 · 분석 신뢰도{" "}
@@ -150,12 +168,12 @@ export default async function CharacterProfilePage({
           </div>
 
           <Link
-            href={coachHref}
-            data-testid="start-coaching-cta"
+            href="#analysis"
+            data-testid="open-analysis"
             className="btn-forge shrink-0 whitespace-nowrap px-5 py-3 text-sm"
           >
             <Sparkles className="h-4 w-4" />
-            <span>AI 빌드 코칭 시작</span>
+            <span>플레이 성향 분석</span>
             <ArrowRight className="h-4 w-4" />
           </Link>
         </div>
@@ -171,11 +189,13 @@ export default async function CharacterProfilePage({
         )}
       </section>
 
-      {/* Combat / Activity Summary Cards */}
+      {!character.isFixture && <p className="text-xs text-slate-400">
+        최근 30일 이내 공개 킬·데스와 월간 주요 교전을 중복 없이 집계합니다. API 조회 한도로 일부 기록이 빠질 수 있습니다.
+      </p>}
       <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <div className="panel-surface p-4">
           <p className="text-xs text-slate-400">
-            최근 {analysis.windowDays}일 PvP 킬 / 데스
+            최근 {analysis.windowDays}일 PvP 킬 / 데스 표본
           </p>
           <p className="stat-figure mt-1.5 text-2xl font-bold">
             {analysis.activitySignals.totalPvpKills}킬{" "}
@@ -197,7 +217,7 @@ export default async function CharacterProfilePage({
             {snapshot.combatSummary.zvzKills}
           </p>
           <p className="mt-1 text-xs text-slate-400">
-            평균 파티 {snapshot.combatSummary.avgPartySize ?? "미확인"}명 (
+            평균 파티 {snapshot.combatSummary.avgPartySize === null ? "미확인" : snapshot.combatSummary.avgPartySize + "명"} (
             {analysis.activitySignals.partyBandKo})
           </p>
         </div>
@@ -210,7 +230,7 @@ export default async function CharacterProfilePage({
               / {formatFame(snapshot.combatSummary.deathFame)}
             </span>
           </p>
-          <p className="mt-1 text-xs text-slate-400">공개 킬보드 집계 기준</p>
+          <p className="mt-1 text-xs text-slate-400">누적 명성 기준</p>
         </div>
 
         <div className="panel-surface p-4">
@@ -225,17 +245,34 @@ export default async function CharacterProfilePage({
             {snapshot.combatSummary.pveFame === 0 &&
             snapshot.combatSummary.gatheringFame === 0
               ? "공개 킬보드 API 미제공 항목"
-              : "전투 중심 · 채집 비중 낮음"}
+              : "누적 PvE 및 채집 기록"}
           </p>
         </div>
       </section>
 
       {character.isFixture && character.guild?.name === guild && character.name === player && <BattleLog />}
-      {!character.isFixture && (
+      <div id="analysis" className="scroll-mt-20">
+        {snapshot.trend && <section className="panel-surface mb-4 space-y-3 p-4">
+          <h2 className="font-bold text-amberforge-200">전적 비교 · 7일과 30일</h2>
+          <CombatTrend daily={snapshot.trend.daily} fetchedAt={snapshot.fetchedAt} />
+          {snapshot.missingFields.some(field => field.endsWith("기록 조회 실패")) && (
+            <p className="text-xs text-amberforge-300" role="alert">
+              {snapshot.missingFields.filter(field => field.endsWith("기록 조회 실패")).join(" · ")} · 해당 수치는 일부 또는 전부 누락되었습니다.
+            </p>
+          )}
+          <p className="text-xs text-slate-400">최근 킬·데스 각 최대 51건과 월간 주요 교전의 공개 표본입니다. 빈 구간은 조회된 기록이 없다는 뜻입니다. 30일에는 최근 7일이 포함되며, 무기 미상 기록은 전체에만 집계합니다.</p>
+          <table className="w-full table-fixed text-right text-xs tabular-nums sm:text-sm">
+            <thead><tr className="text-slate-400"><th className="w-2/5 text-left">무기</th><th>7일 킬 / 데스</th><th>30일 킬 / 데스</th></tr></thead>
+            <tbody>{[{ name: "전체", ...snapshot.trend }, ...snapshot.trend.weapons].map((w,i) =>
+              <tr key={i} className="border-t border-obsidian-800 first:text-amberforge-300">
+                <th className="break-words py-2 text-left">{w.name}</th>
+                <td>{w.week.kills} / {w.week.deaths}</td><td>{w.month.kills} / {w.month.deaths}</td>
+              </tr>)}</tbody>
+          </table>
+        </section>}
         <CharacterAiReport
           region={character.region}
           name={character.name}
-          coachHref={coachHref}
           sampledEvents={Number(
             (snapshot.rawPayload as Record<string, unknown> | undefined)
               ?.sampledEvents ?? 0,
@@ -261,10 +298,12 @@ export default async function CharacterProfilePage({
               ?.topDiedToWeapons as Array<{ weapon: string; count: number }>) ??
             []
           }
+          initialGeneratedAt={cachedAi?.updatedAt.toISOString() ?? null}
           initialReport={cachedAi?.payload.report ?? null}
           initialModel={cachedAi?.payload.model ?? null}
+          fixture={character.isFixture}
         />
-      )}
+      </div>
       {/* Deterministic Playstyle Analysis + Missing Data Warnings */}
       <section className="grid gap-6 lg:grid-cols-3">
         <div className="panel-surface space-y-4 p-5 lg:col-span-2">
@@ -273,7 +312,7 @@ export default async function CharacterProfilePage({
               플레이스타일 분석
             </h2>
             <span className="badge-slate font-mono text-[11px]">
-              {analysis.analyzerVersion}
+              공개 전적 기준
             </span>
           </div>
 
@@ -314,8 +353,7 @@ export default async function CharacterProfilePage({
             <span>데이터 부족 경고 ({analysis.missingDataWarnings.length})</span>
           </div>
           <p className="mt-1 text-xs text-slate-400">
-            공개 스냅샷에 포함되지 않은 항목을 투명하게 표시하며 분석 신뢰도에
-            반영합니다.
+            공개 기록에서 확인할 수 없는 항목은 분석 신뢰도에 반영합니다.
           </p>
           <ul className="mt-3 space-y-2.5 text-xs leading-relaxed text-slate-200">
             {analysis.missingDataWarnings.map((warning, idx) => (
@@ -419,12 +457,9 @@ export default async function CharacterProfilePage({
               className="rounded-lg border border-obsidian-700/80 bg-obsidian-950/70 p-3 text-xs"
             >
               <div className="flex flex-wrap items-center justify-between gap-1">
-                <code className="font-mono text-amberforge-400">
-                  {ref.signalId}
-                </code>
-                <code className="font-mono text-[11px] text-slate-500">
-                  {ref.fieldPath}
-                </code>
+                <strong className="text-amberforge-400">
+                  {EVIDENCE_LABEL[ref.signalId] ?? "분석 근거"}
+                </strong>
               </div>
               <p className="mt-1.5 font-medium text-slate-200">
                 {ref.observedValue}
@@ -462,7 +497,7 @@ export default async function CharacterProfilePage({
                     </span>
                   </div>
                   <p className="mt-1 text-slate-400">
-                    상태: {sheet.status} · 신뢰도 {sheet.confidence.toFixed(2)}
+                    {sheet.status === "active" ? "사용 중" : "이전 버전"} · 신뢰도 {sheet.confidence.toFixed(2)}
                   </p>
                 </div>
                 <ArrowRight className="h-4 w-4 text-slate-400" />

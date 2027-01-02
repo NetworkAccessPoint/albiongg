@@ -1,0 +1,10 @@
+[Unit]
+Description=Check official Albion Online news every 15 minutes
+
+[Timer]
+OnCalendar=*-*-* *:03,18,33,48:00
+Persistent=true
+AccuracySec=15s
+
+[Install]
+WantedBy=timers.target

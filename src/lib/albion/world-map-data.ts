@@ -1,3 +1,4 @@
+import outlandsMarkers from "./outlands-markers.json";
 import rawWorldZones from "./world-zones.json";
 
 export type ZonePvpColor = "city" | "blue" | "yellow" | "red" | "black";
@@ -89,6 +90,29 @@ const PORTAL_PAIRS: Array<[string, string]> = [
   ["4000", "4301"], // Fort Sterling <-> Fort Sterling Portal
 ];
 
+// Game world.xml positions share the terrain tile origin (512, 512) at zoom zero.
+const royalScale = 1.45;
+
+// Anchor both the terrain and the markers to Caerleon in the 512 × 580 view.
+export function royalPoint(wx: number, wy: number) {
+  return { rx: 251 + (wx - 28.21) * royalScale, ry: 256 - (wy + 288.95) * royalScale };
+}
+
+// Each level 3 tile covers 64 game units at 8 pixels per unit.
+export const royalTiles = Array.from({ length: 49 }, (_, i) => {
+  const x = 5 + i % 7, y = 9 + Math.floor(i / 7);
+  return {
+    src: `/game-assets/world/royal/${x}_${y}.webp`,
+    size: 64 * royalScale,
+    ...royalPoint(x * 64 - 512, 512 - y * 64),
+  };
+});
+
+export const outlandsScale = 0.85;
+export function outlandsPoint(wx: number, wy: number) {
+  return { ox: 270 + (wx + 25) * outlandsScale, oy: 270 + (165 - wy) * outlandsScale };
+}
+
 function buildWorldZones(): WorldZoneDetail[] {
   const list = rawWorldZones as RawWorldZone[];
 
@@ -99,31 +123,21 @@ function buildWorldZones(): WorldZoneDetail[] {
     const sub = Number(z.id.slice(2)) || 0;
 
     const pois: string[] = [];
-    if (isCity && !isRest) {
+    if (z.continent === "아웃랜드") {
+      pois.push(...((outlandsMarkers as Record<string, string[]>)[z.id] ?? []));
+    } else if (isCity && !isRest) {
       pois.push("시장", "은행", "섬 상인", "여행 설계자");
       if (isCaerleon) pois.push("암시장");
       else if (z.name.includes("Portal")) pois.push("아웃랜드 포탈");
     } else if (isRest) {
       pois.push("블랙존 거점", "은행", "밀수꾼 시장");
-    } else if (z.pvp === "black") {
-      if (z.tier >= 7 && sub % 3 === 0) pois.push("성 (Castle)");
-      if (sub % 4 === 1) pois.push("성 전초기지");
-      if (sub % 5 === 2) pois.push("밀수꾼의 아지트");
-      if (z.tier >= 6 && sub % 3 === 2) pois.push("풍부한 자원 지대");
     } else if (z.pvp === "red") {
       if (sub % 3 === 0) pois.push("세력 전초기지");
       if (sub % 4 === 1) pois.push("고정 던전");
     }
 
-    // Calibrated pixel coordinates on Royal Continent view (512 x 580 crop of 512x1024 worldmap.webp, y=444..1024)
-    // Anchored directly to Caerleon (wx=28.21, wy=-288.95) -> (px=251, py=700 -> crop y=256)
-    const rx = Math.round((251 + (z.wx - 28.21) * 1.45) * 10) / 10;
-    const ry = Math.round((256 - (z.wy + 288.95) * 1.45) * 10) / 10;
-
-    // Calibrated coordinates on Outlands full continent view (540 x 540)
-    // Official Outlands bounds: wx in [-258, 206], wy in [-60, 409]
-    const ox = Math.round((28 + ((z.wx + 260) / 470) * 484) * 10) / 10;
-    const oy = Math.round((512 - ((z.wy + 62) / 475) * 484) * 10) / 10;
+    const { rx, ry } = royalPoint(z.wx, z.wy);
+    const { ox, oy } = outlandsPoint(z.wx, z.wy);
 
     return {
       id: z.id,
@@ -170,6 +184,7 @@ export const WORLD_ZONE_BY_ID = new Map(
 export function findShortestWorldPath(
   originId: string,
   targetId: string,
+  avoidLethal = false,
 ): string[] | null {
   if (originId === targetId) return [originId];
   const visited = new Set<string>([originId]);
@@ -182,6 +197,8 @@ export function findShortestWorldPath(
     if (!z) continue;
     for (const next of z.neighbors) {
       if (visited.has(next)) continue;
+      const zone = WORLD_ZONE_BY_ID.get(next);
+      if (!zone || (avoidLethal && (zone.pvp === "red" || zone.pvp === "black"))) continue;
       visited.add(next);
       parent.set(next, cur);
       if (next === targetId) {

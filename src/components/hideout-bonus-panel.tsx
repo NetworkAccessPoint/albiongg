@@ -1,5 +1,7 @@
 "use client";
 
+import { CalculationSummary } from "./calculation-summary";
+
 import { useMemo, useState } from "react";
 import { MapPin, Search, Shield } from "lucide-react";
 
@@ -123,19 +125,21 @@ export function HideoutBonusPanel() {
 
   return (
     <div className="space-y-6">
+      <CalculationSummary label="반환율 · 일반 / 집중" value={`${hoCalc.noFocusRrr.toFixed(1)}% / ${hoCalc.focusRrr.toFixed(1)}%`} target="hideout-result" />
       {/* Black Zone HO RRR Calculator */}
       <section className="panel-surface space-y-5 p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="flex items-center gap-2 text-base font-extrabold text-slate-100">
               <Shield className="h-4 w-4 text-amberforge-400" />
-              블랙존 은신처 (HO) 제작 반환율(RRR) 계산기
+              은신처 제작 반환율
             </h2>
             <p className="mt-1 text-xs text-slate-400">
               지역 품질(Q1~Q6)과 은신처 파워 레벨(Lv.1~9)에 따른 현지 생산
               보너스와 최종 반환율(RRR)을 계산합니다.
             </p>
           </div>
+          <a className="text-sm text-amberforge-300" href="#city-bonuses">도시별 보너스 ↓</a>
           <span className="badge-amber">
             총 현지 생산 보너스 +{hoCalc.totalLocalBonus}%
           </span>
@@ -220,9 +224,9 @@ export function HideoutBonusPanel() {
             </div>
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-2 lg:col-span-5">
+          <div id="hideout-result" className="grid gap-3 sm:grid-cols-2 lg:col-span-5">
             <div className="rounded-xl border border-obsidian-700 bg-obsidian-950 p-4">
-              <p className="text-xs text-slate-400">은신처 미집중 RRR</p>
+              <p className="text-xs text-slate-400">은신처 집중 미사용 반환율</p>
               <p className="mt-1 text-3xl font-extrabold text-amberforge-300 tabular-nums">
                 {hoCalc.noFocusRrr.toFixed(1)}%
               </p>
@@ -238,7 +242,7 @@ export function HideoutBonusPanel() {
             </div>
 
             <div className="rounded-xl border border-jade-500/35 bg-jade-500/10 p-4">
-              <p className="text-xs text-slate-300">은신처 집중 RRR</p>
+              <p className="text-xs text-slate-300">은신처 집중 사용 반환율</p>
               <p className="mt-1 text-3xl font-extrabold text-jade-400 tabular-nums">
                 {hoCalc.focusRrr.toFixed(1)}%
               </p>
@@ -263,12 +267,12 @@ export function HideoutBonusPanel() {
       </section>
 
       {/* 7 Cities + Brecilien Cheatsheet */}
-      <section className="panel-surface space-y-4 p-5">
+      <section id="city-bonuses" className="panel-surface space-y-4 p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="flex items-center gap-2 text-base font-extrabold text-slate-100">
               <MapPin className="h-4 w-4 text-amberforge-400" />
-              7개 도시 · 브레실리엔 보너스 치트시트
+              도시별 생산 보너스
             </h2>
             <p className="mt-0.5 text-xs text-slate-400">
               무기·방어구·자원·작물 이름으로 검색해 보너스 도시를 바로 찾으세요.
@@ -288,7 +292,7 @@ export function HideoutBonusPanel() {
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
+          <table className="market-table w-full text-left text-xs">
             <thead>
               <tr className="border-b border-obsidian-700 text-slate-400">
                 <th className="py-2.5 pr-4">도시</th>
@@ -300,12 +304,12 @@ export function HideoutBonusPanel() {
             <tbody className="divide-y divide-obsidian-800">
               {filteredCities.map((row) => (
                 <tr key={row.city} className="hover:bg-obsidian-900/50">
-                  <td className="py-3 pr-4 font-bold text-amberforge-300 whitespace-nowrap">
+                  <td data-label="도시" className="py-3 pr-4 font-bold text-amberforge-300 whitespace-nowrap">
                     {row.city}
                   </td>
-                  <td className="py-3 pr-4 text-slate-200">{row.refine}</td>
-                  <td className="py-3 pr-4 text-slate-200">{row.craft}</td>
-                  <td className="py-3 text-slate-300">{row.farming}</td>
+                  <td data-label="제련 보너스 (+40%)" className="py-3 pr-4 text-slate-200">{row.refine}</td>
+                  <td data-label="제작 보너스 (+15%)" className="py-3 pr-4 text-slate-200">{row.craft}</td>
+                  <td data-label="농사 · 사육 보너스 (+10%)" className="py-3 text-slate-300">{row.farming}</td>
                 </tr>
               ))}
             </tbody>

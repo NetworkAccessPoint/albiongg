@@ -1,3 +1,4 @@
+import { inferWeaponLine } from "./weapon-line";
 import gearLabels from "./gear-ko.json";
 import {
   extendedHistory,
@@ -17,32 +18,8 @@ import type {
 } from "./types";
 
 const GEAR_NAMES: Record<string, string> = gearLabels;
-const MAX_PG_INT = 2_147_483_647;
-
-function clampPgInt(value: number | null | undefined): number {
-  if (typeof value !== "number" || !Number.isFinite(value)) return 0;
-  return Math.min(MAX_PG_INT, Math.max(0, Math.round(value)));
-}
-
-function inferWeaponLine(code: string): string {
-  if (/AXE|BEARPAWS|HALBERD|SCYTHE/.test(code)) return "도끼";
-  if (/SWORD|CLAYMORE|GLAIVE/.test(code)) return "검";
-  if (/DAGGER|CLAW|RAPIER/.test(code)) return "단검";
-  if (/SPEAR/.test(code)) return "창";
-  if (/BOW/.test(code)) return "활";
-  if (/CROSSBOW/.test(code)) return "석궁";
-  if (/FIRESTAFF|FIRE_RINGPAIR/.test(code)) return "화염 지팡이";
-  if (/FROSTSTAFF|ICECRYSTAL/.test(code)) return "서리 지팡이";
-  if (/CURSEDSTAFF/.test(code)) return "저주 지팡이";
-  if (/HOLY/.test(code)) return "신성 지팡이";
-  if (/NATURE/.test(code)) return "자연 지팡이";
-  if (/ARCANE|ENIGMATICORB/.test(code)) return "비전 지팡이";
-  if (/MACE/.test(code)) return "철퇴";
-  if (/HAMMER/.test(code)) return "망치";
-  if (/QUARTERSTAFF/.test(code)) return "쿼터스태프";
-  if (/KNUCKLES/.test(code)) return "전투 장갑";
-  if (/SHAPESHIFTER/.test(code)) return "변신 지팡이";
-  return "기타";
+function fame(value: number | null | undefined): number {
+  return value && Number.isSafeInteger(value) && value > 0 ? value : 0;
 }
 
 function itemLabel(code?: string | null): string | null {
@@ -74,11 +51,17 @@ export function buildLiveSnapshotFromGameinfo(
   rawEvents: KillEvent[],
   fetchedAt: Date = new Date(),
   detail: PlayerDetail | null = null,
+  missing: string[] = [],
 ): NormalizedCharacterSnapshot {
   const events = uniqueEvents(rawEvents).filter(
-    (e) => e.Killer.Id === person.Id || e.Victim.Id === person.Id,
+    (e) => {
+      const age = fetchedAt.getTime() - Date.parse(e.TimeStamp);
+      return age >= 0 && age < 30 * 86400000 && (e.Killer.Id === person.Id || e.Victim.Id === person.Id);
+    },
   );
 
+  const daily = Array.from({ length: 30 }, () => ({ kills: 0, deaths: 0 }));
+  const week = { kills: 0, deaths: 0 };
   let soloKills = 0;
   let smallScaleKills = 0;
   let zvzKills = 0;
@@ -99,22 +82,27 @@ export function buildLiveSnapshotFromGameinfo(
     heads: Map<string, number>;
     chests: Map<string, number>;
     shoes: Map<string, number>;
+    week: typeof week;
     lastSeenAt: string | null;
   }
 
   const weaponMap = new Map<string, WeaponAccumulator>();
 
   for (const e of events) {
-    const dayKey = e.TimeStamp.slice(0, 10);
+    const dayKey = new Date(Date.parse(e.TimeStamp) + 9 * 3600000).toISOString().slice(0, 10);
     if (dayKey) activeDayKeys.add(dayKey);
 
     const isKill = e.Killer.Id === person.Id;
     const isDeath = e.Victim.Id === person.Id;
 
+    const daysAgo = Math.floor((fetchedAt.getTime() - Date.parse(e.TimeStamp)) / 86400000);
+    daily[29 - daysAgo][isKill ? "kills" : "deaths"]++;
+    const recent = daysAgo < 7;
+    if (recent) week[isKill ? "kills" : "deaths"]++;
     if (isKill) {
       const partySize = Math.max(
         1,
-        e.GroupMembers?.length ?? e.Participants?.length ?? 1,
+        e.GroupMembers?.length || e.Participants?.length || 1,
       );
       partySizes.push(partySize);
       if (partySize === 1) soloKills += 1;
@@ -154,9 +142,11 @@ export function buildLiveSnapshotFromGameinfo(
       heads: new Map<string, number>(),
       chests: new Map<string, number>(),
       shoes: new Map<string, number>(),
+      week: { kills: 0, deaths: 0 },
       lastSeenAt: null,
     };
 
+    if (recent) acc.week[isKill ? "kills" : "deaths"]++;
     acc.usageCount += 1;
     if (isKill) acc.killCount += 1;
     if (isDeath) acc.deathCount += 1;
@@ -255,9 +245,9 @@ export function buildLiveSnapshotFromGameinfo(
     isFixture: false,
     fixtureNotice: null,
     source: "albion-gameinfo-api",
-    sourceVersion: "gameinfo-live-v2",
+    sourceVersion: "gameinfo-live-v3",
     fetchedAt: fetchedAt.toISOString(),
-    freshnessState: detail ? "fresh" : "partial",
+    freshnessState: detail && !missing.length ? "fresh" : "partial",
     windowDays: 30,
     guild:
       person.GuildName && person.GuildId
@@ -272,10 +262,10 @@ export function buildLiveSnapshotFromGameinfo(
           }
         : null,
     combatSummary: {
-      killFame: clampPgInt(detail?.KillFame ?? person.KillFame),
-      deathFame: clampPgInt(detail?.DeathFame ?? person.DeathFame),
-      pveFame: clampPgInt(pveTotal),
-      gatheringFame: clampPgInt(gatheringTotal),
+      killFame: fame(detail?.KillFame ?? person.KillFame),
+      deathFame: fame(detail?.DeathFame ?? person.DeathFame),
+      pveFame: fame(pveTotal),
+      gatheringFame: fame(gatheringTotal),
       soloKills,
       smallScaleKills,
       zvzKills,
@@ -283,14 +273,23 @@ export function buildLiveSnapshotFromGameinfo(
       avgPartySize,
       activeDays14d: Math.min(30, activeDayKeys.size),
     },
+    trend: {
+      daily,
+      week,
+      month: { kills: soloKills + smallScaleKills + zvzKills, deaths: deathsCount },
+      weapons: [...weaponMap.values()].sort((a,b) => b.usageCount - a.usageCount)
+        .map(w => ({ name: w.weaponName, week: w.week, month: { kills: w.killCount, deaths: w.deathCount } })),
+    },
     loadouts,
     missingFields: [
+      ...missing.map(kind => kind + " 기록 조회 실패"),
       "food_potion_history",
       "weapon_spec_levels",
       "zvz_attendance_logs",
     ],
     rawPayload: {
       sampledEvents: events.length,
+      week,
       source: "albion-gameinfo-api",
       fameRatio: detail?.FameRatio ?? null,
       lifetime: {
@@ -328,5 +327,6 @@ export async function fetchLiveCharacterSnapshot(
     hist.events,
     new Date(),
     detail,
+    hist.missing,
   );
 }

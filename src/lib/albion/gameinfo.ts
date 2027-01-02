@@ -234,23 +234,14 @@ const summary = z.object({
 export type Roster = z.infer<typeof participant>[];
 
 export async function battleSummary(region: AlbionRegion, battleId: number) {
-  const result = await request(region, "battles/" + battleId, summary);
+  const load = () => request(region, "battles/" + battleId, summary);
+  const result = await load().catch(async err => {
+    if (!(err instanceof TypeError || err?.name === "TimeoutError" || /^Gameinfo HTTP 5/.test(err?.message))) throw err;
+    await new Promise(resolve => setTimeout(resolve, 350));
+    return load();
+  });
   if (result.id !== battleId) throw new Error("Battle ID mismatch");
   return { ...result, roster: Object.values(result.players) };
-}
-
-export const MAX_BATTLE_EVENTS = 1500;
-
-/** Keep a battle for a week once it is over and complete; retry soon otherwise. */
-export function battleCacheTtl(
-  received: number,
-  totalKills: number,
-  startTime: string,
-  now = Date.now(),
-): number {
-  const settled = now - Date.parse(startTime) >= 2 * 60 * 60 * 1000;
-  const complete = received >= Math.min(MAX_BATTLE_EVENTS, totalKills);
-  return settled && complete ? 7 * 24 * 60 * 60 * 1000 : 10 * 60 * 1000;
 }
 
 export async function battleEvents(
@@ -259,12 +250,9 @@ export async function battleEvents(
   totalKills?: number,
 ) {
   const collected = new Map<number, KillEvent>();
-  const maxEvents = Math.min(
-    MAX_BATTLE_EVENTS,
-    totalKills ? Math.max(50, totalKills) : MAX_BATTLE_EVENTS,
-  );
+  const maxEvents = Math.min(1500, totalKills ? Math.max(50, totalKills) : 1500);
   const pageSize = 50;
-  const batchSize = 5;
+  const batchSize = 2;
   const deadline = Date.now() + 20_000;
 
   // Fetch pages in small parallel batches bounded by time budget and retain successful pages on partial failures.
@@ -291,17 +279,13 @@ export async function battleEvents(
 
     let stop = false;
     for (const page of pages) {
-      if (!page) {
-        stop = true;
-        break;
-      }
+      if (!page) continue;
       const before = collected.size;
       for (const item of page) {
         if (item.BattleId === battleId) collected.set(item.EventId, item);
       }
       if (
-        page.length < pageSize ||
-        before === collected.size ||
+        (totalKills === undefined && (page.length < pageSize || before === collected.size)) ||
         (totalKills !== undefined && collected.size >= totalKills)
       ) {
         stop = true;

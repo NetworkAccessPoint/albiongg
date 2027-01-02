@@ -82,13 +82,13 @@ export function battleGoal(battle: Battle) {
 
 // Explicit demo roster snapshots include players without kill participation.
 const roster: Record<string, [string, string]> = {
-  Rowan: ["카빙 소드", "근접"],
+  Rowan: ["조각용 소드", "근접"],
   Mira: ["그레이트 홀리 스태프", "힐러"],
   Oak: ["인큐버스 메이스", "탱커"],
   Elin: ["아케인 스태프", "지원"],
   Ash: ["클레이모어", "근접"],
   Fen: ["워보우", "원거리"],
-  Rune: ["그레이트 액스", "근접"],
+  Rune: ["그레이트액스", "근접"],
   Lyn: ["자연의 지팡이", "힐러"],
   Grey: ["헤비 메이스", "탱커"],
   Sol: ["브림스톤 스태프", "원거리"],

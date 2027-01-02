@@ -71,7 +71,7 @@ it("does not jump after a hidden tab and stops at the end", () => {
 
 it("keeps highlights readable at high speed and states missing records", () => {
   expect([highlightMs(1), highlightMs(4), highlightMs(10)]).toEqual([2500, 2500, 6000]);
-  expect(coverageText(350, 497)).toBe("497킬 중 350킬 기록 · 이후 기록 없음");
+  expect(coverageText(350, 497)).toBe("497킬 중 350킬 기록 · 일부 처치 누락");
   expect(coverageText(497, 497)).toBeNull();
 });
 

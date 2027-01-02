@@ -18,6 +18,7 @@ services:
     build: .
     environment:
       DATABASE_URL: postgresql://albiongg:${DB_PASSWORD:?Use deploy.sh}@db:5432/albiongg
+      VISITOR_HASH_SECRET: ${VISITOR_HASH_SECRET:-}
       AI_COACH_PROVIDER: ${AI_COACH_PROVIDER:-fake}
       DEEPSEEK_API_BASE_URL: ${DEEPSEEK_API_BASE_URL:-}
       DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
@@ -33,7 +34,7 @@ services:
       - "127.0.0.1:3108:3000"
     restart: unless-stopped
     healthcheck:
-      test: ["CMD","node","-e","fetch('http://127.0.0.1:3000/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      test: ["CMD","node","-e","fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
       interval: 15s
       timeout: 8s
       retries: 8

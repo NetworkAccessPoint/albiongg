@@ -40,7 +40,7 @@ sh deploy.sh https
 docker compose --env-file .env.production.local -f compose.prod.yml --profile https ps
 ```
 
-## AI 빌드 코치 실제 API 연결
+## 캐릭터 플레이 성향 분석 API 연결
 
 기본값은 외부 API 키 없이 동작하는 `AI_COACH_PROVIDER=fake` 모드입니다. 실제 LLM(OpenGateway, DeepSeek 등 OpenAI 호환 `/chat/completions` API)을 연결하려면 서버의 `.env.production.local`에 아래 항목을 추가한 뒤 `sh deploy.sh local`(또는 `https`)을 다시 실행합니다. API 키는 절대 Git에 커밋하거나 클라이언트에 노출하지 마세요.
 
@@ -52,6 +52,78 @@ DEEPSEEK_MODEL=openai/gpt-5-mini
 ```
 
 - OpenGateway를 사용할 때는 `DEEPSEEK_MODEL`에 `openai/gpt-5-mini`, `deepseek/deepseek-chat` 같은 제작사 접두사 포함 모델 ID를 지정하세요.
-- 로그인과 사용자별 저장 데이터 격리가 아직 없으므로 민감한 개인정보를 코치 입력에 넣지 마세요.
+- 분석 요청은 공개 전적의 요약 통계와 누락 항목만 외부 모델에 전달합니다. 모델 연결 실패 시 공개 기록 요약을 제공합니다.
 
 
+
+## Rolling battle summaries
+
+Apply migrations before switching to the new app. Run the following inside the
+app image with its production database connection. Use a one-off Compose run
+for initial seeding before switching the web container.
+
+- `node_modules/.bin/tsx scripts/collect-battles.ts` refreshes the latest page in each region first.
+- Install both files from `ops/` in `/etc/systemd/system/` after adjusting the
+  service account and working directory for the host. Reload systemd and
+  enable `albiongg-battles.timer` with `--now`. Check the journal for
+  `albiongg-battles.service`. The timer runs every five minutes.
+- Every five minutes, rotate the starting region and space requests at least
+  20 seconds apart. Stop issuing requests after 190 seconds per run. Each
+  50-row page and its recovery cursor are committed together. Recovery pages
+  overlap by five rows and continue until reaching the previous feed. The
+  battle-check timestamp indicates the last successful first page only.
+- On HTTP 429 all regions share the longer of Retry-After and a 60–300 second
+  exponential delay. A successful page resets the consecutive failure count.
+  The database keeps this deadline across restarts. During
+  the following hour, space requests 40 seconds apart, skip optional history
+  scans and reduce meta refreshes
+  to one page. Interrupted recent ranges still have priority after cooldown.
+- Check pending offsets without reading individual battle data using
+  `SELECT key, payload->>'next' FROM "ApiCache" WHERE category='battle-recovery';`
+  A zero means there is no outstanding recent range. Rotating history scans
+  recheck older gaps within the 10,000-record API ceiling. Stored summaries
+  expire after seven days. A gap alone does not prove missing battles.
+
+### Visitor estimates
+
+Set VISITOR_HASH_SECRET to a random 32-byte hex string in .env.production.local.
+Keep the origin private behind Cloudflare Tunnel so CF-Connecting-IP is trustworthy.
+Without the secret or Cloudflare address, activity recording is disabled.
+The counter merges activity by IP or signed cookie for one Korean calendar day.
+A trusted interaction or 15 uninterrupted seconds in a visible browser tab
+qualifies a visit. Idle tabs do not keep refreshing their activity timestamps.
+The five-minute service check atomically replaces expired daily HMAC rows
+with an anonymous total (ApiCache category visitors:daily, payload.total).
+Totals expire 30 days after the KST day ends. Days without records are absent.
+Do not sum different dates to estimate rolling unique visitors.
+
+## 상태 점검과 복구
+
+- 앱 상태 검사는 `GET /api/health`에서 PostgreSQL 연결을 확인합니다. 외부 데이터 수집은 별도로 확인합니다.
+- 기존 5분 전투 타이머가 내부 페이지 한 곳씩 순환 검사합니다. 각 화면은 45분 간격으로 확인합니다. 브라우저 방문자 집계에는 포함되지 않습니다.
+- `journalctl -u albiongg-battles.service`에서 최근 실행을 확인합니다. 15분 동안 갱신되지 않은 서버가 있거나, 화면 확인 실패 또는 앱 파일시스템 여유 10% 미만이면 작업 실패로 기록합니다. 정기 점검 오류율과 평균 시간은 실제 방문자의 요청 전체가 아닌 합성 요청 기준입니다.
+- `"ApiCache"`의 `category='ops'` 행에는 한국 날짜와 화면별 점검 횟수·오류율·응답 시간, DB 바이트 수 및 앱 파일시스템 여유가 31일간 보관됩니다. 요청자의 IP나 검색어는 저장하지 않습니다.
+- 배포할 때 새 앱이 150초 안에 정상화되지 않으면 `ops/activate-app.sh`가 기존 실행 이미지를 다시 사용합니다. 복구에 성공해도 배포 명령은 실패 상태를 반환합니다. DB 스키마와 외부 프록시는 자동 복구 범위에서 제외되므로 마이그레이션은 이전 앱과 호환되도록 설계하세요.
+- 캐릭터 전적은 변경된 경우에만 기록합니다. 90일을 넘긴 실시간 전적은 캐릭터별 최신 관측을 남기고 한 번에 최대 100건 정리합니다.
+
+## 공식 소식 자동 등록
+앱 배포와 Prisma 마이그레이션 후 서버에서 다음을 실행합니다. 앱과 동일한 모델 설정을 사용하며 전투 수집과 독립적으로 실행됩니다.
+
+```sh
+sudo install -m 644 ops/albiongg-news.service ops/albiongg-news.timer /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now albiongg-news.timer
+sudo systemctl start albiongg-news.service
+journalctl -u albiongg-news.service -n 20 --no-pager
+```
+
+Steam 앱 761890의 공식 공지 피드 최근 80건을 15분마다 확인합니다. 2026-12-31 KST부터의 새 공지와 첫 기준 패치인 Dragonfire 5를 처리합니다. Steam에 발행되지 않은 글은 포함되지 않습니다. 본문 숫자·한국어·링크 검사를 통과한 번역만 OfficialPost에 원문 ID별로 저장합니다. 한 번에 최대 4건을 처리하며 변경·실패한 글은 다음 실행에서 다시 확인합니다. 같은 구간이 연속 실패하면 1시간부터 최대 12시간까지 재시도를 늦춥니다. 성공한 부분 번역은 48시간 동안 캐시합니다. 피드에서 글이 사라져도 기존 게시물을 자동 삭제하지 않습니다. 수집 중지는 `sudo systemctl disable --now albiongg-news.timer`로 가능합니다.
+
+### 공식 홈페이지·포럼 보완 수집
+기존 뉴스 타이머가 15분마다 한국어·영문 공식 런처의 추천 뉴스와 공식 Steam 공지에서 직접 인용한 포럼 스레드를 확인합니다. 런처 응답에 발행일·본문이 없으므로 원문 링크로 표시합니다. 포럼 링크의 주제는 소개한 발표의 문단 제목입니다. 이미 번역된 Steam 글과 직접 편집한 글은 공식 링크 목록에서 중복을 숨깁니다.
+
+검색에 공개된 홈페이지·포럼의 공식 작성자 본문을 직접 확인한 경우에만 보완 요약을 추가합니다. 서비스 내부에서 JSON 배열을 표준 입력으로 받아 공식 도메인과 경로, 날짜, 한국어 제목과 요약을 검증합니다. 글마다 url, english(원제), title, date(YYYY-MM-DD), summary를 사용합니다. 외부 HTTP 쓰기 경로는 없습니다. 1회 최대 12개, 1년 보관하며 동일한 URL·스레드 번호로 다시 입력하면 갱신합니다. 검증만 할 때는 --preview를 사용합니다.
+
+```sh
+docker compose --env-file .env.production.local -f compose.prod.yml exec -T app node_modules/.bin/tsx scripts/add-notices.ts --preview < verified-notices.json
+```

@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { analyzeCharacterSnapshot, type CharacterAnalysisResult } from "./analytics";
@@ -94,7 +95,31 @@ export async function searchCharacters(
   return provider.searchCharacters(query, region);
 }
 
-export async function syncAndGetCharacterProfile(
+export class ProfileUnavailable extends Error {
+  constructor() {
+    super("공식 서버에서 캐릭터 정보를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.");
+  }
+}
+
+export function profileFailure(error: unknown) {
+  if (error instanceof ProfileUnavailable) return error;
+  throw error;
+}
+
+const pendingProfiles = new Map<string, Promise<CharacterProfileBundle | null>>();
+
+export function syncAndGetCharacterProfile(
+  region: AlbionRegion, nameOrId: string, options?: { allowLive?: boolean },
+) {
+  const key = JSON.stringify([region, nameOrId, !!options?.allowLive]);
+  const pending = pendingProfiles.get(key);
+  if (pending) return pending;
+  const request = loadProfile(region, nameOrId, options).finally(() => pendingProfiles.delete(key));
+  pendingProfiles.set(key, request);
+  return request;
+}
+
+async function loadProfile(
   region: AlbionRegion,
   nameOrId: string,
   options?: { allowLive?: boolean },
@@ -104,9 +129,9 @@ export async function syncAndGetCharacterProfile(
   const provider = getAlbionDataProvider();
   let snapshot = await provider.getCharacterSnapshot(region, nameOrId);
   if (!snapshot && options?.allowLive) {
-    snapshot = await fetchLiveCharacterSnapshot(region, nameOrId).catch(
-      () => null,
-    );
+    snapshot = await fetchLiveCharacterSnapshot(region, nameOrId).catch(() => {
+      throw new ProfileUnavailable();
+    });
   }
   if (!snapshot) return null;
 
@@ -168,93 +193,52 @@ export async function syncAndGetCharacterProfile(
     },
   });
 
-  // Upsert weapon profiles
-  for (const loadout of snapshot.loadouts) {
-    await prisma.weaponProfile.upsert({
-      where: {
-        characterId_weaponId: {
-          characterId: character.id,
-          weaponId: loadout.weaponId,
-        },
-      },
-      update: {
-        weaponName: loadout.weaponName,
-        weaponLine: loadout.weaponLine,
-        usageCount: loadout.usageCount,
-        usageShare: loadout.usageShare,
-        killCount: loadout.killCount,
-        deathCount: loadout.deathCount,
-        avgItemPower: loadout.avgItemPower,
-        primaryOffhand: loadout.primaryOffhand,
-        primaryHead: loadout.primaryHead,
-        primaryChest: loadout.primaryChest,
-        primaryShoes: loadout.primaryShoes,
-        lastSeenAt: loadout.lastSeenAt ? new Date(loadout.lastSeenAt) : null,
-      },
-      create: {
-        characterId: character.id,
-        weaponId: loadout.weaponId,
-        weaponName: loadout.weaponName,
-        weaponLine: loadout.weaponLine,
-        usageCount: loadout.usageCount,
-        usageShare: loadout.usageShare,
-        killCount: loadout.killCount,
-        deathCount: loadout.deathCount,
-        avgItemPower: loadout.avgItemPower,
-        primaryOffhand: loadout.primaryOffhand,
-        primaryHead: loadout.primaryHead,
-        primaryChest: loadout.primaryChest,
-        primaryShoes: loadout.primaryShoes,
-        lastSeenAt: loadout.lastSeenAt ? new Date(loadout.lastSeenAt) : null,
-      },
+  const record = {
+    characterId: character.id,
+    source: snapshot.source,
+    sourceVersion: snapshot.sourceVersion,
+    fetchedAt: new Date(snapshot.fetchedAt),
+    region: snapshot.region,
+    freshnessState: snapshot.freshnessState,
+    windowDays: snapshot.windowDays,
+    killFame: BigInt(snapshot.combatSummary.killFame),
+    deathFame: BigInt(snapshot.combatSummary.deathFame),
+    pveFame: BigInt(snapshot.combatSummary.pveFame),
+    gatheringFame: BigInt(snapshot.combatSummary.gatheringFame),
+    soloKills: snapshot.combatSummary.soloKills,
+    smallScaleKills: snapshot.combatSummary.smallScaleKills,
+    zvzKills: snapshot.combatSummary.zvzKills,
+    deathsCount: snapshot.combatSummary.deathsCount,
+    avgPartySize: snapshot.combatSummary.avgPartySize,
+    activeDays14d: snapshot.combatSummary.activeDays14d,
+    recentLoadoutsJson: snapshot.loadouts as unknown as Prisma.InputJsonValue,
+    missingFields: snapshot.missingFields,
+    rawPayloadJson: snapshot.rawPayload
+      ? (snapshot.rawPayload as Prisma.InputJsonValue)
+      : Prisma.JsonNull,
+  };
+  const loadouts = snapshot.loadouts;
+  await prisma.$transaction(async tx => {
+    await tx.$queryRaw`SELECT id FROM "Character" WHERE id = ${character.id} FOR UPDATE`;
+    const latest = await tx.characterSnapshot.findFirst({
+      where: { characterId: character.id }, orderBy: { fetchedAt: "desc" },
+      include: { analyses: { select: { analyzerVersion: true, summaryKo: true, evidenceRefsJson: true }, take: 1 } },
     });
-  }
+    const previous = latest?.analyses[0];
+    if (latest && previous?.analyzerVersion === analysis.analyzerVersion &&
+        previous.summaryKo === analysis.summaryKo && isDeepStrictEqual(previous.evidenceRefsJson, analysis.evidenceRefs) &&
+        Object.entries(record).every(([field, value]) => field === "fetchedAt" ||
+          isDeepStrictEqual(latest[field as keyof typeof latest], value === Prisma.JsonNull ? null : value))) return;
 
-  // Persist snapshot & analysis if this sourceVersion + fetchedAt hasn't been stored yet
-  const existingSnapshot = await prisma.characterSnapshot.findFirst({
-    where: {
-      characterId: character.id,
-      source: snapshot.source,
-      sourceVersion: snapshot.sourceVersion,
-      fetchedAt: new Date(snapshot.fetchedAt),
-    },
-    include: {
-      analyses: {
-        orderBy: { createdAt: "desc" },
-        take: 1,
-      },
-    },
-  });
-
-  if (!existingSnapshot) {
-    const createdSnapshot = await prisma.characterSnapshot.create({
-      data: {
-        characterId: character.id,
-        source: snapshot.source,
-        sourceVersion: snapshot.sourceVersion,
-        fetchedAt: new Date(snapshot.fetchedAt),
-        region: snapshot.region,
-        freshnessState: snapshot.freshnessState,
-        windowDays: snapshot.windowDays,
-        killFame: snapshot.combatSummary.killFame,
-        deathFame: snapshot.combatSummary.deathFame,
-        pveFame: snapshot.combatSummary.pveFame,
-        gatheringFame: snapshot.combatSummary.gatheringFame,
-        soloKills: snapshot.combatSummary.soloKills,
-        smallScaleKills: snapshot.combatSummary.smallScaleKills,
-        zvzKills: snapshot.combatSummary.zvzKills,
-        deathsCount: snapshot.combatSummary.deathsCount,
-        avgPartySize: snapshot.combatSummary.avgPartySize,
-        activeDays14d: snapshot.combatSummary.activeDays14d,
-        recentLoadoutsJson: snapshot.loadouts as unknown as Prisma.InputJsonValue,
-        missingFields: snapshot.missingFields,
-        rawPayloadJson: snapshot.rawPayload
-          ? (snapshot.rawPayload as Prisma.InputJsonValue)
-          : Prisma.JsonNull,
-      },
-    });
-
-    await prisma.characterAnalysis.create({
+    for (const loadout of loadouts) {
+      const data = { ...loadout, lastSeenAt: loadout.lastSeenAt ? new Date(loadout.lastSeenAt) : null };
+      await tx.weaponProfile.upsert({
+        where: { characterId_weaponId: { characterId: character.id, weaponId: loadout.weaponId } },
+        create: { characterId: character.id, ...data }, update: data,
+      });
+    }
+    const createdSnapshot = await tx.characterSnapshot.create({ data: record });
+    await tx.characterAnalysis.create({
       data: {
         characterId: character.id,
         snapshotId: createdSnapshot.id,
@@ -277,7 +261,7 @@ export async function syncAndGetCharacterProfile(
         summaryKo: analysis.summaryKo,
       },
     });
-  }
+  });
 
   const recentBuildSheets = await prisma.buildSheet.findMany({
     where: { characterId: character.id },

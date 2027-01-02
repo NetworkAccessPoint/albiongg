@@ -172,12 +172,12 @@ export const CURATED_BUILDS: CuratedBuild[] = [
     budget: "고투자 (8.1+)",
     tierGuide: "T4 스태틱 8.1~8.3 / T5 스태틱 8.3~8.4 권장",
     summary:
-      "지옥불 재킷의 광역 흡혈과 섀도우콜러 E(내부 그림자)의 방어력 감소·보호막을 결합해 스태틱 던전 정예 몹 무리를 혼자 정리하는 대표 빌드입니다.",
+      "무법자 재킷의 광역 흡혈과 섀도우콜러 E(내부 그림자)의 방어력 감소·보호막을 결합해 스태틱 던전 정예 몹 무리를 혼자 정리하는 대표 빌드입니다.",
     gear: [
       { slot: "주무기", name: "섀도우콜러", itemCode: "T8_MAIN_CURSEDSTAFF_AVALON" },
       { slot: "보조무기", name: "크립트캔들", itemCode: "T8_OFF_LAMP_UNDEAD" },
       { slot: "머리", name: "망령 후드", itemCode: "T8_HEAD_LEATHER_UNDEAD" },
-      { slot: "갑옷", name: "지옥불 재킷", itemCode: "T8_ARMOR_LEATHER_HELL" },
+      { slot: "갑옷", name: "무법자 재킷", itemCode: "T8_ARMOR_LEATHER_HELL" },
       { slot: "신발", name: "끈기의 신발", itemCode: "T8_SHOES_LEATHER_AVALON" },
       { slot: "망토", name: "림허스트 망토", itemCode: "T8_CAPEITEM_FW_LYMHURST" },
       { slot: "음식", name: "구운 돼지고기", itemCode: "T7_MEAL_ROAST" },
@@ -188,10 +188,10 @@ export const CURATED_BUILDS: CuratedBuild[] = [
       w: "저주받은 광선 또는 방어구 관통 (W)",
       e: "내부 그림자 (자신에게 시전 시 광역 피해·방깎)",
       passive: "광란 또는 맹독",
-      armor: "망령 후드(쿨감 초기화) · 지옥불 재킷(생명력 흡수) · 끈기의 신발(은신/이탈)",
+      armor: "망령 후드(쿨감 초기화) · 무법자 재킷(생명력 흡수) · 끈기의 신발(은신/이탈)",
     },
     tips: [
-      "지옥불 재킷이 끝난 직후 망령 후드로 재킷 쿨타임을 초기화해 연속 흡혈을 유지하세요.",
+      "무법자 재킷이 끝난 직후 망령 후드로 재킷 쿨타임을 초기화해 연속 흡혈을 유지하세요.",
       "보스전이나 다이브 위험 구간에서는 크립트캔들 대신 방패/얼굴파괴자로 안정성을 높일 수 있습니다.",
       "근접 몹을 충분히 모은 뒤 자신에게 E를 걸어 방어력 감소와 광역 도트 딜을 동시에 넣으세요.",
     ],
@@ -216,7 +216,7 @@ export const CURATED_BUILDS: CuratedBuild[] = [
     gear: [
       { slot: "주무기", name: "블러드문 스태프", itemCode: "T8_2H_SHAPESHIFTER_MORGANA" },
       { slot: "머리", name: "추적자 후드", itemCode: "T8_HEAD_LEATHER_MORGANA" },
-      { slot: "갑옷", name: "지옥불 재킷", itemCode: "T8_ARMOR_LEATHER_HELL" },
+      { slot: "갑옷", name: "무법자 재킷", itemCode: "T8_ARMOR_LEATHER_HELL" },
       { slot: "신발", name: "끈기의 신발", itemCode: "T8_SHOES_LEATHER_AVALON" },
       { slot: "망토", name: "테트포드 망토", itemCode: "T8_CAPEITEM_FW_THETFORD" },
       { slot: "음식", name: "구운 돼지고기", itemCode: "T7_MEAL_ROAST" },
@@ -227,10 +227,10 @@ export const CURATED_BUILDS: CuratedBuild[] = [
       w: "변신 충전기 (인간) / 혈흔 찢기 (늑대인간)",
       e: "늑대인간 변신 (흡혈 및 광역 마무리)",
       passive: "펄스 충격 또는 생명력 흡수",
-      armor: "추적자 후드(체력 50% 이하 딜 증폭) · 지옥불 재킷 · 끈기의 신발",
+      armor: "추적자 후드(체력 50% 이하 딜 증폭) · 무법자 재킷 · 끈기의 신발",
     },
     tips: [
-      "인간 폼에서 변신 스택을 빠르게 쌓은 뒤, 지옥불 재킷을 켜고 늑대인간으로 변신하면 폭발적인 유지력이 나옵니다.",
+      "인간 폼에서 변신 스택을 빠르게 쌓은 뒤, 무법자 재킷을 켜고 늑대인간으로 변신하면 폭발적인 유지력이 나옵니다.",
       "적 플레이어 난입(다이브) 시에도 1v1·1v2 교전력이 높아 섀도우콜러 대비 생존력이 뛰어납니다.",
     ],
     alternatives: [
@@ -256,7 +256,7 @@ export const CURATED_BUILDS: CuratedBuild[] = [
       { slot: "보조무기", name: "석관", itemCode: "T6_OFF_TOWERSHIELD_UNDEAD" },
       { slot: "머리", name: "왕실 헬멧", itemCode: "T6_HEAD_PLATE_ROYAL" },
       { slot: "갑옷", name: "가디언 아머", itemCode: "T6_ARMOR_PLATE_SET3" },
-      { slot: "신발", name: "사냥꾼 신발", itemCode: "T6_SHOES_LEATHER_SET2" },
+      { slot: "신발", name: "헌터 신발", itemCode: "T6_SHOES_LEATHER_SET2" },
       { slot: "망토", name: "마트록 망토", itemCode: "T6_CAPEITEM_FW_MARTLOCK" },
       { slot: "음식", name: "소고기 샌드위치", itemCode: "T8_MEAL_SANDWICH" },
       { slot: "포션", name: "진정 포션", itemCode: "T5_POTION_MOB_RESET" },
@@ -266,7 +266,7 @@ export const CURATED_BUILDS: CuratedBuild[] = [
       w: "에어 컴프레서 (몹 몰기)",
       e: "수축의 저주 (적 최대 체력·공격력 대폭 감소)",
       passive: "위협 생성 증가",
-      armor: "왕실 헬멧(광역 기절) · 가디언 아머(오라) · 사냥꾼 신발(CC 지속시간 증가)",
+      armor: "왕실 헬멧(광역 기절) · 가디언 아머(오라) · 헌터 신발(CC 지속시간 증가)",
     },
     tips: [
       "W(에어 컴프레서)로 몹을 한 점에 모은 직후 E(수축의 저주)를 걸어 블레이징 등 메인 딜러가 한 번에 녹이도록 각을 잡아주세요.",
@@ -358,7 +358,7 @@ export const CURATED_BUILDS: CuratedBuild[] = [
   },
   {
     id: "mists-carving-sword",
-    title: "카빙 소드 기동 브롤러",
+    title: "조각용 소드 기동 브롤러",
     subtitle: "방어력 감소와 최상위 기동성을 갖춘 미스트 1티어",
     content: "mists",
     contentLabel: "미스트",
@@ -368,9 +368,9 @@ export const CURATED_BUILDS: CuratedBuild[] = [
     budget: "표준 (6.1~7.1)",
     tierGuide: "6.1~8.3 미스트 중상위 구간 최상위 픽률",
     summary:
-      "검 스택의 이동속도 버프와 카빙 소드 E(방어력 관통 돌진)로 교전 주도권을 쥐고, 미스트워커 재킷으로 상대 핵심 딜을 흘려내는 메타 빌드입니다.",
+      "검 스택의 이동속도 버프와 조각용 소드 E(방어력 관통 돌진)로 교전 주도권을 쥐고, 미스트워커 재킷으로 상대 핵심 딜을 흘려내는 메타 빌드입니다.",
     gear: [
-      { slot: "주무기", name: "카빙 소드", itemCode: "T6_2H_CLEAVER_HELL" },
+      { slot: "주무기", name: "조각용 소드", itemCode: "T6_2H_CLEAVER_HELL" },
       { slot: "머리", name: "악령 두건", itemCode: "T6_HEAD_CLOTH_HELL" },
       { slot: "갑옷", name: "미스트워커 재킷", itemCode: "T6_ARMOR_LEATHER_FEY" },
       { slot: "신발", name: "병사 부츠", itemCode: "T6_SHOES_PLATE_SET1" },
@@ -449,7 +449,7 @@ export const CURATED_BUILDS: CuratedBuild[] = [
       "좁은 통로가 많은 오염된 던전에서 화염의 벽으로 근접 진입을 차단하고, E(화염구)와 성직자 로브 무적으로 맞딜을 이기는 정석 1v1 빌드입니다.",
     gear: [
       { slot: "주무기", name: "파이어 스태프", itemCode: "T6_MAIN_FIRESTAFF" },
-      { slot: "보조무기", name: "주문서", itemCode: "T6_OFF_BOOK" },
+      { slot: "보조무기", name: "주문 서적", itemCode: "T6_OFF_BOOK" },
       { slot: "머리", name: "헌터 후드", itemCode: "T6_HEAD_LEATHER_SET2" },
       { slot: "갑옷", name: "성직자 로브", itemCode: "T6_ARMOR_CLOTH_SET2" },
       { slot: "신발", name: "병사 부츠", itemCode: "T6_SHOES_PLATE_SET1" },
@@ -627,7 +627,7 @@ export const CURATED_BUILDS: CuratedBuild[] = [
       "소규모 교전에서는 선진입보다 적 힐러나 뒷라인의 이동기가 빠진 순간 E로 파고드는 것이 효과적입니다.",
     ],
     alternatives: [
-      "갑옷: 소규모 정면 싸움 비중이 높으면 지옥불 재킷",
+      "갑옷: 소규모 정면 싸움 비중이 높으면 무법자 재킷",
       "신발: 생존력 우선 시 병사 부츠",
     ],
   },
@@ -687,7 +687,7 @@ export const CURATED_BUILDS: CuratedBuild[] = [
     gear: [
       { slot: "주무기", name: "렐름브레이커", itemCode: "T7_2H_AXE_AVALON" },
       { slot: "머리", name: "기사 헬멧", itemCode: "T7_HEAD_PLATE_SET2" },
-      { slot: "갑옷", name: "지옥불 재킷", itemCode: "T7_ARMOR_LEATHER_HELL" },
+      { slot: "갑옷", name: "무법자 재킷", itemCode: "T7_ARMOR_LEATHER_HELL" },
       { slot: "신발", name: "성직자 샌들", itemCode: "T7_SHOES_CLOTH_SET2" },
       { slot: "망토", name: "마트록 망토", itemCode: "T7_CAPEITEM_FW_MARTLOCK" },
       { slot: "음식", name: "소고기 스튜", itemCode: "T8_MEAL_STEW" },
@@ -698,7 +698,7 @@ export const CURATED_BUILDS: CuratedBuild[] = [
       w: "아드레날린 증폭",
       e: "여파 (광역 최대 체력 감소 + 대미지)",
       passive: "깊은 상처",
-      armor: "기사 헬멧(넉백·변위 면역) · 지옥불 재킷 · 성직자 샌들(점멸 진입/이탈)",
+      armor: "기사 헬멧(넉백·변위 면역) · 무법자 재킷 · 성직자 샌들(점멸 진입/이탈)",
     },
     tips: [
       "샷콜러의 카운트 '3-2-1'에서 '2' 타이밍에 기사 헬멧을 켜고 진입해 적 방어 탱커의 넉백을 무시하고 E를 꽂으세요.",
@@ -871,7 +871,7 @@ export const CURATED_BUILDS: CuratedBuild[] = [
   // ================= 갱킹 · 탈것 사냥 =================
   {
     id: "ganking-doublebladed",
-    title: "더블 블레이드 스태프 추격 갱커",
+    title: "더블 블레이디드 스태프 추격 갱커",
     subtitle: "알비온 최상위 기동성과 무한 슬로우·기절로 탈것을 잡아내는 갱킹 핵심",
     content: "ganking",
     contentLabel: "갱킹 · 탈것 사냥",
@@ -881,14 +881,14 @@ export const CURATED_BUILDS: CuratedBuild[] = [
     budget: "저예산 (4.1~5.1)",
     tierGuide: "블랙존/레드존 갱킹 4.1~6.1 가성비 세팅",
     summary:
-      "긴 사거리의 W(기절 돌진)와 E(도약)로 도주하는 대상의 앞을 끊고, 악령 두건 퍼지와 사냥꾼 신발 CC 연장 효과를 결합해 확실하게 탈것에서 떨어뜨립니다.",
+      "긴 사거리의 W(기절 돌진)와 E(도약)로 도주하는 대상의 앞을 끊고, 악령 두건 퍼지와 헌터 신발 CC 연장 효과를 결합해 확실하게 탈것에서 떨어뜨립니다.",
     gear: [
-      { slot: "주무기", name: "더블 블레이드 스태프", itemCode: "T6_2H_DOUBLEBLADEDSTAFF" },
+      { slot: "주무기", name: "더블 블레이디드 스태프", itemCode: "T6_2H_DOUBLEBLADEDSTAFF" },
       { slot: "머리", name: "악령 두건", itemCode: "T6_HEAD_CLOTH_HELL" },
       { slot: "갑옷", name: "암살자 재킷", itemCode: "T6_ARMOR_LEATHER_SET3" },
       { slot: "신발", name: "헌터 신발", itemCode: "T6_SHOES_LEATHER_SET2" },
       { slot: "망토", name: "언데드 망토", itemCode: "T6_CAPEITEM_UNDEAD" },
-      { slot: "음식", name: "구운 뱀장어 (쿨감)", itemCode: "T7_MEAL_OMELETTE" },
+      { slot: "음식", name: "돼지고기 오믈렛 (재사용 대기시간 감소)", itemCode: "T7_MEAL_OMELETTE" },
       { slot: "포션", name: "독 포션", itemCode: "T6_POTION_COOLDOWN" },
     ],
     skills: {
@@ -903,7 +903,7 @@ export const CURATED_BUILDS: CuratedBuild[] = [
       "단독 딜보다는 파티 갱킹에서 발목을 묶는 캐치 역할로 최고의 효율을 발휘합니다.",
     ],
     alternatives: [
-      "갑옷: 갱킹 딜 보강 시 추적자 재킷 또는 묘지기 갑옷(끌어오기)",
+      "갑옷: 갱킹 딜 보강 시 추적자 재킷 또는 그레이브가드 아머(끌어오기)",
       "신발: 빠른 합류·추격 우선 시 병사 부츠",
     ],
   },
@@ -919,11 +919,11 @@ export const CURATED_BUILDS: CuratedBuild[] = [
     budget: "저예산 (4.1~5.1)",
     tierGuide: "4.1~6.1 저예산 갱킹 파티 핵심 픽",
     summary:
-      "E(내장 파열)의 긴 채널링 속박으로 상대 발을 완전히 묶고, 묘지기 갑옷 사슬로 다시 끌어와 탈출을 원천 봉쇄하는 갱킹 특화 빌드입니다.",
+      "E(내장 파열)의 긴 채널링 속박으로 상대 발을 완전히 묶고, 그레이브가드 아머 사슬로 다시 끌어와 탈출을 원천 봉쇄하는 갱킹 특화 빌드입니다.",
     gear: [
       { slot: "주무기", name: "클로", itemCode: "T6_2H_CLAWPAIR" },
       { slot: "머리", name: "악령 두건", itemCode: "T6_HEAD_CLOTH_HELL" },
-      { slot: "갑옷", name: "묘지기 갑옷", itemCode: "T6_ARMOR_PLATE_UNDEAD" },
+      { slot: "갑옷", name: "그레이브가드 아머", itemCode: "T6_ARMOR_PLATE_UNDEAD" },
       { slot: "신발", name: "헌터 신발", itemCode: "T6_SHOES_LEATHER_SET2" },
       { slot: "망토", name: "데몬 망토", itemCode: "T6_CAPEITEM_DEMON" },
       { slot: "음식", name: "소고기 스튜", itemCode: "T8_MEAL_STEW" },
@@ -934,11 +934,11 @@ export const CURATED_BUILDS: CuratedBuild[] = [
       w: "그림자 검기 (순간 이동 속박)",
       e: "내장 파열 (강력한 채널링 속박 + 지속 피해)",
       passive: "깊은 상처",
-      armor: "악령 두건(퍼지) · 묘지기 갑옷(사슬 끌어오기) · 헌터 신발",
+      armor: "악령 두건(퍼지) · 그레이브가드 아머(사슬 끌어오기) · 헌터 신발",
     },
     tips: [
       "E 시전 직전에 데몬 망토가 터지면 속박된 대상 발밑에 용암 장판이 풀히트합니다.",
-      "상대가 도주기를 쓰면 묘지기 갑옷 사슬로 끌어당겨 아군 갱커들이 합류할 시간을 벌어주세요.",
+      "상대가 도주기를 쓰면 그레이브가드 아머 사슬로 끌어당겨 아군 갱커들이 합류할 시간을 벌어주세요.",
     ],
     alternatives: [
       "갑옷: 은신 매복 선호 시 암살자 재킷",
@@ -949,7 +949,7 @@ export const CURATED_BUILDS: CuratedBuild[] = [
   // ================= 수정 아레나 (5v5) =================
   {
     id: "arena-cursed-dps",
-    title: "저주 지팡이 5v5 수정 아레나 압박 딜러",
+    title: "커스드 스태프 5v5 수정 아레나 압박 딜러",
     subtitle: "거점 싸움에서 4스택 폭딜과 방깎으로 적 힐러를 말려 죽이는 정석",
     content: "crystal_arena",
     contentLabel: "수정 아레나 (5v5)",
@@ -961,7 +961,7 @@ export const CURATED_BUILDS: CuratedBuild[] = [
     summary:
       "거점 교전이 잦은 5v5 수정 아레나에서 방어구 관통(W)과 저주 4스택 E(죽음의 저주)로 적 탱커·근딜을 녹이며 힐러의 정화 쿨타임을 강제로 빼내는 빌드입니다.",
     gear: [
-      { slot: "주무기", name: "저주 지팡이", itemCode: "T6_MAIN_CURSEDSTAFF" },
+      { slot: "주무기", name: "커스드 스태프", itemCode: "T6_MAIN_CURSEDSTAFF" },
       { slot: "보조무기", name: "미스트콜러", itemCode: "T6_OFF_HORN_KEEPER" },
       { slot: "머리", name: "가디언 헬멧", itemCode: "T6_HEAD_PLATE_SET3" },
       { slot: "갑옷", name: "성직자 로브", itemCode: "T6_ARMOR_CLOTH_SET2" },
@@ -1070,7 +1070,7 @@ export const CURATED_BUILDS: CuratedBuild[] = [
   // ================= HCE (하드코어 원정) =================
   {
     id: "hce-light-crossbow",
-    title: "라이트 크로스보우 HCE 메인 딜러",
+    title: "경량 크로스보우 HCE 메인 딜러",
     subtitle: "사망 손실 없는 고단계 HCE에서 최상위 단일·광역 DPS를 뽑는 정석",
     content: "hce",
     contentLabel: "HCE (하드코어 원정)",
@@ -1082,7 +1082,7 @@ export const CURATED_BUILDS: CuratedBuild[] = [
     summary:
       "폭발 볼트(E)와 패시브(Q 쿨타임 초기화) 연계, 왕실 재킷·크립트캔들의 압도적 딜 증폭으로 HCE 고단계 타임어택을 책임지는 대표 메인 딜러입니다.",
     gear: [
-      { slot: "주무기", name: "라이트 크로스보우", itemCode: "T8_MAIN_1HCROSSBOW" },
+      { slot: "주무기", name: "경량 크로스보우", itemCode: "T8_MAIN_1HCROSSBOW" },
       { slot: "보조무기", name: "크립트캔들", itemCode: "T8_OFF_LAMP_UNDEAD" },
       { slot: "머리", name: "왕실 두건", itemCode: "T8_HEAD_CLOTH_ROYAL" },
       { slot: "갑옷", name: "드루이드 로브", itemCode: "T8_ARMOR_CLOTH_KEEPER" },
@@ -1152,7 +1152,7 @@ export const CURATED_BUILDS: CuratedBuild[] = [
   // ================= 솔로 던전 =================
   {
     id: "solo-dungeon-greataxe",
-    title: "그레이트 액스 초고속 솔로 던전",
+    title: "그레이트액스 초고속 솔로 던전",
     subtitle: "회오리(E) 한 바퀴로 던전 방을 쓸어버리는 초보자 최강 클리어 속도",
     content: "solo_dungeon",
     contentLabel: "솔로 던전",
@@ -1162,9 +1162,9 @@ export const CURATED_BUILDS: CuratedBuild[] = [
     budget: "저예산 (4.1~5.1)",
     tierGuide: "T5~T8 솔로 던전 4.2~6.1 권장",
     summary:
-      "그레이트 액스의 이동형 광역 회오리(E)와 추적자 재킷의 광역 번개로 솔로 던전 일반 몹을 최단 시간 내에 정리하는 초보자 친화 파밍 빌드입니다.",
+      "그레이트액스의 이동형 광역 회오리(E)와 추적자 재킷의 광역 번개로 솔로 던전 일반 몹을 최단 시간 내에 정리하는 초보자 친화 파밍 빌드입니다.",
     gear: [
-      { slot: "주무기", name: "그레이트 액스", itemCode: "T6_2H_AXE" },
+      { slot: "주무기", name: "그레이트액스", itemCode: "T6_2H_AXE" },
       { slot: "머리", name: "학자 두건", itemCode: "T6_HEAD_CLOTH_SET1" },
       { slot: "갑옷", name: "추적자 재킷", itemCode: "T6_ARMOR_LEATHER_MORGANA" },
       { slot: "신발", name: "병사 부츠", itemCode: "T6_SHOES_PLATE_SET1" },
@@ -1202,13 +1202,13 @@ export const CURATED_BUILDS: CuratedBuild[] = [
     budget: "표준 (6.1~7.1)",
     tierGuide: "T6~T8 해당 자원 채집 장비 + 4.1~6.1 블러드레터",
     summary:
-      "블러드레터의 Q·W·E 3중 이동기와 포트 스털링 망토(CC 자동 해제), 채집 장비의 은신·보호막 스킬을 조합해 블랙존·아발론 갱커로부터 살아남는 필수 채집 세팅입니다.",
+      "블러드레터의 Q·W·E 3중 이동기와 포트 스털링 망토(CC 자동 해제), 암살자 재킷의 은신과 가디언 헬멧의 보호막 스킬을 조합해 블랙존·아발론 갱커로부터 살아남는 필수 채집 세팅입니다.",
     gear: [
       { slot: "주무기", name: "블러드레터", itemCode: "T6_MAIN_RAPIER_MORGANA" },
       { slot: "보조무기", name: "미스트콜러", itemCode: "T6_OFF_HORN_KEEPER" },
-      { slot: "머리", name: "채집 모자 (또는 가디언 헬멧)", itemCode: "T6_HEAD_PLATE_SET3" },
-      { slot: "갑옷", name: "채집 작업복 (매복 은신)", itemCode: "T6_ARMOR_LEATHER_SET3" },
-      { slot: "신발", name: "광부 작업화 (도주 가속)", itemCode: "T6_SHOES_LEATHER_SET1" },
+      { slot: "머리", name: "가디언 헬멧", itemCode: "T6_HEAD_PLATE_SET3" },
+      { slot: "갑옷", name: "암살자 재킷 (매복 은신)", itemCode: "T6_ARMOR_LEATHER_SET3" },
+      { slot: "신발", name: "광부 작업화 (도주 가속)", itemCode: "T6_SHOES_GATHERER_ORE" },
       { slot: "망토", name: "포트 스털링 망토", itemCode: "T6_CAPEITEM_FW_FORTSTERLING" },
       { slot: "음식", name: "돼지고기 파이 (채집량+무게)", itemCode: "T7_MEAL_PIE" },
       { slot: "포션", name: "투명 포션", itemCode: "T8_POTION_CLEANSE" },
@@ -1218,14 +1218,14 @@ export const CURATED_BUILDS: CuratedBuild[] = [
       w: "돌진 베기 (W - 장거리 이동)",
       e: "폐 찌르기 (장거리 탈출 대시)",
       passive: "이동 속도 또는 쿨타임 감소",
-      armor: "채집 작업복(매복) · 광부 작업화(120% 고속 도주) · 포트 스털링 망토(CC 해제)",
+      armor: "암살자 재킷(매복) · 광부 작업화(120% 고속 도주) · 포트 스털링 망토(CC 해제)",
     },
     tips: [
       "광부 작업화 도주를 켠 직후 투명 포션을 마시면 갱커의 퍼지를 피하고 화면 밖으로 안전하게 이탈할 수 있습니다.",
       "탈것에서 내릴 때 항상 탈것 바로 옆에 서서 적이 화면 끝에 보이자마자 탑승하는 습관이 가장 중요합니다.",
     ],
     alternatives: [
-      "주무기: 초저예산 탈출용으로 더블 블레이드 스태프",
+      "주무기: 초저예산 탈출용으로 더블 블레이디드 스태프",
       "망토: 탈것에서 떨어진 뒤 생존 우선 시 언데드 망토",
     ],
   },
@@ -1245,20 +1245,20 @@ export const CURATED_BUILDS: CuratedBuild[] = [
     summary:
       "알비온에서는 착용한 장비의 방어력과 최대 체력이 탈것에도 일부 적용됩니다. 판금 방어력 + 포트 스털링 망토 + 투명 포션으로 레드존 갱커를 뚫고 칼레온까지 안전하게 운송합니다.",
     gear: [
-      { slot: "주무기", name: "더블 블레이드 스태프", itemCode: "T6_2H_DOUBLEBLADEDSTAFF" },
+      { slot: "주무기", name: "더블 블레이디드 스태프", itemCode: "T6_2H_DOUBLEBLADEDSTAFF" },
       { slot: "머리", name: "가디언 헬멧", itemCode: "T6_HEAD_PLATE_SET3" },
-      { slot: "갑옷", name: "기사 갑옷 (바람의 벽)", itemCode: "T6_ARMOR_PLATE_SET2" },
-      { slot: "신발", name: "광부 작업화 (또는 병사 부츠)", itemCode: "T6_SHOES_PLATE_SET1" },
+      { slot: "갑옷", name: "기사 아머 (바람의 벽)", itemCode: "T6_ARMOR_PLATE_SET2" },
+      { slot: "신발", name: "병사 부츠", itemCode: "T6_SHOES_PLATE_SET1" },
       { slot: "망토", name: "포트 스털링 망토", itemCode: "T6_CAPEITEM_FW_FORTSTERLING" },
       { slot: "음식", name: "돼지고기 파이 (최대 무게 증가)", itemCode: "T7_MEAL_PIE" },
-      { slot: "포션", name: "투명 포션 (또는 거대화 포션)", itemCode: "T7_POTION_REVIVE" },
+      { slot: "포션", name: "대형 거대화 포션", itemCode: "T7_POTION_REVIVE" },
     ],
     skills: {
       q: "수레바퀴",
       w: "기절 돌진 (이탈 이동)",
       e: "도약 강타 (장거리 점프)",
       passive: "방어력 증가 (판금 패시브)",
-      armor: "가디언 헬멧(보호막) · 기사 갑옷(바람의 벽으로 갱커 차단) · 포트 스털링 망토",
+      armor: "가디언 헬멧(보호막) · 기사 아머(바람의 벽으로 갱커 차단) · 포트 스털링 망토",
     },
     tips: [
       "반드시 과적(100% 초과)이 되지 않도록 돼지고기 파이를 먹고, 가방 무게에 여유를 두세요 (탈것에서 떨어졌을 때 움직일 수 있어야 함).",

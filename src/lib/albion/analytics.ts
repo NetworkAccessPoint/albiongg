@@ -72,7 +72,7 @@ export interface CharacterAnalysisResult {
 
 const MISSING_FIELD_WARNING_MAP: Record<string, string> = {
   food_potion_history:
-    "데이터 부족: 최근 소모품(음식·포션) 사용 이력이 공개 스냅샷에 포함되어 있지 않아 표준 브롤러 소모품 기준으로 보완해야 합니다.",
+    "데이터 부족: 음식과 포션 사용 이력은 공개 기록에서 확인할 수 없습니다.",
   weapon_spec_levels:
     "데이터 부족: 무기 전문화(스펙) 레벨은 비공개 정보이므로 실제 아이템 파워 효율은 본인 스펙에 맞춰 확인해야 합니다.",
   zvz_attendance_logs:
@@ -143,21 +143,21 @@ export function analyzeCharacterSnapshot(
     [
       {
         mode: "solo",
-        labelKo: "솔로 (미스트·오염된 던전)",
+        labelKo: "솔로 교전",
         score: round2(clamp(soloRatio * 0.85 + partySoloBoost, 0, 0.99)),
         reasonKo: `최근 ${windowDays}일 PvP 킬 ${totalPvpKills}건 중 솔로 킬이 ${combatSummary.soloKills}건(${Math.round(soloRatio * 100)}%)입니다.`,
       },
       {
         mode: "small_scale",
-        labelKo: "소규모 로밍 (2~5인)",
+        labelKo: "소규모 교전 (2~7인)",
         score: round2(clamp(smallScaleRatio * 0.85 + partySmallScaleBoost, 0, 0.99)),
         reasonKo: `소규모 교전 킬이 ${combatSummary.smallScaleKills}건(${Math.round(smallScaleRatio * 100)}%)이며 평균 파티 규모는 ${combatSummary.avgPartySize ?? "미확인"}명입니다.`,
       },
       {
         mode: "zvz",
-        labelKo: "대규모 전투 (ZvZ)",
+        labelKo: "8인 이상 교전",
         score: round2(clamp(zvzRatio * 0.9, 0, 0.99)),
-        reasonKo: `ZvZ 킬 비중이 ${combatSummary.zvzKills}건(${Math.round(zvzRatio * 100)}%)으로 낮습니다.`,
+        reasonKo: `ZvZ 킬 비중이 ${combatSummary.zvzKills}건(${Math.round(zvzRatio * 100)}%)입니다.`,
       },
       {
         mode: "gathering",
@@ -222,7 +222,7 @@ export function analyzeCharacterSnapshot(
 
   const guildSynergyKo = guild
     ? `${guild.name}${guild.allianceTag ? ` [${guild.allianceTag}]` : ""} 소속 (${guild.roleInGuild ?? "길드원"}) — ${guild.focusSummary ?? "길드 활동 정보 제한적"}`
-    : "소속 길드 없음 (완전 솔로 활동 추정)";
+    : "소속 길드 정보 없음";
 
   const activitySignals: ActivitySignals = {
     windowDays,
@@ -240,7 +240,7 @@ export function analyzeCharacterSnapshot(
   for (const field of missingFields) {
     missingDataWarnings.push(
       MISSING_FIELD_WARNING_MAP[field] ??
-        `데이터 부족: 스냅샷에서 '${field}' 필드를 확인할 수 없습니다.`,
+        `데이터 부족: ${field.includes("조회 실패") ? field : "일부 기록을 확인할 수 없습니다."}`,
     );
   }
   if (combatSummary.avgPartySize === null) {
@@ -275,14 +275,14 @@ export function analyzeCharacterSnapshot(
       signalId: "sig_solo_small_scale_mix",
       fieldPath:
         "snapshot.combatSummary.{soloKills,smallScaleKills,zvzKills,avgPartySize}",
-      observedValue: `솔로 ${combatSummary.soloKills}킬 / 소규모 ${combatSummary.smallScaleKills}킬 / ZvZ ${combatSummary.zvzKills}킬 / 평균 파티 ${combatSummary.avgPartySize ?? "미확인"}명`,
-      interpretationKo: `최근 ${windowDays}일 기준 솔로 및 소규모 교전 비중이 압도적이며 대규모 ZvZ 비중은 낮습니다.`,
+      observedValue: `솔로 ${combatSummary.soloKills}킬 / 소규모 ${combatSummary.smallScaleKills}킬 / ZvZ ${combatSummary.zvzKills}킬 / 평균 파티 ${combatSummary.avgPartySize === null ? "미확인" : combatSummary.avgPartySize + "명"}`,
+      interpretationKo: `최근 ${windowDays}일 공개 킬 표본에서 솔로 ${Math.round(soloRatio*100)}%, 소규모 ${Math.round(smallScaleRatio*100)}%, 8인 이상 ${Math.round(zvzRatio*100)}%입니다.`,
     },
     {
       signalId: "sig_active_cadence",
       fieldPath: "snapshot.combatSummary.{activeDays14d,deathsCount}",
       observedValue: `최근 ${windowDays}일 중 ${combatSummary.activeDays14d}일 활동, PvP K/D ${kdRatio} (${totalPvpKills}킬 / ${combatSummary.deathsCount}데스)`,
-      interpretationKo: "꾸준한 교전 빈도와 양호한 킬/데스 비율을 유지하는 실전형 교전 성향입니다.",
+      interpretationKo: "활동일은 공개 킬 또는 데스가 관측된 한국 날짜 기준입니다.",
     },
   ];
 
@@ -292,7 +292,7 @@ export function analyzeCharacterSnapshot(
       signalId: "sig_primary_weapon_preference",
       fieldPath: "snapshot.loadouts[0].{weaponName,usageShare,avgItemPower}",
       observedValue: `${topWeapon.weaponName} 점유율 ${Math.round(topWeapon.usageShare * 100)}% (평균 IP ${topWeapon.avgItemPower ?? "미확인"})`,
-      interpretationKo: `${topWeapon.weaponLine} 계열 숙련도를 중심으로 지속전 세팅을 주로 운용합니다.`,
+      interpretationKo: `가장 자주 관측된 무기는 ${topWeapon.weaponName}입니다.`,
     });
   }
 
@@ -302,7 +302,7 @@ export function analyzeCharacterSnapshot(
       signalId: "sig_secondary_weapon_preference",
       fieldPath: "snapshot.loadouts[1].{weaponName,usageShare,avgItemPower}",
       observedValue: `${secondWeapon.weaponName} 점유율 ${Math.round(secondWeapon.usageShare * 100)}% (평균 IP ${secondWeapon.avgItemPower ?? "미확인"})`,
-      interpretationKo: "보조 무기로 고기동 추격형 도끼 세팅 경험도 보유하고 있어 난이도별 빌드 확장이 가능합니다.",
+      interpretationKo: `두 번째로 자주 관측된 무기는 ${secondWeapon.weaponName}입니다.`,
     });
   }
 
@@ -311,7 +311,7 @@ export function analyzeCharacterSnapshot(
       signalId: "sig_guild_context",
       fieldPath: "snapshot.guild.{name,allianceTag,roleInGuild,focusSummary}",
       observedValue: `${guild.name} (${guild.roleInGuild ?? "길드원"}) — ${guild.focusSummary ?? "정보 없음"}`,
-      interpretationKo: "길드 활동 방향이 소규모 로밍 및 미스트 교전과 일치합니다.",
+      interpretationKo: guild.focusSummary ?? "공개 기록만으로 길드의 주력 활동을 판단할 수 없습니다.",
     });
   }
 
@@ -319,7 +319,12 @@ export function analyzeCharacterSnapshot(
     evidenceRefs.push({
       signalId: "sig_missing_fields",
       fieldPath: "snapshot.missingFields",
-      observedValue: missingFields.join(", "),
+      observedValue: missingFields.map(field => ({
+        food_potion_history: "음식·포션 사용 내역",
+        weapon_spec_levels: "무기 전문화 레벨",
+        zvz_attendance_logs: "길드 대규모 전투 참여 기록",
+        arena_match_history: "아레나 전적",
+      }[field] ?? (field.includes("조회 실패") ? field : "기타 비공개 기록"))).join(", "),
       interpretationKo:
         "소모품·전문 스펙 등 비공개/누락 항목으로 인해 분석 신뢰도를 보수적으로 조정했습니다.",
     });
@@ -327,7 +332,9 @@ export function analyzeCharacterSnapshot(
 
   const primaryLabel = likelyContentModes[0]?.labelKo ?? "솔로";
   const topWeaponLabel = topWeapon?.weaponName ?? "주력 무기 미확인";
-  const summaryKo = `최근 ${windowDays}일 기준 ${primaryLabel} 성향이 가장 뚜렷하며, ${topWeaponLabel} 중심의 ${equipmentPatterns[0]?.styleTags.join("·") ?? "근접"} 플레이 패턴을 보입니다. (분석 신뢰도 ${confidence.toFixed(2)})`;
+  const summaryKo = totalPvpKills < 3
+    ? "공개 킬 표본이 적어 교전 성향을 판단하기 어렵습니다."
+    : `최근 ${windowDays}일 공개 표본에서 ${primaryLabel} 지표가 가장 높습니다. ${topWeaponLabel} · ${equipmentPatterns[0]?.styleTags.join(" · ") ?? "장비 정보 부족"}`;
 
   return {
     analyzerVersion: ANALYZER_VERSION,

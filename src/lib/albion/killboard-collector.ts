@@ -114,7 +114,12 @@ export async function collectKillboardEvents(
 
   const task = (async () => {
     try {
-      const offsets = [0, 51, 102, 153, 204, 255];
+      // The homepage probe also refreshes meta data. Share the battle cooldown
+      // instead of issuing six concurrent requests while the API recovers.
+      const pause = await prisma.apiCache.findUnique({where:{key:"battle-history-pause"}});
+      const limited = pause && +pause.expiresAt > now;
+      if (limited && Number((pause.payload as {until?:number})?.until) > now) return 0;
+      const offsets = limited ? [0] : [0, 51, 102, 153, 204, 255];
       const pages = await Promise.allSettled(
         offsets.map((offset) => fetchEventsPage(region, offset)),
       );
@@ -145,6 +150,7 @@ export async function collectKillboardEvents(
           scale: classifyScale(participants),
           participants,
           totalKillFame: clampInt(ev.TotalVictimKillFame),
+          killerName: ev.Killer.Name,
           killerWeapon: stripTierEnchant(kEq?.MainHand?.Type),
           killerOffhand: stripTierEnchant(kEq?.OffHand?.Type),
           killerHead: stripTierEnchant(kEq?.Head?.Type),

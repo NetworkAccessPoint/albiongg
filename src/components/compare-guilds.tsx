@@ -17,6 +17,7 @@ type Props = {
   feed: Feed;
   region: AlbionRegion;
   playerId?: string;
+  initialPair?: [string, string];
   expected?: number;
 };
 
@@ -25,17 +26,18 @@ export function CompareGuilds({
   feed,
   region,
   playerId,
+  initialPair,
   expected,
 }: Props) {
   const guilds = teams.filter((t) => t.key !== "unguilded");
   const [leftKey, setLeft] = useState(
     () =>
-      guilds.find((t) => t.members.some((m) => m.id === playerId))?.key ??
+      initialPair?.[0] ?? guilds.find((t) => t.members.some((m) => m.id === playerId))?.key ??
       guilds[0]?.key,
   );
-  const [rightKey, setRight] = useState<string>();
+  const [rightKey, setRight] = useState<string | undefined>(initialPair?.[1]);
   const [filter, setFilter] = useState("");
-  const [onlyPair, setOnlyPair] = useState(false);
+  const [onlyPair, setOnlyPair] = useState(!!initialPair);
   const left = guilds.find((t) => t.key === leftKey);
   const right =
     left &&
@@ -71,8 +73,8 @@ export function CompareGuilds({
         <section className="rounded-xl border border-obsidian-700 bg-obsidian-950 p-4 sm:p-6">
           <h3 className="font-bold">길드 맞대결</h3>
           <p className="mb-4 mt-1 text-xs leading-5 text-slate-400">
-            기준 길드와 처치를 가장 많이 주고받은 길드를 먼저 보여줍니다. 전투
-            전체 전과와 직접 교전 기록을 구분해 보세요.
+            {initialPair ? "라이벌 전적에서 선택한 두 길드를 먼저 보여줍니다." : "기준 길드와 처치를 가장 많이 주고받은 길드를 먼저 보여줍니다."}
+            {" "}전투 전체 전과와 직접 교전 기록을 구분해 보세요.
           </p>
           <div className="grid grid-cols-2 gap-3">
             {[left, right].map((team, i) => (
@@ -173,7 +175,10 @@ export function CompareGuilds({
         </section>
       )}
       {left && <BattleChart key={left.key} guild={left} feed={feed} />}
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div
+        id="roster"
+        className="flex flex-wrap items-center justify-between gap-3"
+      >
         <h3 className="font-bold">참가 명단</h3>
         <input
           className="w-full rounded-lg border border-obsidian-600 bg-obsidian-950 px-3 py-2 text-sm sm:w-64"

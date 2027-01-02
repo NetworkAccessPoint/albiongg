@@ -1,10 +1,12 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { getDbCache, setDbCache } from "@/lib/db-cache";
+import { prisma } from "@/lib/db";
+import type { Prisma } from "@prisma/client";
 
 const ID_RE = /^[a-f0-9]{8,16}$/;
 
 const updateSchema = z.object({
+  updatedAt: z.string().datetime(),
   name: z.string().trim().min(1).max(60),
   anchorZone: z.string().trim().max(80).nullable().optional(),
   nodes: z.array(z.unknown()).max(120),
@@ -25,7 +27,9 @@ export async function GET(
     );
   }
 
-  const hit = await getDbCache<Record<string, unknown>>(`avalon_room:${id}`);
+  const hit = await prisma.apiCache.findFirst({
+    where: { key: `avalon_room:${id}`, expiresAt: { gt: new Date() } },
+  });
   if (!hit) {
     return NextResponse.json(
       { ok: false, error: { message: "공유 맵을 찾을 수 없거나 만료되었습니다." } },
@@ -65,15 +69,25 @@ export async function PUT(
     edges: parsed.data.edges,
     trash: parsed.data.trash,
     audit: parsed.data.audit,
-    updatedAt: new Date().toISOString(),
+    updatedAt: new Date(Math.max(Date.now(), Date.parse(parsed.data.updatedAt) + 1)).toISOString(),
   };
 
-  await setDbCache(
-    `avalon_room:${id}`,
-    "avalon_map",
-    payload,
-    30 * 24 * 60 * 60 * 1000,
-  );
+  try {
+    const { count } = await prisma.apiCache.updateMany({
+      where: {
+        key: `avalon_room:${id}`,
+        expiresAt: { gt: new Date() },
+        payload: { path: ["updatedAt"], equals: parsed.data.updatedAt },
+      },
+      data: {
+        payload: payload as Prisma.InputJsonValue,
+        expiresAt: new Date(Date.now() + 30 * 86400000),
+      },
+    });
+    if (!count) return NextResponse.json({ ok: false }, { status: 409 });
+  } catch {
+    return NextResponse.json({ ok: false }, { status: 503 });
+  }
 
   return NextResponse.json({ ok: true, data: payload });
 }

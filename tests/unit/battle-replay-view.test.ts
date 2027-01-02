@@ -22,10 +22,10 @@ it("replaces the chart with a paused replay for a single battle", () => {
   expect(html).toContain("추정");
   expect(html).toContain("장비 미확인");
   expect(html).not.toContain("시간대별 교전 흐름");
-  expect(html).not.toContain("이후 기록 없음");
+  expect(html).not.toContain("일부 처치 누락");
 });
 it("says how many kills are missing", () =>
-  expect(draw(2, { battleId: 9, totalKills: 5 })).toContain("5킬 중 2킬 기록 · 이후 기록 없음"));
+  expect(draw(2, { battleId: 9, totalKills: 5 })).toContain("5킬 중 2킬 기록 · 일부 처치 누락"));
 it("keeps the existing chart for merged battles", () => {
   expect(draw(2, null)).toContain("시간대별 교전 흐름");
   expect(draw(2, null)).not.toContain("전투 리플레이");

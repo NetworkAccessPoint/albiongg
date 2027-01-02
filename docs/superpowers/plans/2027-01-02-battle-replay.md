@@ -139,7 +139,7 @@ it("does not jump after a hidden tab and stops at the end", () => {
 
 it("keeps highlights readable at high speed and states missing records", () => {
   expect([highlightMs(1), highlightMs(4), highlightMs(10)]).toEqual([2500, 2500, 6000]);
-  expect(coverageText(350, 497)).toBe("497킬 중 350킬 기록 · 이후 기록 없음");
+  expect(coverageText(350, 497)).toBe("497킬 중 350킬 기록 · 일부 처치 누락");
   expect(coverageText(497, 497)).toBeNull();
 });
 ```
@@ -167,7 +167,9 @@ git add src/lib/albion/battle-replay.ts src/lib/albion/battle-analytics.ts tests
 git commit -m "feat(battles): add battle replay data and rules"
 ```
 
-### Task 2: 덜 받은 전투의 캐시 시간
+### Task 2: 덜 받은 전투의 캐시 시간 (제외됨)
+
+> 최신 `main`이 같은 문제를 이미 해결해, 합칠 때 이 작업의 코드를 뺐다.
 
 **Files:**
 - Modify: `src/lib/albion/gameinfo.ts` (`battleEvents`의 1500 상한)
@@ -258,10 +260,10 @@ it("replaces the chart with a paused replay for a single battle", () => {
   expect(html).toContain("추정");
   expect(html).toContain("장비 미확인");
   expect(html).not.toContain("시간대별 교전 흐름");
-  expect(html).not.toContain("이후 기록 없음");
+  expect(html).not.toContain("일부 처치 누락");
 });
 it("says how many kills are missing", () =>
-  expect(draw(2, { battleId: 9, totalKills: 5 })).toContain("5킬 중 2킬 기록 · 이후 기록 없음"));
+  expect(draw(2, { battleId: 9, totalKills: 5 })).toContain("5킬 중 2킬 기록 · 일부 처치 누락"));
 it("keeps the existing chart for merged battles", () => {
   expect(draw(2, null)).toContain("시간대별 교전 흐름");
   expect(draw(2, null)).not.toContain("전투 리플레이");

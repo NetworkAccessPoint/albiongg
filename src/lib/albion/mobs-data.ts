@@ -346,7 +346,7 @@ export const MOBS_DB: MobRecord[] = [
   // 아발론인 (Avalonian)
   {
     id: "avalon-sir-bedivere",
-    nameKo: "아발론 성기사 보스 (Sir Bedivere)",
+    nameKo: "베디비어 경 (Sir Bedivere)",
     nameEn: "Sir Bedivere",
     faction: "아발론인",
     type: "보스",
@@ -369,7 +369,7 @@ export const MOBS_DB: MobRecord[] = [
   },
   {
     id: "avalon-gold-chest-boss",
-    nameKo: "아발론 황금 상자 수호자",
+    nameKo: "아발로니안 구조물 (Avalonian Construct)",
     nameEn: "Avalonian Construct",
     faction: "아발론인",
     type: "보스",
@@ -462,7 +462,7 @@ export const MOBS_DB: MobRecord[] = [
   },
   {
     id: "mists-fey-dragon",
-    nameKo: "요정 용 (Fey Dragon)",
+    nameKo: "요정용 (Fey Dragon)",
     nameEn: "Fey Dragon",
     faction: "생물·안개",
     type: "보스",

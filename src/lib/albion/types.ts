@@ -28,7 +28,14 @@ export interface NormalizedLoadoutUsage {
   lastSeenAt: string | null;
 }
 
+type Outcomes = { kills: number; deaths: number };
 export interface NormalizedCharacterSnapshot {
+  trend?: {
+    daily: Outcomes[];
+    week: Outcomes;
+    month: Outcomes;
+    weapons: Array<{ name: string; week: Outcomes; month: Outcomes }>;
+  };
   externalId: string;
   name: string;
   region: AlbionRegion;

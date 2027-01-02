@@ -76,6 +76,7 @@ interface WorkspaceState {
 }
 
 const LOCAL_WS_KEY = "albiongg_avalon_workspace_v1";
+const draftPrefix = (id: string) => "albiongg:avalon:draft:" + id + ":";
 const WEBHOOK_KEY = "albiongg_avalon_webhook_v1";
 const NICK_KEY = "albiongg_avalon_scout_nick_v1";
 
@@ -184,17 +185,22 @@ export function AvalonPortalWorkspace({
   initialMapId,
   externalAddZone,
   onClearExternalAdd,
+  onShared,
 }: {
   initialMapId?: string | null;
   externalAddZone: AvalonZone | null;
   onClearExternalAdd: () => void;
+  onShared: (id: string) => void;
 }) {
   const [subTab, setSubTab] = useState<"graph" | "list" | "trash" | "settings">(
     "graph",
   );
   const [mapId, setMapId] = useState<string | null>(initialMapId ?? null);
+  const [mapReady, setMapReady] = useState(!initialMapId);
+  const [loadError, setLoadError] = useState(false);
+  const [manualCopy, setManualCopy] = useState("");
   const [state, setState] = useState<WorkspaceState>(() => {
-    if (typeof window === "undefined") return DEFAULT_STATE;
+    if (initialMapId || typeof window === "undefined") return DEFAULT_STATE;
     try {
       const raw = window.localStorage.getItem(LOCAL_WS_KEY);
       if (!raw) return DEFAULT_STATE;
@@ -248,53 +254,141 @@ export function AvalonPortalWorkspace({
     } catch {}
   }, [scoutNick, webhookUrl]);
 
-  // Persist workspace locally & sync to DB if shared mapId is active
-  const pushToServer = useCallback(
-    async (id: string, next: WorkspaceState) => {
-      try {
-        await fetch(`/api/avalon-maps/${id}`, {
+  const latest = useRef(state);
+  const revision = useRef("");
+  const saving = useRef(false);
+  const pending = useRef<WorkspaceState | null>(null);
+  const dragging = useRef(false);
+  const [saveError, setSaveError] = useState("");
+  const [saveStatus, setSaveStatus] = useState("");
+  const resumeAfterFork = useRef(false);
+  const draftKey = useRef("");
+  const draftValue = useRef("");
+  function clearDraft() {
+    try {
+      if (draftKey.current && localStorage.getItem(draftKey.current) === draftValue.current)
+        localStorage.removeItem(draftKey.current);
+    } catch {}
+    draftKey.current = "";
+  }
+
+  useEffect(() => {
+    if (!mapId || pending.current) return;
+    try {
+      const key = Object.keys(localStorage).filter(k => k.startsWith(draftPrefix(mapId))).sort().pop();
+      if (!key) return;
+      const raw = localStorage.getItem(key);
+      if (!raw) return;
+      const draft = JSON.parse(raw);
+      if (!Array.isArray(draft.nodes) || !Array.isArray(draft.edges)) return;
+      draftKey.current = key;
+      draftValue.current = raw;
+      latest.current = pending.current = draft;
+      setState(draft);
+      setMapReady(true);
+      setSaveError("임시 저장된 수정본을 복구했습니다.");
+      setSaveStatus("임시 저장됨");
+    } catch {
+      setSyncNotice("이 브라우저에서 임시 저장한 내용을 확인할 수 없습니다.");
+    }
+  }, [mapId]);
+
+  const pushToServer = useCallback(async (id: string, next: WorkspaceState) => {
+    pending.current = next;
+    try {
+      draftKey.current ||= draftPrefix(id) + Date.now() + ":" + crypto.randomUUID();
+      draftValue.current = JSON.stringify(next);
+      localStorage.setItem(draftKey.current, draftValue.current);
+      setSaveStatus("임시 저장됨");
+    } catch {
+      setSaveStatus("임시 저장 불가 · 화면을 닫지 마세요");
+    }
+    if (saving.current || saveError) return;
+    saving.current = true;
+    setSaveStatus("저장 중…");
+    try {
+      while (pending.current) {
+        const snapshot: WorkspaceState = pending.current;
+        const response = await fetch(`/api/avalon-maps/${id}`, {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(next),
+          body: JSON.stringify({ ...snapshot, updatedAt: revision.current }),
+          signal: AbortSignal.timeout(15000),
         });
-      } catch {}
-    },
-    [],
-  );
+        if (response.status === 409) {
+          setSaveStatus("동기화 충돌");
+          setSaveError("다른 사용자가 먼저 수정했거나 지도가 만료됐습니다.");
+          return;
+        }
+        if (!response.ok) throw new Error();
+        revision.current = (await response.json()).data.updatedAt;
+        if (snapshot === pending.current) pending.current = null;
+      }
+      clearDraft();
+      setSaveStatus("저장 완료");
+      setLoadError(false);
+    } catch {
+      setSaveStatus("저장 실패");
+      setSaveError("공유 지도에 저장하지 못했습니다.");
+    } finally {
+      saving.current = false;
+    }
+  }, [saveError]);
 
   const commitState = useCallback(
     (updater: (prev: WorkspaceState) => WorkspaceState) => {
-      setState((prev) => {
-        const next = updater(prev);
+      const next = updater(latest.current);
+      latest.current = next;
+      setState(next);
+      if (mapId) void pushToServer(mapId, next);
+      else {
         try {
           window.localStorage.setItem(LOCAL_WS_KEY, JSON.stringify(next));
-        } catch {}
-        if (mapId) {
-          void pushToServer(mapId, next);
+        } catch {
+          setSyncNotice("브라우저에 저장하지 못했습니다. 창을 닫기 전에 공유 지도로 저장하세요.");
         }
-        return next;
-      });
+      }
     },
     [mapId, pushToServer],
   );
+
+  useEffect(() => {
+    if (resumeAfterFork.current && mapId && pending.current && !saveError) {
+      resumeAfterFork.current = false;
+      void pushToServer(mapId, pending.current);
+    }
+    function warn(event: BeforeUnloadEvent) {
+      if (pending.current) event.preventDefault();
+    }
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [mapId, saveError, pushToServer]);
 
   // Load & poll shared guild map every 10s when mapId is present
   useEffect(() => {
     if (!mapId) return;
     let active = true;
     const load = async () => {
+      if (pending.current || dragging.current) return;
+      const before = latest.current;
       try {
         const res = await fetch(`/api/avalon-maps/${mapId}`, {
           cache: "no-store",
         });
         const json = (await res.json()) as {
           ok: boolean;
-          data?: WorkspaceState;
+          data?: WorkspaceState & { updatedAt: string };
         };
-        if (active && json.ok && json.data) {
-          setState({ ...DEFAULT_STATE, ...json.data });
-        }
-      } catch {}
+        if (!active || pending.current || dragging.current || before !== latest.current) return;
+        if (!json.ok || !json.data) throw new Error();
+        revision.current = json.data.updatedAt;
+        latest.current = { ...DEFAULT_STATE, ...json.data };
+        setState(latest.current);
+        setLoadError(false);
+        setMapReady(true);
+      } catch {
+        if (active) setLoadError(true);
+      }
     };
     void load();
     const timer = setInterval(load, 10_000);
@@ -321,7 +415,7 @@ export function AvalonPortalWorkspace({
 
   // Handle adding a zone clicked from the 400-zone directory
   useEffect(() => {
-    if (!externalAddZone) return;
+    if (!externalAddZone || !mapReady) return;
     const z = externalAddZone;
     commitState((prev) => {
       if (prev.nodes.some((n) => n.label === z.name)) return prev;
@@ -345,7 +439,7 @@ export function AvalonPortalWorkspace({
     });
     onClearExternalAdd();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [externalAddZone]);
+  }, [externalAddZone, mapReady]);
 
   // Search suggestions for adding/connecting nodes (400 Avalon + 413 Royal/Outlands/Brecilien)
   const targetMatches = useMemo(() => {
@@ -536,7 +630,21 @@ export function AvalonPortalWorkspace({
     if (selectedNodeId === nodeId) setSelectedNodeId(null);
   }
 
+  async function copyMapText(text: string) {
+    try {
+      await navigator.clipboard.writeText(text);
+      setManualCopy("");
+      return true;
+    } catch {
+      setManualCopy(text);
+      return false;
+    }
+  }
+
+  const creating = useRef(false);
   async function handleCreateSharedMap() {
+    if (creating.current) return;
+    creating.current = true;
     setSyncNotice(null);
     try {
       const res = await fetch("/api/avalon-maps", {
@@ -544,21 +652,36 @@ export function AvalonPortalWorkspace({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(state),
       });
-      const json = (await res.json()) as { ok: boolean; data?: { id: string } };
+      const json = (await res.json()) as { ok: boolean; data?: { id: string; updatedAt: string } };
       if (!json.ok || !json.data) {
         setSyncNotice("공유 맵 생성에 실패했습니다.");
         return;
       }
       const newId = json.data.id;
+      clearDraft();
+      setSaveStatus("저장 완료");
+      revision.current = json.data.updatedAt;
+      pending.current = null;
+      setSaveError("");
       setMapId(newId);
+      if (latest.current !== state) {
+        resumeAfterFork.current = true;
+        pending.current = latest.current;
+      }
+      onShared(newId);
       const shareUrl = `${window.location.origin}/avalon?map=${newId}`;
       window.history.replaceState(null, "", `/avalon?map=${newId}`);
-      await navigator.clipboard.writeText(shareUrl).catch(() => {});
+      if (!(await copyMapText(shareUrl))) {
+        setSyncNotice("길드 공유 맵을 생성했습니다.");
+        return;
+      }
       setCopiedLink(true);
       setTimeout(() => setCopiedLink(false), 3000);
       setSyncNotice("길드 공유 맵이 생성되고 링크가 복사되었습니다! (10초마다 자동 동기화)");
     } catch {
       setSyncNotice("네트워크 오류로 공유 맵을 생성하지 못했습니다.");
+    } finally {
+      creating.current = false;
     }
   }
 
@@ -568,7 +691,7 @@ export function AvalonPortalWorkspace({
       return;
     }
     const shareUrl = `${window.location.origin}/avalon?map=${mapId}`;
-    await navigator.clipboard.writeText(shareUrl).catch(() => {});
+    if (!(await copyMapText(shareUrl))) return;
     setCopiedLink(true);
     setTimeout(() => setCopiedLink(false), 2500);
   }
@@ -596,7 +719,7 @@ export function AvalonPortalWorkspace({
 
   async function handleCopyDiscord() {
     if (!discordSummaryText) return;
-    await navigator.clipboard.writeText(discordSummaryText).catch(() => {});
+    if (!(await copyMapText(discordSummaryText))) return;
     setCopiedDiscord(true);
     setTimeout(() => setCopiedDiscord(false), 2500);
   }
@@ -651,30 +774,34 @@ export function AvalonPortalWorkspace({
   // SVG Pointer Dragging
   function handleSvgPointerMove(e: React.PointerEvent<SVGSVGElement>) {
     if (!draggingId || !svgRef.current) return;
-    const rect = svgRef.current.getBoundingClientRect();
-    const x = Math.max(
-      55,
-      Math.min(725, ((e.clientX - rect.left) / rect.width) * 780),
-    );
-    const y = Math.max(
-      40,
-      Math.min(400, ((e.clientY - rect.top) / rect.height) * 440),
-    );
-    setState((prev) => ({
+    const matrix = svgRef.current.querySelector("g")?.getScreenCTM();
+    if (!matrix) return;
+    const point = new DOMPoint(e.clientX, e.clientY).matrixTransform(matrix.inverse());
+    const x = Math.max(68, Math.min(712, point.x));
+    const y = Math.max(40, Math.min(400, point.y));
+    const prev = latest.current;
+    latest.current = {
       ...prev,
       nodes: prev.nodes.map((n) =>
         n.id === draggingId ? { ...n, x: Math.round(x), y: Math.round(y) } : n,
       ),
-    }));
+    };
+    setState(latest.current);
   }
 
   function handleSvgPointerUp() {
-    if (!draggingId) return;
+    if (!dragging.current) return;
+    dragging.current = false;
     setDraggingId(null);
-    try {
-      window.localStorage.setItem(LOCAL_WS_KEY, JSON.stringify(state));
-    } catch {}
-    if (mapId) void pushToServer(mapId, state);
+    commitState(prev => prev);
+  }
+
+  if (!mapReady) {
+    return (
+      <p role="status" className="panel-surface p-4 text-sm">
+        {loadError ? "공유 지도를 불러오지 못했습니다. 주소를 확인하세요. 10초마다 다시 시도합니다." : "공유 지도를 불러오는 중…"}
+      </p>
+    );
   }
 
   return (
@@ -696,6 +823,7 @@ export function AvalonPortalWorkspace({
           ) : (
             <span className="badge-slate">개인 로컬 맵</span>
           )}
+          {mapId && <span role="status" className="text-xs text-slate-300">{saveStatus}</span>}
           {state.anchorZone && (
             <span className="inline-flex items-center gap-1 rounded bg-amberforge-500/15 px-2 py-0.5 text-[11px] font-bold text-amberforge-300">
               <Anchor size={11} />홈: {state.anchorZone}
@@ -741,14 +869,35 @@ export function AvalonPortalWorkspace({
         </div>
       </div>
 
+      {loadError && <p role="alert" className="text-sm text-amberforge-300">공유 지도 동기화가 지연되고 있습니다.</p>}
+      {manualCopy && (
+        <label className="block text-sm text-amberforge-300">
+          자동 복사가 차단됐습니다. 아래 내용을 직접 복사하세요.
+          <textarea
+            aria-label="직접 복사할 내용"
+            className="mt-2 block w-full rounded-lg bg-obsidian-950 p-3 text-slate-200"
+            value={manualCopy}
+            onFocus={(e) => e.target.select()}
+            readOnly
+          />
+        </label>
+      )}
+      {saveError && (
+        <div role="alert" className="space-y-2 p-3 text-sm text-amber-300">
+          <p>{saveError} 공유 원본에는 반영되지 않았습니다. 새 지도로 저장하면 별도 링크가 생성됩니다.</p>
+          <button type="button" className="btn-forge" onClick={handleCreateSharedMap}>새 공유 지도로 저장</button>
+          <button type="button" className="ml-3 underline" onClick={() => {
+            if (window.confirm("저장하지 않은 변경 사항을 버리고 다시 불러올까요?")) { clearDraft(); pending.current = null; window.location.reload(); }
+          }}>변경 취소 후 다시 불러오기</button>
+        </div>
+      )}
       {syncNotice && (
         <p className="rounded-lg border border-amberforge-500/35 bg-amberforge-500/10 px-3.5 py-2 text-xs text-amberforge-300">
           {syncNotice}
         </p>
       )}
 
-      {/* Sub-Tabs (Graph / List / Trash / Settings & Audit) */}
-      <div className="flex flex-wrap gap-2">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         {(
           [
             { id: "graph", label: "그래프 보기", icon: Network },
@@ -770,8 +919,9 @@ export function AvalonPortalWorkspace({
             <button
               key={t.id}
               type="button"
+              aria-pressed={subTab === t.id}
               onClick={() => setSubTab(t.id)}
-              className={`inline-flex items-center gap-1.5 rounded-lg border px-3.5 py-2 text-xs font-bold transition ${
+              className={`inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg border px-1.5 py-2 text-xs font-bold transition ${
                 subTab === t.id
                   ? "border-amberforge-400 bg-amberforge-500/20 text-amberforge-300"
                   : "border-obsidian-700 bg-obsidian-950 text-slate-300 hover:border-obsidian-500"
@@ -811,9 +961,13 @@ export function AvalonPortalWorkspace({
                 type="search"
                 value={targetQuery}
                 onChange={(e) => setTargetQuery(e.target.value)}
-                placeholder="아발론(400) · 로얄(127) · 아웃랜드(284) 구역명 검색 (예: Battlebrae, Arthur, ce av)"
+                aria-label="연결할 구역 검색"
+                placeholder="연결할 구역 검색 (예: ce av)"
                 className="w-full rounded-lg border border-obsidian-700 bg-obsidian-950 px-3 py-2 text-xs text-slate-100 placeholder:text-slate-500 focus:border-amberforge-400 focus:outline-none"
               />
+              {targetQuery.trim() && !targetMatches.length && (
+                <p role="status" className="mt-1 text-xs text-amberforge-300">일치하는 구역이 없습니다.</p>
+              )}
               {targetQuery.trim() && targetMatches.length > 0 && (
                 <div className="absolute z-30 mt-1 max-h-64 w-full overflow-y-auto rounded-lg border border-obsidian-700 bg-obsidian-950 shadow-xl">
                   {targetMatches.map((m) => (
@@ -892,7 +1046,7 @@ export function AvalonPortalWorkspace({
       {subTab === "graph" && (
         <div className="grid gap-4 lg:grid-cols-12">
           <div className="panel-surface relative overflow-hidden p-3 lg:col-span-8">
-            <div className="mb-2 flex items-center justify-between text-xs text-slate-400">
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
               <span>
                 노드를 드래그해 배치하고, 클릭하면 <strong>최단 탈출 경로(Way Out)</strong>와 타이머 편집이 열립니다.
               </span>
@@ -901,15 +1055,16 @@ export function AvalonPortalWorkspace({
                   type="button"
                   aria-label="축소"
                   onClick={() => setZoom((z) => Math.max(0.7, z - 0.15))}
-                  className="rounded border border-obsidian-700 p-1 hover:text-slate-100"
+                  className="rounded border border-obsidian-700 p-2.5 hover:text-slate-100"
                 >
                   <ZoomOut size={13} />
                 </button>
+                <button type="button" aria-label="배율 초기화" className="min-h-10 w-12 text-amberforge-300" onClick={() => setZoom(1)}>{Math.round(zoom * 100)}%</button>
                 <button
                   type="button"
                   aria-label="확대"
                   onClick={() => setZoom((z) => Math.min(1.5, z + 0.15))}
-                  className="rounded border border-obsidian-700 p-1 hover:text-slate-100"
+                  className="rounded border border-obsidian-700 p-2.5 hover:text-slate-100"
                 >
                   <ZoomIn size={13} />
                 </button>
@@ -924,8 +1079,7 @@ export function AvalonPortalWorkspace({
                     아직 매핑된 아발론 구역이 없습니다
                   </p>
                   <p className="text-xs text-slate-400">
-                    위 검색창에서 구역을 추가하거나 &lsquo;구역 도감&rsquo; 탭에서
-                    + 포탈 맵 추가를 눌러 실시간 포탈 그래프를 만들어 보세요.
+                    위 검색창에서 구역을 찾거나 구역 도감에서 ‘그래프 추가’를 누르세요.
                   </p>
                 </div>
               </div>
@@ -935,8 +1089,9 @@ export function AvalonPortalWorkspace({
                 viewBox="0 0 780 440"
                 onPointerMove={handleSvgPointerMove}
                 onPointerUp={handleSvgPointerUp}
+                onPointerCancel={handleSvgPointerUp}
                 onPointerLeave={handleSvgPointerUp}
-                className="h-[420px] w-full select-none rounded-xl border border-obsidian-800 bg-obsidian-950"
+                className="aspect-[780/440] w-full select-none rounded-xl border border-obsidian-800 bg-obsidian-950"
               >
                 <g
                   transform={`translate(${390 * (1 - zoom)}, ${220 * (1 - zoom)}) scale(${zoom})`}
@@ -1014,9 +1169,10 @@ export function AvalonPortalWorkspace({
                           ev.stopPropagation();
                           setSelectedNodeId(n.id);
                           setBranchFromId(n.id);
+                          dragging.current = true;
                           setDraggingId(n.id);
                         }}
-                        className="cursor-grab active:cursor-grabbing"
+                        className="touch-none cursor-grab active:cursor-grabbing"
                       >
                         <rect
                           x={-68}
@@ -1229,7 +1385,7 @@ export function AvalonPortalWorkspace({
               활성화된 포탈 연결이 없습니다.
             </p>
           ) : (
-            <table className="w-full text-left text-xs">
+            <table className="market-table w-full text-left text-xs">
               <thead>
                 <tr className="border-b border-obsidian-700 text-slate-400">
                   <th className="py-2 pr-3">연결 구간</th>
@@ -1244,12 +1400,12 @@ export function AvalonPortalWorkspace({
                   .sort((a, b) => a.expiresAtMs - b.expiresAtMs)
                   .map((e) => (
                     <tr key={e.id} className="hover:bg-obsidian-900/50">
-                      <td className="py-2.5 pr-3 font-bold text-slate-100">
+                      <td data-label="연결 구간" className="py-2.5 pr-3 font-bold text-slate-100">
                         {nodeMap.get(e.from)?.label ?? "?"} ↔{" "}
                         {nodeMap.get(e.to)?.label ?? "?"}
                       </td>
-                      <td className="py-2.5 pr-3 text-sky-300">{e.size}</td>
-                      <td className="py-2.5 pr-3">
+                      <td data-label="크기" className="py-2.5 pr-3 text-sky-300">{e.size}</td>
+                      <td data-label="남은 시간" className="py-2.5 pr-3">
                         <span className="inline-flex items-center gap-1 font-mono font-bold text-amberforge-300">
                           <Clock size={11} />
                           {e.closed
@@ -1257,22 +1413,22 @@ export function AvalonPortalWorkspace({
                             : fmtLiveTimer(e.expiresAtMs, nowMs)}
                         </span>
                       </td>
-                      <td className="py-2.5 pr-3 text-slate-400">
+                      <td data-label="등록자" className="py-2.5 pr-3 text-slate-400">
                         {e.createdBy}
                       </td>
-                      <td className="py-2.5 text-right">
+                      <td data-label="작업" className="py-2.5 text-right">
                         <div className="inline-flex items-center gap-1.5">
                           <button
                             type="button"
                             onClick={() => extendEdge(e.id, 60)}
-                            className="rounded border border-obsidian-700 px-2 py-0.5 text-[11px] text-slate-300 hover:border-amberforge-400"
+                            className="min-h-9 rounded border border-obsidian-700 px-2 py-0.5 text-[11px] text-slate-300 hover:border-amberforge-400"
                           >
                             +1h
                           </button>
                           <button
                             type="button"
                             onClick={() => deleteEdgeToTrash(e.id)}
-                            className="rounded border border-obsidian-700 px-2 py-0.5 text-[11px] text-crimson-300 hover:border-crimson-400"
+                            className="min-h-9 rounded border border-obsidian-700 px-2 py-0.5 text-[11px] text-crimson-300 hover:border-crimson-400"
                           >
                             삭제
                           </button>

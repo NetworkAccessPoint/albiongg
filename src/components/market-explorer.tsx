@@ -1,6 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Trade } from "./trade";
+import { usePageReturn } from "./use-page-return";
+
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Calculator,
   Download,
@@ -17,19 +20,36 @@ import {
 } from "lucide-react";
 import type { GoldPricePoint } from "@/lib/albion/market";
 import type { AlbionRegion } from "@/lib/albion/types";
-import { CraftingCalculator } from "./crafting-calculator";
-import { EnchantCalculator } from "./enchant-calculator";
-import { HideoutBonusPanel } from "./hideout-bonus-panel";
-import { IslandPlanner } from "./island-planner";
+import dynamic from "next/dynamic";
 import { RefiningCalculator } from "./refining-calculator";
 
+function loadingTool() {
+  return (
+    <p role="status" className="panel-surface p-4 text-sm">
+      계산기를 불러오는 중…
+    </p>
+  );
+}
+
+const CraftingCalculator = dynamic(
+  () => import("./crafting-calculator").then((m) => m.CraftingCalculator),
+  { loading: loadingTool },
+);
+const EnchantCalculator = dynamic(
+  () => import("./enchant-calculator").then((m) => m.EnchantCalculator),
+  { loading: loadingTool },
+);
+const HideoutBonusPanel = dynamic(
+  () => import("./hideout-bonus-panel").then((m) => m.HideoutBonusPanel),
+  { loading: loadingTool },
+);
+const IslandPlanner = dynamic(
+  () => import("./island-planner").then((m) => m.IslandPlanner),
+  { loading: loadingTool },
+);
+
 type EconomyTab =
-  | "refine"
-  | "craft"
-  | "enchant"
-  | "island"
-  | "hideout"
-  | "gold";
+  "trade" | "refine" | "craft" | "enchant" | "island" | "hideout" | "gold";
 
 interface GoldSignal {
   verdict:
@@ -59,8 +79,7 @@ function analyzeGoldSignal(points: GoldPricePoint[]): GoldSignal {
   const sliceSize = Math.max(2, Math.floor(prices.length / 4));
   const recentSlice = prices.slice(-sliceSize);
   const prevSlice = prices.slice(-sliceSize * 2, -sliceSize);
-  const recentAvg =
-    recentSlice.reduce((a, b) => a + b, 0) / recentSlice.length;
+  const recentAvg = recentSlice.reduce((a, b) => a + b, 0) / recentSlice.length;
   const prevAvg =
     prevSlice.length > 0
       ? prevSlice.reduce((a, b) => a + b, 0) / prevSlice.length
@@ -137,90 +156,96 @@ interface GoldTrade {
 
 const PORTFOLIO_STORAGE_KEY = "albiongg_gold_portfolio_v1";
 
-function GoldPortfolio({ currentGoldPrice }: { currentGoldPrice: number }) {
-  const [trades, setTrades] = useState<GoldTrade[]>(() => {
-    if (typeof window === "undefined") return [];
-    try {
-      const raw = window.localStorage.getItem(PORTFOLIO_STORAGE_KEY);
-      if (!raw) return [];
-      const parsed = JSON.parse(raw);
-      return Array.isArray(parsed) ? (parsed as GoldTrade[]) : [];
-    } catch {
-      return [];
-    }
-  });
+function readLedger(key: string): GoldTrade[] {
+  try {
+    const value = JSON.parse(window.localStorage.getItem(key) ?? "[]");
+    return Array.isArray(value) ? value : [];
+  } catch { return []; }
+}
 
+function position(trades: GoldTrade[]) {
+  let heldGold = 0, avgBuyPrice = 0;
+  for (const t of [...trades].reverse()) {
+    if (t.type === "buy") {
+      avgBuyPrice = (heldGold * avgBuyPrice + t.amount * t.unitPrice) / (heldGold + t.amount);
+      heldGold += t.amount;
+    } else {
+      if (t.amount > heldGold) return null;
+      heldGold -= t.amount;
+      if (!heldGold) avgBuyPrice = 0;
+    }
+  }
+  return { heldGold, avgBuyPrice };
+}
+
+function GoldPortfolio({ currentGoldPrice, region }: { currentGoldPrice: number; region: AlbionRegion }) {
+  const key = PORTFOLIO_STORAGE_KEY + ":" + region;
+  const [trades, setTrades] = useState(() => readLedger(key));
+  const [legacy] = useState(() => readLedger(PORTFOLIO_STORAGE_KEY));
   const [type, setType] = useState<"buy" | "sell">("buy");
   const [amount, setAmount] = useState(1000);
-  const [unitPrice, setUnitPrice] = useState(
-    currentGoldPrice > 0 ? currentGoldPrice : 7500,
-  );
+  const [customPrice, setUnitPrice] = useState<number>();
+  const unitPrice = customPrice ?? currentGoldPrice;
   const [memo, setMemo] = useState("");
   const [ioNotice, setIoNotice] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    try {
-      window.localStorage.setItem(
-        PORTFOLIO_STORAGE_KEY,
-        JSON.stringify(trades),
-      );
-    } catch {
-      // Ignore storage quota errors
+    const refresh = (event?: StorageEvent) => {
+      if (event && event.key && event.key !== key) return;
+      setTrades(readLedger(key));
+    };
+    window.addEventListener("storage", refresh);
+    refresh();
+    return () => window.removeEventListener("storage", refresh);
+  }, [key]);
+
+  async function save(next: GoldTrade[], message: string | null = null) {
+    if (!position(next)) {
+      setIoNotice("보유 수량을 초과하는 매도가 있습니다. 거래 순서와 수량을 확인하세요.");
+      return false;
     }
-  }, [trades]);
+    const write = () => {
+      const stored = JSON.parse(window.localStorage.getItem(key) ?? "[]");
+      if (JSON.stringify(stored) !== JSON.stringify(trades)) {
+        if (Array.isArray(stored)) setTrades(stored);
+        setIoNotice("다른 탭의 변경 사항을 반영했습니다. 거래를 확인하고 다시 시도하세요.");
+        return false;
+      }
+      window.localStorage.setItem(key, JSON.stringify(next));
+      setTrades(next);
+      setIoNotice(message);
+      return true;
+    };
+    try {
+      return navigator.locks ? await navigator.locks.request(key, write) : write();
+    } catch {
+      setIoNotice("브라우저에 저장하지 못했습니다. 저장 공간과 권한을 확인하세요.");
+      return false;
+    }
+  }
 
   const summary = useMemo(() => {
-    let heldGold = 0;
-    let totalBuyGold = 0;
-    let totalBuySilver = 0;
-    let realizedSilver = 0;
-
-    for (const t of trades) {
-      if (t.type === "buy") {
-        heldGold += t.amount;
-        totalBuyGold += t.amount;
-        totalBuySilver += t.amount * t.unitPrice;
-      } else {
-        heldGold -= t.amount;
-        realizedSilver += t.amount * t.unitPrice;
-      }
-    }
-
-    const avgBuyPrice = totalBuyGold > 0 ? totalBuySilver / totalBuyGold : 0;
-    const netHeld = Math.max(0, heldGold);
-    const currentValue = netHeld * currentGoldPrice;
-    const costBasisHeld = netHeld * avgBuyPrice;
-    const unrealizedPnl =
-      currentGoldPrice > 0 ? currentValue - costBasisHeld : 0;
-    const unrealizedPct =
-      costBasisHeld > 0 ? (unrealizedPnl / costBasisHeld) * 100 : 0;
-
-    return {
-      heldGold,
-      netHeld,
-      avgBuyPrice,
-      currentValue,
-      costBasisHeld,
-      unrealizedPnl,
-      unrealizedPct,
-      realizedSilver,
-    };
+    const { heldGold, avgBuyPrice } = position(trades) ?? { heldGold: 0, avgBuyPrice: 0 };
+    const currentValue = heldGold * currentGoldPrice;
+    const cost = heldGold * avgBuyPrice;
+    const unrealizedPnl = currentValue - cost;
+    return { heldGold, avgBuyPrice, currentValue, unrealizedPnl,
+      unrealizedPct: cost ? unrealizedPnl / cost * 100 : 0 };
   }, [trades, currentGoldPrice]);
 
-  function handleAddTrade(e: React.FormEvent) {
+  async function handleAddTrade(e: React.FormEvent) {
     e.preventDefault();
     if (amount <= 0 || unitPrice <= 0) return;
     const next: GoldTrade = {
       id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-      date: new Date().toISOString().slice(0, 10),
+      date: new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10),
       type,
       amount: Math.floor(amount),
       unitPrice: Math.floor(unitPrice),
       memo: memo.trim(),
     };
-    setTrades((prev) => [next, ...prev]);
-    setMemo("");
+    if (await save([next, ...trades])) setMemo("");
   }
 
   function handleExport() {
@@ -230,7 +255,7 @@ function GoldPortfolio({ currentGoldPrice }: { currentGoldPrice: number }) {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `albiongg-gold-portfolio-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `albiongg-gold-portfolio-${region}-${new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
     setIoNotice("포트폴리오 JSON 파일을 내보냈습니다.");
@@ -252,11 +277,16 @@ function GoldPortfolio({ currentGoldPrice }: { currentGoldPrice: number }) {
             x &&
             typeof x.id === "string" &&
             (x.type === "buy" || x.type === "sell") &&
-            typeof x.amount === "number" &&
-            typeof x.unitPrice === "number",
+            typeof x.date === "string" && typeof x.memo === "string" &&
+            Number.isSafeInteger(x.amount) && x.amount > 0 &&
+            Number.isSafeInteger(x.unitPrice) && x.unitPrice > 0,
         );
-        setTrades(valid);
-        setIoNotice(`${valid.length}건의 골드 거래 기록을 불러왔습니다.`);
+        if (!valid.length || valid.length !== parsed.length || new Set(valid.map(t => t.id)).size !== valid.length) {
+          setIoNotice("잘못되거나 중복된 거래가 있어 기존 내역을 유지합니다.");
+          return;
+        }
+        if (trades.length && !window.confirm("선택한 서버의 거래 내역을 파일 내용으로 교체할까요?")) return;
+        save(valid, `${valid.length}건의 골드 거래 기록을 불러왔습니다.`);
       } catch {
         setIoNotice("JSON 파일을 읽는 데 실패했습니다.");
       }
@@ -266,12 +296,12 @@ function GoldPortfolio({ currentGoldPrice }: { currentGoldPrice: number }) {
   }
 
   return (
-    <section className="panel-surface space-y-5 p-5">
+    <section id="portfolio" className="panel-surface space-y-5 p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 className="flex items-center gap-2 text-base font-extrabold text-slate-100">
-            <Wallet className="h-4 w-4 text-amberforge-400" />
-            내 골드 포트폴리오 (브라우저 자동 저장)
+            <Wallet className="h-4 w-4 text-amberforge-400" />내 골드 포트폴리오
+            (브라우저 자동 저장)
           </h2>
           <p className="mt-0.5 text-xs text-slate-400">
             매수·매도 내역을 기록하면 실시간 골드 시세 대비 평균 매수가와 평가
@@ -307,6 +337,10 @@ function GoldPortfolio({ currentGoldPrice }: { currentGoldPrice: number }) {
         </div>
       </div>
 
+      {!trades.length && legacy.length > 0 && <button type="button" className="text-sm text-amberforge-300"
+        onClick={() => save(legacy, "이전 기록을 복사했습니다. 서버가 다른 거래는 확인해 주세요.")}>
+        서버 구분이 없는 이전 기록 {legacy.length}건을 이 서버에 복사
+      </button>}
       {ioNotice && (
         <p className="rounded-lg border border-amberforge-500/30 bg-amberforge-500/10 px-3 py-2 text-xs text-amberforge-300">
           {ioNotice}
@@ -322,7 +356,7 @@ function GoldPortfolio({ currentGoldPrice }: { currentGoldPrice: number }) {
           </p>
         </div>
         <div className="rounded-xl border border-obsidian-700 bg-obsidian-950 p-3.5">
-          <p className="text-[11px] text-slate-400">평균 매수 단가</p>
+          <p className="text-[11px] text-slate-400">보유 평균 단가</p>
           <p className="mt-1 text-xl font-extrabold text-slate-100 tabular-nums">
             {summary.avgBuyPrice > 0
               ? `${Math.round(summary.avgBuyPrice).toLocaleString("ko-KR")} 실버`
@@ -344,11 +378,11 @@ function GoldPortfolio({ currentGoldPrice }: { currentGoldPrice: number }) {
               summary.unrealizedPnl >= 0 ? "text-jade-400" : "text-crimson-400"
             }`}
           >
-            {summary.netHeld > 0
+            {currentGoldPrice > 0 && summary.heldGold > 0
               ? `${summary.unrealizedPnl >= 0 ? "+" : ""}${Math.round(summary.unrealizedPnl).toLocaleString("ko-KR")}`
               : "—"}
           </p>
-          {summary.netHeld > 0 && (
+          {currentGoldPrice > 0 && summary.heldGold > 0 && (
             <p
               className={`text-[11px] font-semibold tabular-nums ${
                 summary.unrealizedPct >= 0
@@ -406,7 +440,8 @@ function GoldPortfolio({ currentGoldPrice }: { currentGoldPrice: number }) {
         <input
           type="number"
           min={1}
-          value={unitPrice}
+          required
+          value={unitPrice || ""}
           onChange={(e) =>
             setUnitPrice(Math.max(1, Number(e.target.value) || 1))
           }
@@ -444,7 +479,7 @@ function GoldPortfolio({ currentGoldPrice }: { currentGoldPrice: number }) {
           <table className="w-full text-left text-xs">
             <thead>
               <tr className="border-b border-obsidian-700 text-slate-400">
-                <th className="py-2 pr-3">날짜</th>
+                <th className="py-2 pr-3">날짜 (KST)</th>
                 <th className="py-2 pr-3">구분</th>
                 <th className="py-2 pr-3 text-right">수량</th>
                 <th className="py-2 pr-3 text-right">단가</th>
@@ -485,7 +520,7 @@ function GoldPortfolio({ currentGoldPrice }: { currentGoldPrice: number }) {
                       type="button"
                       aria-label="거래 삭제"
                       onClick={() =>
-                        setTrades((prev) => prev.filter((x) => x.id !== t.id))
+                        save(trades.filter(x => x.id !== t.id))
                       }
                       className="rounded p-1 text-slate-500 hover:bg-obsidian-800 hover:text-crimson-400"
                     >
@@ -517,6 +552,7 @@ function GoldChart({ points }: { points: GoldPricePoint[] }) {
   const span = Math.max(1, max - min);
   const latest = points[points.length - 1];
   const first = points[0];
+  const stale = Date.now() - Date.parse(latest.timestamp) > 7200000;
   const diff = latest.price - first.price;
   const pct = first.price > 0 ? (diff / first.price) * 100 : 0;
 
@@ -534,8 +570,10 @@ function GoldChart({ points }: { points: GoldPricePoint[] }) {
 
   return (
     <div className="space-y-4">
-      {/* Buy / Wait Recommendation Banner */}
-      <div className={`rounded-xl border p-4 sm:p-5 ${signal.boxClass}`}>
+      <p className="text-xs text-slate-300">마지막 시세 · {new Date(latest.timestamp).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" })} (한국 시간)</p>
+      {stale ? <p role="status" className="rounded-lg bg-amberforge-500/10 p-3 text-sm text-amberforge-300">
+        2시간 이상 지난 시세입니다. 평가 손익은 마지막 가격 기준이며 매매 신호는 보류합니다.
+      </p> : <div className={`rounded-xl border p-4 sm:p-5 ${signal.boxClass}`}>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
             <span className={signal.badgeClass}>{signal.verdict}</span>
@@ -577,11 +615,11 @@ function GoldChart({ points }: { points: GoldPricePoint[] }) {
             있습니다.
           </span>
         </div>
-      </div>
+      </div>}
 
       <div className="grid gap-3 sm:grid-cols-3">
         <div className="rounded-xl border border-obsidian-700 bg-obsidian-950 p-4">
-          <p className="text-xs text-slate-400">현재 골드 시세 (1골드)</p>
+          <p className="text-xs text-slate-400">마지막 골드 시세 (1골드)</p>
           <p className="mt-1 text-2xl font-extrabold text-amberforge-300 tabular-nums">
             {latest.price.toLocaleString("ko-KR")} 실버
           </p>
@@ -596,9 +634,14 @@ function GoldChart({ points }: { points: GoldPricePoint[] }) {
           </p>
         </div>
         <div className="rounded-xl border border-obsidian-700 bg-obsidian-950 p-4">
-          <p className="text-xs text-slate-400">프리미엄 30일 추정 (3,750골드)</p>
+          <p className="text-xs text-slate-400">
+            프리미엄 30일 추정 (3,750골드)
+          </p>
           <p className="mt-1 text-2xl font-extrabold text-slate-100 tabular-nums">
-            {Math.round((latest.price * 3750) / 1_000_000).toLocaleString("ko-KR")}M 실버
+            {Math.round((latest.price * 3750) / 1_000_000).toLocaleString(
+              "ko-KR",
+            )}
+            M 실버
           </p>
           <p className="mt-1 text-xs text-slate-400 tabular-nums">
             {(latest.price * 3750).toLocaleString("ko-KR")} 실버
@@ -657,86 +700,103 @@ function GoldChart({ points }: { points: GoldPricePoint[] }) {
   );
 }
 
-const TABS: Array<{ id: EconomyTab; label: string; icon: typeof Calculator }> = [
-  { id: "refine", label: "제련 계산기", icon: Calculator },
-  { id: "craft", label: "제작 계산기", icon: Hammer },
-  { id: "enchant", label: "인챈트 손익", icon: Sparkles },
-  { id: "island", label: "섬 플래너", icon: Sprout },
-  { id: "hideout", label: "은신처 RRR · 도시 보너스", icon: Shield },
-  { id: "gold", label: "골드 · 포트폴리오", icon: TrendingUp },
+const TABS: Array<{
+  id: EconomyTab;
+  label: string;
+  short: string;
+  icon: typeof Calculator;
+}> = [
+  { id: "refine", short: "제련", label: "제련 계산기", icon: Calculator },
+  { id: "craft", short: "제작", label: "제작 계산기", icon: Hammer },
+  { id: "enchant", short: "인챈트", label: "인챈트 손익", icon: Sparkles },
+  { id: "island", short: "섬 플래너", label: "섬 플래너", icon: Sprout },
+  {
+    id: "hideout",
+    short: "은신처·도시",
+    label: "은신처 RRR · 도시 보너스",
+    icon: Shield,
+  },
+  { id:"trade", short:"무역", label:"도시 간 무역",icon:Globe2 },
+  { id: "gold", short: "골드", label: "골드 · 포트폴리오", icon: TrendingUp },
 ];
 
 export function MarketExplorer({
-  initialRegion,
-  initialGold,
+  initialRegion, initialItem,
 }: {
+  initialItem?:string;
   initialRegion: AlbionRegion;
-  initialGold: GoldPricePoint[];
 }) {
-  const [tab, setTab] = useState<EconomyTab>("refine");
+  const [tab, setTab] = useState<EconomyTab>(initialItem?"trade":"refine");
+  const [visited, setVisited] = useState<EconomyTab[]>([initialItem?"trade":"refine"]);
   const [region, setRegion] = useState<AlbionRegion>(initialRegion);
-  const [gold, setGold] = useState<GoldPricePoint[]>(initialGold);
-
-  const loadGold = useCallback(async (r: AlbionRegion) => {
-    const res = await fetch(`/api/market/gold?region=${r}&count=168`, {
-      cache: "no-store",
-    });
-    const json = (await res.json()) as {
-      ok: boolean;
-      data?: { points: GoldPricePoint[] };
-    };
-    if (json.ok && json.data) setGold(json.data.points);
-  }, []);
+  usePageReturn("agg:market", { tab, region, visited }, saved => {
+    setTab(saved.tab);
+    setRegion(saved.region);
+    setVisited(saved.visited);
+  });
+  const [gold, setGold] = useState<GoldPricePoint[] | null>(null);
+  const [retry, setRetry] = useState(0);
 
   useEffect(() => {
-    if (tab === "gold") {
-      void loadGold(region);
+    if (tab !== "gold") return;
+    const controller = new AbortController();
+    async function loadGold() {
+      try {
+        const res = await fetch(`/api/market/gold?region=${region}&count=168`, {
+          cache: "no-store",
+          signal: controller.signal,
+        });
+        if (!res.ok) throw new Error();
+        const json = await res.json();
+        if (!controller.signal.aborted)
+          setGold(
+            json.ok && Array.isArray(json.data?.points) ? json.data.points : [],
+          );
+      } catch {
+        if (!controller.signal.aborted) setGold([]);
+      }
     }
-  }, [tab, region, loadGold]);
-
-  const latestGoldPrice =
-    gold.length > 0 ? gold[gold.length - 1].price : 0;
+    void loadGold();
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === "visible") void loadGold();
+    }, 900000);
+    return () => { clearInterval(timer); controller.abort(); };
+  }, [tab, region, retry]);
 
   return (
-    <div className="space-y-6">
-      <section className="frontier battle-hero">
-        <p className="text-xs tracking-[.22em] text-amberforge-400">
-          ALBION · ECONOMY &amp; CALCULATORS
-        </p>
-        <h1 className="my-3 text-3xl font-extrabold text-slate-50">
-          알비온 경제 · 제작 · 섬 · 골드 계산기
-        </h1>
-        <p className="max-w-2xl text-sm leading-relaxed text-slate-200">
-          부정확한 외부 아이템 시세 대신 공식 레시피·반환율(RRR)·고정 수량을
-          기반으로 제련, T4→T8 제련 체인, 제작, 인챈트 업그레이드, 개인 섬(농사·노동자),
-          블랙존 은신처 RRR, 그리고 실시간 골드 시세·포트폴리오를 제공합니다.
+    <div className="market-tools space-y-4">
+      <section className="frontier build-banner">
+        <h1>경제·계산기</h1>
+        <p className="text-sm text-slate-200">
+          기본 단가는 예시입니다. 게임 내 거래소 가격으로 바꿔 계산하세요.
         </p>
       </section>
-
-      {/* Tabs + Region Selector (only relevant for Gold) */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-obsidian-800 pb-3">
-        <div className="flex flex-wrap gap-2">
-          {TABS.map((t) => {
-            const Icon = t.icon;
-            return (
-              <button
-                key={t.id}
-                type="button"
-                onClick={() => setTab(t.id)}
-                className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-bold transition sm:text-sm ${
-                  tab === t.id
-                    ? "border-amberforge-400 bg-amberforge-500/20 text-amberforge-300"
-                    : "border-obsidian-700 bg-obsidian-950 text-slate-300 hover:border-obsidian-500"
-                }`}
-              >
-                <Icon className="h-4 w-4" />
-                {t.label}
-              </button>
-            );
-          })}
-        </div>
-
-        {tab === "gold" && (
+      <div id="market-tools" className="space-y-3">
+        <nav
+          aria-label="경제 도구"
+          className="grid grid-cols-4 gap-1.5 sm:grid-cols-7"
+        >
+          {TABS.map(({ id, short, label, icon: Icon }) => (
+            <button
+              key={id}
+              type="button"
+              aria-label={label}
+              title={label}
+              aria-pressed={tab === id}
+              onClick={() => {
+                if (tab === id) return;
+                if (id === "gold") setGold(null);
+                if (!visited.includes(id)) setVisited([...visited, id]);
+                setTab(id);
+              }}
+              className="flex min-h-12 items-center justify-center gap-1.5 rounded-lg border border-obsidian-700 bg-obsidian-950 text-xs font-bold text-slate-300 hover:border-amberforge-400/60 aria-pressed:border-amberforge-400 aria-pressed:bg-amberforge-400/15 aria-pressed:text-amberforge-300 lg:text-sm"
+            >
+              <Icon size={16} className="max-[360px]:hidden" />
+              {short}
+            </button>
+          ))}
+        </nav>
+        {(tab === "gold" || tab==="trade") && (
           <div className="flex items-center gap-1.5">
             <Globe2 className="h-4 w-4 text-amberforge-400" />
             {(
@@ -749,7 +809,13 @@ export function MarketExplorer({
               <button
                 key={id}
                 type="button"
-                onClick={() => setRegion(id)}
+                aria-pressed={region === id}
+                onClick={() => {
+                  if (region !== id) {
+                    setGold(null);
+                    setRegion(id);
+                  }
+                }}
                 className={`rounded-lg border px-3 py-1.5 text-xs font-semibold ${
                   region === id
                     ? "border-amberforge-400 bg-amberforge-500/20 text-amberforge-300"
@@ -759,23 +825,54 @@ export function MarketExplorer({
                 {label}
               </button>
             ))}
+            {tab==="gold"&&<a
+              className="ml-auto text-xs text-amberforge-300"
+              href="#portfolio"
+            >
+              포트폴리오 ↓
+            </a>}
           </div>
         )}
       </div>
 
-      {tab === "refine" && <RefiningCalculator />}
-      {tab === "craft" && <CraftingCalculator />}
-      {tab === "enchant" && <EnchantCalculator />}
-      {tab === "island" && <IslandPlanner />}
-      {tab === "hideout" && <HideoutBonusPanel />}
-      {tab === "gold" && (
-        <div className="space-y-6">
-          <section className="panel-surface p-5">
-            <GoldChart points={gold} />
-          </section>
-          <GoldPortfolio currentGoldPrice={latestGoldPrice} />
+      {visited.map((id) => (
+        <div key={id} hidden={tab !== id}>
+          {id==="trade"&&<Trade initial={initialItem??"T4_MAIN_SWORD"} region={region}/>}
+          {id === "refine" && <RefiningCalculator />}
+          {id === "craft" && <CraftingCalculator />}
+          {id === "enchant" && <EnchantCalculator />}
+          {id === "island" && <IslandPlanner />}
+          {id === "hideout" && <HideoutBonusPanel />}
+          {id === "gold" && (
+            <div className="space-y-4">
+              <section className="panel-surface p-5">
+                {gold === null ? (
+                  <p role="status">골드 시세 조회 중…</p>
+                ) : gold.length < 2 ? (
+                  <div
+                    role="alert"
+                    className="flex flex-wrap items-center justify-between gap-3 text-sm"
+                  >
+                    골드 시세를 불러오지 못했습니다.
+                    <button
+                      className="text-amberforge-300"
+                      onClick={() => {
+                        setGold(null);
+                        setRetry((n) => n + 1);
+                      }}
+                    >
+                      다시 조회
+                    </button>
+                  </div>
+                ) : (
+                  <GoldChart points={gold} />
+                )}
+              </section>
+              <GoldPortfolio key={region} region={region} currentGoldPrice={gold && gold.length >= 2 ? gold.at(-1)!.price : 0} />
+            </div>
+          )}
         </div>
-      )}
+      ))}
     </div>
   );
 }

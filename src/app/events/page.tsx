@@ -25,16 +25,30 @@ const COUNTRY_TO_TZ: Record<string, string> = {
   HK: "Asia/Singapore",
 };
 
-export default async function EventsPage() {
+export default async function EventsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ region?: string }>;
+}) {
+  const { region } = await searchParams;
+  const initialServer =
+    region === "europe" || region === "americas" ? region : "asia";
   const h = await headers();
   const cfCountry = h.get("cf-ipcountry")?.toUpperCase() ?? null;
   const cfTz = h.get("cf-timezone");
-  const detectedTimezone =
-    cfTz || (cfCountry && COUNTRY_TO_TZ[cfCountry]) || "Asia/Seoul";
-
+  let detectedTimezone = (cfCountry && COUNTRY_TO_TZ[cfCountry]) || "";
+  if (cfTz) {
+    try {
+      detectedTimezone = new Intl.DateTimeFormat("ko-KR", {
+        timeZone: cfTz,
+      }).resolvedOptions().timeZone;
+    } catch {
+      /* Fall back to the country or browser timezone. */
+    }
+  }
   return (
     <EventsBoard
-      detectedCountry={cfCountry}
+      initialServer={initialServer}
       detectedTimezone={detectedTimezone}
     />
   );

@@ -1,17 +1,12 @@
 "use client";
 
+import { Planner } from "./planner";
+import { usePageReturn } from "./use-page-return";
+
+import { servers, sourceUrl, type ServerKey } from "@/lib/albion/bonus-servers";
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
-import {
-  Calendar,
-  Clock,
-  Flame,
-  Globe2,
-  Hammer,
-  Pickaxe,
-  Search,
-  Sparkles,
-} from "lucide-react";
+import { useEffect, useState } from "react";
+import { Calendar, Clock, Flame, Hammer, Pickaxe, Search } from "lucide-react";
 
 const TIMEZONE_OPTIONS = [
   { id: "Asia/Seoul", label: "한국 (KST · UTC+9)" },
@@ -24,57 +19,259 @@ const TIMEZONE_OPTIONS = [
   { id: "Asia/Singapore", label: "싱가포르/대만 (SGT · UTC+8)" },
 ];
 
-type ServerKey = "asia" | "europe" | "americas";
-
-const SERVER_RESET_UTC_HOUR: Record<ServerKey, { label: string; utcHour: number }> = {
-  asia: { label: "아시아 (East)", utcHour: 0 },
-  europe: { label: "유럽 (EU)", utcHour: 10 },
-  americas: { label: "아메리카 (West)", utcHour: 10 },
-};
-
 const ACTIVITY_EVENTS = [
-  { name: "명성 러시 (Fame Rush)", weight: "특별 이벤트", bonus: "모든 활동 명성 +25%", duration: "7일", cooldown: "비정기" },
-  { name: "오픈월드 몹 명성 보너스", weight: "9.1%", bonus: "오픈월드 몹 처치 명성 +25%", duration: "2~3일", cooldown: "9일" },
-  { name: "안개의 부름 (Call of the Mists)", weight: "9.1%", bonus: "안개(Mists) 몹 명성 +25%", duration: "2~3일", cooldown: "9일" },
-  { name: "아발론의 길 보너스", weight: "9.1%", bonus: "아발론의 길 명성 +25%", duration: "2~3일", cooldown: "9일" },
-  { name: "솔로 던전 보너스", weight: "9.1%", bonus: "솔로 무작위 던전 명성 +25%", duration: "2~3일", cooldown: "9일" },
-  { name: "그룹 던전 보너스", weight: "9.1%", bonus: "그룹 무작위 던전 명성 +25%", duration: "2~3일", cooldown: "9일" },
-  { name: "고정 던전 보너스", weight: "9.1%", bonus: "고정 던전(스태틱) 명성 +25%", duration: "2~3일", cooldown: "9일" },
-  { name: "오염된 던전 (Corrupted)", weight: "9.1%", bonus: "오염된 던전 명성 +25%", duration: "2~3일", cooldown: "9일" },
-  { name: "헬게이트 (Hellgates)", weight: "9.1%", bonus: "2v2 / 5v5 / 10v10 헬게이트 명성 +25%", duration: "2~3일", cooldown: "9일" },
-  { name: "세력 전쟁 (Faction Warfare)", weight: "9.1%", bonus: "세력 포인트 획득량 +25%", duration: "2~3일", cooldown: "9일" },
-  { name: "수정 아레나 (Crystal Arena)", weight: "9.1%", bonus: "수정 아레나 보상·명성 보너스", duration: "2~3일", cooldown: "9일" },
-  { name: "아발론 레이드 (엘리트 던전)", weight: "9.1%", bonus: "아발론 엘리트 던전 명성 +25%", duration: "2~3일", cooldown: "9일" },
-  { name: "도적 습격 강화", weight: "특별 이벤트", bonus: "레드존 도적 습격 세력 포인트 보너스", duration: "2일", cooldown: "비정기" },
-  { name: "보물 상자 러시", weight: "특별 이벤트", bonus: "오픈월드 보물 상자 스폰 빈도 증가", duration: "3일", cooldown: "비정기" },
+  {
+    name: "심연의 부름 (Call of the Depths)",
+    bonus: "심연에서 명성과 전리품 증가",
+    weight: "활동",
+    duration: "회차별 상이",
+    cooldown: "비정기",
+  },
+  {
+    name: "안개와 연기 너머 (Through Mist and Smoke)",
+    bonus: "심연 등 지정 콘텐츠 명성·전리품 보너스",
+    weight: "활동",
+    duration: "회차별 상이",
+    cooldown: "비정기",
+  },
+  {
+    name: "드래곤 지역·던전 출시 이벤트",
+    bonus: "신규 지역과 던전 공개 기념 이벤트",
+    weight: "특별 이벤트",
+    duration: "회차별 상이",
+    cooldown: "비정기",
+  },
+  {
+    name: "명성 러시 (Fame Rush)",
+    weight: "특별 이벤트",
+    bonus: "모든 활동 명성 +25%",
+    duration: "7일",
+    cooldown: "비정기",
+  },
+  {
+    name: "오픈월드 몹 명성 보너스",
+    weight: "9.1%",
+    bonus: "오픈월드 몹 처치 명성 +25%",
+    duration: "2~3일",
+    cooldown: "9일",
+  },
+  {
+    name: "안개의 부름 (Call of the Mists)",
+    weight: "9.1%",
+    bonus: "안개(Mists) 몹 명성 +25%",
+    duration: "2~3일",
+    cooldown: "9일",
+  },
+  {
+    name: "아발론의 길 보너스",
+    weight: "9.1%",
+    bonus: "아발론의 길 명성 +25%",
+    duration: "2~3일",
+    cooldown: "9일",
+  },
+  {
+    name: "솔로 던전 보너스",
+    weight: "9.1%",
+    bonus: "솔로 무작위 던전 명성 +25%",
+    duration: "2~3일",
+    cooldown: "9일",
+  },
+  {
+    name: "그룹 던전 보너스",
+    weight: "9.1%",
+    bonus: "그룹 무작위 던전 명성 +25%",
+    duration: "2~3일",
+    cooldown: "9일",
+  },
+  {
+    name: "고정 던전 보너스",
+    weight: "9.1%",
+    bonus: "고정 던전(스태틱) 명성 +25%",
+    duration: "2~3일",
+    cooldown: "9일",
+  },
+  {
+    name: "오염된 던전 (Corrupted)",
+    weight: "9.1%",
+    bonus: "오염된 던전 명성 +25%",
+    duration: "2~3일",
+    cooldown: "9일",
+  },
+  {
+    name: "헬게이트 (Hellgates)",
+    weight: "9.1%",
+    bonus: "2v2 / 5v5 / 10v10 헬게이트 명성 +25%",
+    duration: "2~3일",
+    cooldown: "9일",
+  },
+  {
+    name: "세력 전쟁 (Faction Warfare)",
+    weight: "9.1%",
+    bonus: "세력 포인트 획득량 +25%",
+    duration: "2~3일",
+    cooldown: "9일",
+  },
+  {
+    name: "수정 아레나 (Crystal Arena)",
+    weight: "9.1%",
+    bonus: "수정 아레나 보상·명성 보너스",
+    duration: "2~3일",
+    cooldown: "9일",
+  },
+  {
+    name: "아발론 레이드 (엘리트 던전)",
+    weight: "9.1%",
+    bonus: "아발론 엘리트 던전 명성 +25%",
+    duration: "2~3일",
+    cooldown: "9일",
+  },
+  {
+    name: "도적 습격 강화",
+    weight: "특별 이벤트",
+    bonus: "레드존 도적 습격 세력 포인트 보너스",
+    duration: "2일",
+    cooldown: "비정기",
+  },
+  {
+    name: "보물 상자 러시",
+    weight: "특별 이벤트",
+    bonus: "오픈월드 보물 상자 스폰 빈도 증가",
+    duration: "3일",
+    cooldown: "비정기",
+  },
 ];
 
 const GATHERING_EVENTS = [
-  { name: "광석 채집 보너스", resource: "광석 (Ore)", chance: "14.3%", bonus: "광석 채집 수확량 +20%", duration: "2~3일", cooldown: "19일" },
-  { name: "목재 채집 보너스", resource: "목재 (Wood)", chance: "14.3%", bonus: "목재 채집 수확량 +20%", duration: "2~3일", cooldown: "19일" },
-  { name: "섬유 채집 보너스", resource: "섬유 (Fiber)", chance: "14.3%", bonus: "섬유 채집 수확량 +20%", duration: "2~3일", cooldown: "19일" },
-  { name: "가죽 채집 보너스", resource: "가죽 (Hide)", chance: "14.3%", bonus: "가죽 채집 수확량 +20%", duration: "2~3일", cooldown: "19일" },
-  { name: "석재 채집 보너스", resource: "석재 (Stone)", chance: "14.3%", bonus: "석재 채집 수확량 +20%", duration: "2~3일", cooldown: "19일" },
-  { name: "낚시 보너스", resource: "낚시 (Fishing)", chance: "14.3%", bonus: "낚시 수확량 +20%", duration: "2~3일", cooldown: "19일" },
-  { name: "추적 사냥 (Tracking)", resource: "추적 (Tracking)", chance: "14.3%", bonus: "추적 사냥 명성·전리품 보너스", duration: "2~3일", cooldown: "19일" },
+  {
+    name: "광석 채집 보너스",
+    resource: "광석 (Ore)",
+    chance: "14.3%",
+    bonus: "광석 채집 수확량 +20%",
+    duration: "2~3일",
+    cooldown: "19일",
+  },
+  {
+    name: "목재 채집 보너스",
+    resource: "목재 (Wood)",
+    chance: "14.3%",
+    bonus: "목재 채집 수확량 +20%",
+    duration: "2~3일",
+    cooldown: "19일",
+  },
+  {
+    name: "섬유 채집 보너스",
+    resource: "섬유 (Fiber)",
+    chance: "14.3%",
+    bonus: "섬유 채집 수확량 +20%",
+    duration: "2~3일",
+    cooldown: "19일",
+  },
+  {
+    name: "가죽 채집 보너스",
+    resource: "가죽 (Hide)",
+    chance: "14.3%",
+    bonus: "가죽 채집 수확량 +20%",
+    duration: "2~3일",
+    cooldown: "19일",
+  },
+  {
+    name: "석재 채집 보너스",
+    resource: "석재 (Stone)",
+    chance: "14.3%",
+    bonus: "석재 채집 수확량 +20%",
+    duration: "2~3일",
+    cooldown: "19일",
+  },
+  {
+    name: "낚시 보너스",
+    resource: "낚시 (Fishing)",
+    chance: "14.3%",
+    bonus: "낚시 수확량 +20%",
+    duration: "2~3일",
+    cooldown: "19일",
+  },
+  {
+    name: "추적 사냥 (Tracking)",
+    resource: "추적 (Tracking)",
+    chance: "14.3%",
+    bonus: "추적 사냥 명성·전리품 보너스",
+    duration: "2~3일",
+    cooldown: "19일",
+  },
 ];
 
 const DAILY_CRAFT_CATEGORIES = [
-  "광석 제련", "목재 제련", "섬유 제련", "가죽 제련", "석재 제련",
-  "도끼", "검", "단검", "창", "활", "석궁", "메이스", "해머", "쿼터스태프", "전투 장갑",
-  "화염 지팡이", "냉기 지팡이", "저주 지팡이", "비전 지팡이", "신성 지팡이", "자연 지팡이", "변신 지팡이",
-  "판금 투구", "판금 갑옷", "판금 신발",
-  "가죽 후드", "가죽 재킷", "가죽 신발",
-  "천 두건", "천 로브", "천 샌들",
-  "보조무기 (방패·횃불·고서)", "가방", "망토", "채집 도구", "채집 장비", "요리 (음식)", "연금술 (물약)",
+  "광석 제련",
+  "목재 제련",
+  "섬유 제련",
+  "가죽 제련",
+  "석재 제련",
+  "도끼",
+  "검",
+  "단검",
+  "창",
+  "활",
+  "석궁",
+  "메이스",
+  "해머",
+  "쿼터스태프",
+  "전투 장갑",
+  "화염 지팡이",
+  "냉기 지팡이",
+  "저주 지팡이",
+  "비전 지팡이",
+  "신성 지팡이",
+  "자연 지팡이",
+  "변신 지팡이",
+  "판금 투구",
+  "판금 갑옷",
+  "판금 신발",
+  "가죽 후드",
+  "가죽 재킷",
+  "가죽 신발",
+  "천 두건",
+  "천 로브",
+  "천 샌들",
+  "보조무기 (방패·횃불·고서)",
+  "가방",
+  "망토",
+  "채집 도구",
+  "채집 장비",
+  "요리 (음식)",
+  "연금술 (물약)",
 ];
 
 const SEASONAL_EVENTS = [
-  { name: "크리스마스 (엉클 프로스트의 귀환)", period: "매년 12월", icon: "/game-assets/events/christmas.webp", reward: "크리스마스 전용 던전 · 눈덩이 · 한정 외형 · 우편 보상" },
-  { name: "할로윈 (할로우폴의 공포)", period: "매년 10월~11월", icon: "/game-assets/events/halloween.webp", reward: "할로윈 전용 솔로/그룹 던전 · 한정 탈것 스킨" },
-  { name: "알비온 온라인 기념일", period: "매년 7월", icon: "/game-assets/events/activity_chest.webp", reward: "기념일 케이크(명성 버프) · 크로마틱 탈것 · 한정 아바타" },
-  { name: "키퍼의 반란 (봄 축제)", period: "매년 4월", icon: "/game-assets/events/easter.webp", reward: "황금 달걀 수집 · 봄 토끼 탈것 · 한정 외형" },
-  { name: "부활절 (봄의 의식)", period: "매년 3~4월", icon: "/game-assets/events/easter.webp", reward: "부활절 보물 상자 · 초콜릿 버프 음식" },
+  {
+    name: "크리스마스 (엉클 프로스트의 귀환)",
+    period: "매년 12월",
+    icon: "/game-assets/events/christmas.webp",
+    reward: "크리스마스 전용 던전 · 눈덩이 · 한정 외형 · 우편 보상",
+  },
+  {
+    name: "할로윈 (할로우폴의 공포)",
+    period: "매년 10월~11월",
+    icon: "/game-assets/events/halloween.webp",
+    reward: "할로윈 전용 솔로/그룹 던전 · 한정 탈것 스킨",
+  },
+  {
+    name: "알비온 온라인 기념일",
+    period: "매년 7월",
+    icon: "/game-assets/events/activity_chest.webp",
+    reward: "기념일 케이크(명성 버프) · 크로마틱 탈것 · 한정 아바타",
+  },
+  {
+    name: "키퍼의 반란 (봄 축제)",
+    period: "매년 4월",
+    icon: "/game-assets/events/easter.webp",
+    reward: "황금 달걀 수집 · 봄 토끼 탈것 · 한정 외형",
+  },
+  {
+    name: "부활절 (봄의 의식)",
+    period: "매년 3~4월",
+    icon: "/game-assets/events/easter.webp",
+    reward: "부활절 보물 상자 · 초콜릿 버프 음식",
+  },
 ];
 
 function formatClock(date: Date, tz: string): string {
@@ -151,275 +348,245 @@ function fmtCountdown(ms: number): string {
   return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
 }
 
-export function EventsBoard({
-  detectedCountry,
+function TimerPanel({
   detectedTimezone,
+  server,
+  setServer,
 }: {
-  detectedCountry: string | null;
   detectedTimezone: string;
+  server: ServerKey;
+  setServer: (server: ServerKey) => void;
 }) {
-  const [server, setServer] = useState<ServerKey>("asia");
   const [timezone, setTimezone] = useState(detectedTimezone);
+  const [now, setNow] = useState<Date | null>(null);
+  useEffect(() => {
+    setNow(new Date());
+    if (!detectedTimezone)
+      setTimezone(
+        Intl.DateTimeFormat().resolvedOptions().timeZone || "Asia/Seoul",
+      );
+    const timer = setInterval(() => setNow(new Date()), 1000);
+    return () => clearInterval(timer);
+  }, [detectedTimezone]);
+  const tz = timezone || "Asia/Seoul";
+  const nextReset = now && nextUtcHourTimestamp(now, servers[server].utcHour);
+  const nextCastle = now && nextCastleTick(now);
+  return (
+    <section
+      className="panel-surface space-y-3 p-3 sm:p-4"
+      aria-label="서버 일정"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="grid grid-cols-3 gap-1 max-sm:w-full">
+          {(Object.keys(servers) as ServerKey[]).map((s) => (
+            <button
+              key={s}
+              onClick={() => setServer(s)}
+              aria-pressed={s === server}
+              className="min-h-10 rounded-lg border border-obsidian-700 px-3 text-xs font-bold text-slate-300 aria-pressed:border-amberforge-400 aria-pressed:bg-amberforge-400/10 aria-pressed:text-amberforge-300"
+            >
+              {servers[s].label}
+            </button>
+          ))}
+        </div>
+        <select
+          aria-label="타임존 선택"
+          value={tz}
+          onChange={(e) => setTimezone(e.target.value)}
+          className="max-w-full rounded-lg border border-obsidian-700 bg-obsidian-950 px-2 text-sm max-sm:w-full"
+        >
+          {!TIMEZONE_OPTIONS.some((t) => t.id === tz) && (
+            <option value={tz}>{tz}</option>
+          )}
+          {TIMEZONE_OPTIONS.map((t) => (
+            <option key={t.id} value={t.id}>
+              {t.label}
+            </option>
+          ))}
+        </select>
+      </div>
+      <div className="grid grid-cols-2 gap-2">
+        {(
+          [
+            ["일일 리셋", nextReset, "activity_chest", "text-amberforge-300"],
+            ["성 정산 예상", nextCastle, "castle", "text-sky-300"],
+          ] as const
+        ).map(([label, when, icon, color]) => (
+          <div
+            key={icon}
+            className="rounded-lg border border-obsidian-800 bg-obsidian-950 p-2.5 sm:p-4"
+          >
+            <h3 className="flex items-center gap-1 text-xs font-bold text-slate-200">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                alt=""
+                src={`/game-assets/events/${icon}.webp`}
+                className="size-6 max-[360px]:hidden"
+              />
+              {label}
+            </h3>
+            <p
+              className={
+                color + " my-1 font-mono text-xl font-bold sm:text-3xl"
+              }
+            >
+              {when && now
+                ? fmtCountdown(when.getTime() - now.getTime())
+                : "--:--:--"}
+            </p>
+            <div className="flex flex-wrap gap-x-2 text-xs tabular-nums">
+              <strong>{when ? formatTimeOnly(when, tz) : "--:--"}</strong>
+              <span className="text-slate-400">
+                {when ? formatTimeOnly(when, "UTC") : "--:--"} UTC
+              </span>
+            </div>
+          </div>
+        ))}
+      </div>
+      {now&&<div id="planner" className="grid scroll-mt-24 gap-3 md:grid-cols-2">
+        <h2 className="text-sm font-semibold text-amberforge-300 md:col-span-2">{servers[server].label} 개인 체크리스트 · 이 브라우저에 저장</h2>
+        {[false,true].map(weekly=><Planner key={server+weekly} server={server} weekly={weekly} now={now.getTime()}/>)}
+      </div>}
+      <details className="text-xs text-slate-300">
+        <summary className="cursor-pointer py-1 text-amberforge-300">
+          <Clock className="mr-1 inline size-4" />
+          현지 시각 · 정산 일정 · 도적 습격
+        </summary>
+        {now && nextCastle && (
+          <div className="mt-2 space-y-2 leading-relaxed">
+            <p>
+              {tz} · {formatClock(now, tz)}
+              <br />
+              UTC · {formatClock(now, "UTC")}
+            </p>
+            <p>성 정산 예상 시각 · UTC 0시부터 6시간 간격으로 계산한 참고 일정입니다. 실제 정산은 게임 내에서 확인하세요.</p>
+            <div className="flex flex-wrap gap-2">
+              {[0, 1, 2, 3].map((i) => {
+                const at = new Date(nextCastle.getTime() + i * 21600000);
+                return (
+                  <span key={i} className="rounded bg-obsidian-950 px-2 py-1">
+                    {formatTimeOnly(at, tz)} ({formatTimeOnly(at, "UTC")} UTC)
+                  </span>
+                );
+              })}
+            </div>
+            <p>
+              도적 습격은 레드존에서 불규칙하게 발생합니다. 시작 시각은 게임 내
+              공지를 확인하세요.
+            </p>
+          </div>
+        )}
+      </details>
+    </section>
+  );
+}
+
+export function EventsBoard({
+  detectedTimezone,
+  initialServer,
+}: {
+  detectedTimezone: string;
+  initialServer: ServerKey;
+}) {
+  const [server, setServer] = useState(initialServer);
   const [catalogTab, setCatalogTab] = useState<
     "activity" | "gathering" | "craft" | "seasonal"
   >("activity");
-  const [craftQuery, setCraftQuery] = useState("");
-  const [now, setNow] = useState(() => new Date());
-
-  // Fallback to browser timezone when Cloudflare country header isn't present (local dev)
-  useEffect(() => {
-    if (!detectedCountry) {
-      try {
-        const browserTz = Intl.DateTimeFormat().resolvedOptions().timeZone;
-        if (browserTz) setTimezone(browserTz);
-      } catch {}
-    }
-  }, [detectedCountry]);
-
-  useEffect(() => {
-    const id = setInterval(() => setNow(new Date()), 1000);
-    return () => clearInterval(id);
-  }, []);
-
-  const resetInfo = SERVER_RESET_UTC_HOUR[server];
-  const nextReset = useMemo(
-    () => nextUtcHourTimestamp(now, resetInfo.utcHour),
-    [now, resetInfo.utcHour],
+  const [query, setQuery] = useState("");
+  usePageReturn("agg:events", { server, catalogTab, query }, saved => {
+    setServer(saved.server);
+    setCatalogTab(saved.catalogTab);
+    setQuery(saved.query);
+  });
+  const q = query.trim().toLowerCase().replace(/\s+/g, "");
+  const match = (s: string) => s.toLowerCase().replace(/\s+/g, "").includes(q);
+  const activity = ACTIVITY_EVENTS.filter((e) => match(e.name + e.bonus));
+  const gathering = GATHERING_EVENTS.filter((e) =>
+    match(e.name + e.resource + e.bonus),
   );
-  const nextCastle = useMemo(() => nextCastleTick(now), [now]);
-
-  const filteredCraftCats = useMemo(() => {
-    const q = craftQuery.trim().toLowerCase();
-    if (!q) return DAILY_CRAFT_CATEGORIES;
-    return DAILY_CRAFT_CATEGORIES.filter((c) => c.toLowerCase().includes(q));
-  }, [craftQuery]);
-
-  const castleSchedule = useMemo(() => {
-    return [0, 6, 12, 18].map((utcH) => {
-      const d = new Date(
-        Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), utcH, 0, 0),
-      );
-      return {
-        utc: `${String(utcH).padStart(2, "0")}:00 UTC`,
-        local: formatTimeOnly(d, timezone),
-      };
-    });
-  }, [now, timezone]);
-
+  const craft = DAILY_CRAFT_CATEGORIES.filter(match);
+  const seasonal = SEASONAL_EVENTS.filter((e) =>
+    match(e.name + e.period + e.reward),
+  );
+  const count = {
+    activity: activity.length,
+    gathering: gathering.length,
+    craft: craft.length,
+    seasonal: seasonal.length,
+  };
   return (
-    <div className="space-y-6">
-      <section className="frontier battle-hero">
+    <div className="atlas space-y-4">
+      <section className="frontier build-banner">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-xs tracking-[.22em] text-amberforge-400">
-            ALBION · DAILY BONUSES &amp; EVENTS
-          </p>
-          <div className="flex gap-2 text-xs">
-            <Link
-              href="/world"
-              className="rounded-lg border border-obsidian-700 bg-obsidian-950/80 px-3 py-1 font-semibold text-slate-200 hover:border-amberforge-400"
-            >
-              월드맵 · 추천 →
-            </Link>
-            <Link
-              href="/mobs"
-              className="rounded-lg border border-obsidian-700 bg-obsidian-950/80 px-3 py-1 font-semibold text-slate-200 hover:border-amberforge-400"
-            >
-              몹 도감 →
-            </Link>
-          </div>
+          <h1>이벤트 도감</h1>
+          <Link
+            href={`/?region=${server}#today`}
+            className="text-xs font-bold text-amberforge-300"
+          >
+            오늘의 보너스 →
+          </Link>
         </div>
-        <h1 className="my-3 text-3xl font-extrabold text-slate-50">
-          일일 보너스 · 실시간 이벤트 타이머
-        </h1>
-        <p className="max-w-2xl text-sm leading-relaxed text-slate-200">
-          접속 지역(IP) 기준으로 자동 매칭된 현지 시각과{" "}
-          <strong>UTC 표준시</strong>를 함께 표기합니다. 서버별 일일 점검·제작
-          보너스 리셋, 성 정산 사이클, 활동·채집·시즌 이벤트 도감을 한눈에
-          확인하세요.
+        <p className="text-sm text-slate-200">
+          지난 이벤트의 유형과 보상 예시입니다. 실제 일정과 수치는 회차마다 달라집니다.{" "}
+          <a href={sourceUrl(server)} target="_blank" rel="noopener noreferrer" className="text-amberforge-300">
+            {servers[server].label} 커뮤니티 집계 ↗
+          </a>
         </p>
       </section>
-
-      {/* Dual Clock + Server & Timezone Controls */}
-      <section className="panel-surface flex flex-wrap items-center justify-between gap-4 p-4">
-        <div className="flex flex-wrap items-center gap-4 tabular-nums">
-          <div className="rounded-xl border border-amberforge-500/35 bg-amberforge-500/10 px-4 py-2.5">
-            <p className="text-[11px] font-semibold text-amberforge-300">
-              내 지역 시각 ({detectedCountry ? `IP: ${detectedCountry} · ` : ""}
-              {timezone})
-            </p>
-            <p className="mt-0.5 font-mono text-base font-extrabold text-slate-50">
-              {formatClock(now, timezone)}
-            </p>
-          </div>
-          <div className="rounded-xl border border-obsidian-700 bg-obsidian-950 px-4 py-2.5">
-            <p className="text-[11px] font-semibold text-slate-400">
-              알비온 기준 시각 (UTC)
-            </p>
-            <p className="mt-0.5 font-mono text-base font-bold text-slate-200">
-              {formatClock(now, "UTC")} UTC
-            </p>
-          </div>
+      <TimerPanel
+        detectedTimezone={detectedTimezone}
+        server={server}
+        setServer={setServer}
+      />
+      <section className="panel-surface space-y-3 p-3 sm:p-5">
+        <div className="relative">
+          <Search
+            size={17}
+            className="absolute left-3 top-1/2 -translate-y-1/2 text-amberforge-300"
+          />
+          <input
+            type="search"
+            aria-label="이벤트 검색"
+            className="w-full rounded-lg border border-obsidian-700 bg-obsidian-950 pl-10 pr-3 text-sm"
+            placeholder="이벤트·보상·제작 품목 검색"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
         </div>
-
-        <div className="flex flex-wrap items-center gap-2 text-xs">
-          <Globe2 className="h-4 w-4 text-amberforge-400" />
-          {(["asia", "europe", "americas"] as const).map((s) => (
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          {(
+            [
+              { id: "activity", label: "활동 이벤트", icon: Flame },
+              { id: "gathering", label: "채집 이벤트", icon: Pickaxe },
+              { id: "craft", label: "제작·제련", icon: Hammer },
+              { id: "seasonal", label: "시즌 이벤트", icon: Calendar },
+            ] as const
+          ).map(({ id, label, icon: Icon }) => (
             <button
-              key={s}
-              type="button"
-              onClick={() => setServer(s)}
-              className={`rounded-lg border px-3 py-1.5 font-bold ${
-                server === s
-                  ? "border-amberforge-400 bg-amberforge-500/20 text-amberforge-300"
-                  : "border-obsidian-700 bg-obsidian-950 text-slate-300"
-              }`}
+              key={id}
+              aria-pressed={catalogTab === id}
+              onClick={() => setCatalogTab(id)}
+              className="flex min-h-11 items-center justify-center gap-1 rounded-lg border border-obsidian-700 text-xs font-bold text-slate-300 aria-pressed:border-amberforge-400 aria-pressed:bg-amberforge-400/10 aria-pressed:text-amberforge-300"
             >
-              {SERVER_RESET_UTC_HOUR[s].label}
+              <Icon size={14} className="max-[360px]:hidden" />
+              {label} {count[id]}
             </button>
           ))}
-          <select
-            aria-label="타임존 선택"
-            value={timezone}
-            onChange={(e) => setTimezone(e.target.value)}
-            className="rounded-lg border border-obsidian-700 bg-obsidian-950 px-2.5 py-1.5 text-slate-100"
-          >
-            {TIMEZONE_OPTIONS.map((tz) => (
-              <option key={tz.id} value={tz.id}>
-                {tz.label}
-              </option>
-            ))}
-          </select>
         </div>
-      </section>
-
-      {/* Live Countdown Cards */}
-      <div className="grid gap-4 md:grid-cols-3">
-        <div className="panel-surface space-y-2 p-5">
-          <div className="flex items-center justify-between text-xs text-amberforge-400">
-            <span className="inline-flex items-center gap-2 font-bold">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src="/game-assets/events/activity_chest.webp"
-                alt="일일 보너스"
-                className="size-7 rounded-md border border-obsidian-700 bg-obsidian-950 object-contain"
-              />
-              일일 제작 보너스 · 점검 리셋
-            </span>
-            <span className="badge-amber">{resetInfo.label}</span>
-          </div>
-          <p className="font-mono text-3xl font-extrabold text-slate-50 tabular-nums">
-            {fmtCountdown(nextReset.getTime() - now.getTime())}
+        {count[catalogTab] === 0 && (
+          <p role="status" className="py-4 text-center text-sm text-slate-300">
+            이 유형에 검색 결과가 없습니다.{" "}
+            <button
+              className="text-amberforge-300"
+              onClick={() => setQuery("")}
+            >
+              검색 초기화
+            </button>
           </p>
-          <p className="text-xs text-slate-300 tabular-nums">
-            다음 리셋: <strong>{formatTimeOnly(nextReset, timezone)}</strong>{" "}
-            ({timezone.split("/")[1] ?? timezone}) ·{" "}
-            <span className="text-slate-400">
-              {String(resetInfo.utcHour).padStart(2, "0")}:00 UTC
-            </span>
-          </p>
-          <p className="text-[11px] text-slate-400">
-            매일 점검 시 38개 중 2개 제작/제련 카테고리에 +10% (90%) 또는 +20%
-            (10%) 보너스가 적용됩니다.
-          </p>
-        </div>
-
-        <div className="panel-surface space-y-2 p-5">
-          <div className="flex items-center justify-between text-xs text-sky-400">
-            <span className="inline-flex items-center gap-2 font-bold">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src="/game-assets/events/castle.webp"
-                alt="성 정산"
-                className="size-7 rounded-md border border-obsidian-700 bg-obsidian-950 object-contain"
-              />
-              성 (Castle) · 전초기지 정산
-            </span>
-            <span className="badge-slate">6시간 주기</span>
-          </div>
-          <p className="font-mono text-3xl font-extrabold text-sky-300 tabular-nums">
-            {fmtCountdown(nextCastle.getTime() - now.getTime())}
-          </p>
-          <p className="text-xs text-slate-300 tabular-nums">
-            다음 정산: <strong>{formatTimeOnly(nextCastle, timezone)}</strong> ·{" "}
-            <span className="text-slate-400">
-              {String(nextCastle.getUTCHours()).padStart(2, "0")}:00 UTC
-            </span>
-          </p>
-          <div className="flex flex-wrap gap-1.5 pt-1 text-[10px] text-slate-400 tabular-nums">
-            {castleSchedule.map((c) => (
-              <span
-                key={c.utc}
-                className="rounded border border-obsidian-800 bg-obsidian-950 px-1.5 py-0.5"
-              >
-                {c.local} ({c.utc.slice(0, 5)})
-              </span>
-            ))}
-          </div>
-        </div>
-
-        <div className="panel-surface space-y-2 p-5">
-          <div className="flex items-center justify-between text-xs text-crimson-400">
-            <span className="inline-flex items-center gap-2 font-bold">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src="/game-assets/events/faction_warfare.webp"
-                alt="도적 습격"
-                className="size-7 rounded-md border border-obsidian-700 bg-obsidian-950 object-contain"
-              />
-              도적 습격 (Bandit Assault)
-            </span>
-            <span className="badge-warn">레드존 팩션전</span>
-          </div>
-          <p className="text-lg font-extrabold text-slate-100">
-            4~6시간 간격 랜덤 발생
-          </p>
-          <p className="text-xs leading-relaxed text-slate-300">
-            발생 15분 전 인게임 공지 후 1시간 동안 레드존 전역 전초기지가
-            도적에게 점령되며, 탈환 시 대량의 세력 포인트를 획득할 수 있습니다.
-          </p>
-          <p className="text-[11px] text-slate-400">
-            <Clock className="mr-1 inline h-3 w-3" />
-            인게임 우측 상단 활동 패널에서 진행 중인 일일 보너스 2종과 순환
-            이벤트를 함께 확인하세요.
-          </p>
-        </div>
-      </div>
-
-      {/* Official Event & Daily Bonus Catalog */}
-      <section className="panel-surface space-y-4 p-5">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-obsidian-800 pb-3">
-          <div className="flex flex-wrap gap-2">
-            {(
-              [
-                { id: "activity", label: "활동 이벤트 (14)", icon: Flame },
-                { id: "gathering", label: "채집 이벤트 (7)", icon: Pickaxe },
-                { id: "craft", label: "일일 제작 보너스 (38)", icon: Hammer },
-                { id: "seasonal", label: "시즌 이벤트 (5)", icon: Calendar },
-              ] as const
-            ).map((t) => {
-              const Icon = t.icon;
-              return (
-                <button
-                  key={t.id}
-                  type="button"
-                  onClick={() => setCatalogTab(t.id)}
-                  className={`inline-flex items-center gap-1.5 rounded-lg border px-3.5 py-2 text-xs font-bold transition ${
-                    catalogTab === t.id
-                      ? "border-amberforge-400 bg-amberforge-500/20 text-amberforge-300"
-                      : "border-obsidian-700 bg-obsidian-950 text-slate-300"
-                  }`}
-                >
-                  <Icon size={14} />
-                  {t.label}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
+        )}
         {catalogTab === "activity" && (
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {ACTIVITY_EVENTS.map((ev) => (
+            {activity.map((ev) => (
               <div
                 key={ev.name}
                 className="rounded-xl border border-obsidian-800 bg-obsidian-950 p-3.5 text-xs"
@@ -441,7 +608,7 @@ export function EventsBoard({
 
         {catalogTab === "gathering" && (
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {GATHERING_EVENTS.map((ev) => (
+            {gathering.map((ev) => (
               <div
                 key={ev.name}
                 className="flex items-start gap-3 rounded-xl border border-obsidian-800 bg-obsidian-950 p-3.5 text-xs"
@@ -457,13 +624,15 @@ export function EventsBoard({
                   className="size-10 shrink-0 rounded-lg border border-obsidian-700 bg-obsidian-900 object-contain p-1"
                 />
                 <div className="min-w-0 flex-1">
-                  <div className="flex items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <h3 className="font-extrabold text-slate-100">{ev.name}</h3>
                     <span className="rounded bg-sky-500/15 px-1.5 py-0.5 text-[10px] font-bold text-sky-300">
                       {ev.chance}
                     </span>
                   </div>
-                  <p className="mt-1 text-[11px] text-slate-400">{ev.resource}</p>
+                  <p className="mt-1 text-[11px] text-slate-400">
+                    {ev.resource}
+                  </p>
                   <p className="mt-1 font-semibold text-jade-400">{ev.bonus}</p>
                   <p className="mt-0.5 text-[11px] text-slate-400">
                     지속 {ev.duration} · 쿨다운 {ev.cooldown}
@@ -474,33 +643,16 @@ export function EventsBoard({
           </div>
         )}
 
-        {catalogTab === "craft" && (
-          <div className="space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-obsidian-800 bg-obsidian-950/70 p-3.5 text-xs">
-              <div className="flex items-center gap-2 text-slate-300">
-                <Sparkles className="h-4 w-4 text-amberforge-400" />
-                <span>
-                  매일 점검 시 38개 중 <strong>2개 카테고리</strong> 선정 ·{" "}
-                  <strong className="text-amberforge-300">+10% (90%)</strong>{" "}
-                  또는{" "}
-                  <strong className="text-jade-400">+20% 희귀 (10%)</strong> ·
-                  카테고리당 일일 확률 약 5.3%
-                </span>
-              </div>
-              <div className="relative w-full sm:w-56">
-                <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
-                <input
-                  type="search"
-                  value={craftQuery}
-                  onChange={(e) => setCraftQuery(e.target.value)}
-                  placeholder="카테고리 검색..."
-                  className="w-full rounded-lg border border-obsidian-700 bg-obsidian-900 py-1.5 pl-8 pr-3 text-slate-100"
-                />
-              </div>
-            </div>
-
+        {catalogTab === "craft" && craft.length > 0 && (
+          <div className="space-y-3">
+            <p className="text-sm text-slate-300">
+              일일 제작·제련 보너스 대상 품목입니다.{" "}
+              <Link href="/market" className="text-amberforge-300">
+                제작 비용 계산 →
+              </Link>
+            </p>
             <div className="flex flex-wrap gap-2">
-              {filteredCraftCats.map((cat) => (
+              {craft.map((cat) => (
                 <span
                   key={cat}
                   className="rounded-lg border border-obsidian-700 bg-obsidian-950 px-3 py-1.5 text-xs font-semibold text-slate-200"
@@ -514,7 +666,7 @@ export function EventsBoard({
 
         {catalogTab === "seasonal" && (
           <div className="grid gap-3 sm:grid-cols-2">
-            {SEASONAL_EVENTS.map((ev) => (
+            {seasonal.map((ev) => (
               <div
                 key={ev.name}
                 className="flex items-start gap-3.5 rounded-xl border border-obsidian-800 bg-obsidian-950 p-4 text-xs"
@@ -526,7 +678,7 @@ export function EventsBoard({
                   className="size-12 shrink-0 rounded-xl border border-obsidian-700 bg-obsidian-900 object-contain p-1"
                 />
                 <div className="min-w-0 flex-1">
-                  <div className="flex items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <h3 className="text-sm font-extrabold text-amberforge-300">
                       {ev.name}
                     </h3>
@@ -541,6 +693,10 @@ export function EventsBoard({
           </div>
         )}
       </section>
+      <div className="flex gap-4 text-sm text-amberforge-300">
+        <Link href="/world">월드맵 →</Link>
+        <Link href="/mobs">몬스터 도감 →</Link>
+      </div>
     </div>
   );
 }

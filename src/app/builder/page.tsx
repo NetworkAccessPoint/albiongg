@@ -20,6 +20,7 @@ function parseSlotParam(
   defaultEnchant: number,
   fixedTier = false,
 ): EquippedSlotState {
+  if (raw === "") return { code: "", tier: defaultTier, enchant: 0 };
   if (!raw || !raw.trim()) {
     return { code: fallbackCode, tier: defaultTier, enchant: defaultEnchant };
   }
@@ -47,7 +48,7 @@ export default async function BuilderPage({
 }) {
   const sp = await searchParams;
   const pick = (k: string) =>
-    typeof sp[k] === "string" && sp[k].trim() ? sp[k].trim() : undefined;
+    typeof sp[k] === "string" ? sp[k].trim() : undefined;
 
   const tierNum = Number(pick("tier") ?? "6");
   const enchantNum = Number(pick("enchant") ?? "1");
@@ -55,7 +56,8 @@ export default async function BuilderPage({
   const defaultEnchant = [0, 1, 2, 3, 4].includes(enchantNum) ? enchantNum : 1;
 
   const initial: BuildBuilderInitial = {
-    title: pick("title") ?? "배틀액스 만능 세팅",
+    region: sp.region==="europe"||sp.region==="americas"?sp.region:"asia",
+    title: pick("title") || "배틀액스 만능 세팅",
     note: pick("note") ?? "",
     slots: {
       w: parseSlotParam(pick("w"), "MAIN_AXE", defaultTier, defaultEnchant),

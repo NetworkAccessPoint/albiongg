@@ -140,5 +140,5 @@ export function highlightMs(speed: number): number {
 export function coverageText(received: number, total: number): string | null {
   if (received >= total) return null;
   const n = (value: number) => value.toLocaleString("ko-KR");
-  return `${n(total)}킬 중 ${n(received)}킬 기록 · 이후 기록 없음`;
+  return `${n(total)}킬 중 ${n(received)}킬 기록 · 일부 처치 누락`;
 }

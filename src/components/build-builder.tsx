@@ -1,7 +1,10 @@
 "use client";
 
+import { SetCost } from "./set-cost";
+import { itemSearchText } from "@/lib/albion/item-search";
 import Image from "next/image";
-import { useMemo, useState } from "react";
+import Link from "next/link";
+import { useMemo, useState, useRef } from "react";
 import {
   Check,
   Copy,
@@ -24,6 +27,7 @@ export interface EquippedSlotState {
 export interface BuildBuilderInitial {
   title: string;
   note: string;
+  region?: "asia"|"americas"|"europe";
   slots: Record<SlotKey, EquippedSlotState>;
 }
 
@@ -51,7 +55,11 @@ function inferWeaponGroup(code: string): string {
   if (/ARCANE|ENIGMATIC/.test(id)) return "비전";
   if (/MACE|FLAIL|ROCKMACE/.test(id)) return "메이스";
   if (/HAMMER|RAM_KEEPER/.test(id)) return "해머";
-  if (/QUARTERSTAFF|COMBATSTAFF|DOUBLEBLADED|IRONCLAD|TWINSCYTHE|ROCKSTAFF/.test(id))
+  if (
+    /QUARTERSTAFF|COMBATSTAFF|DOUBLEBLADED|IRONCLAD|TWINSCYTHE|ROCKSTAFF/.test(
+      id,
+    )
+  )
     return "쿼터스태프";
   if (/KNUCKLES|IRONGAUNTLETS/.test(id)) return "장갑";
   if (/SHAPESHIFTER/.test(id)) return "변신";
@@ -101,7 +109,7 @@ const CATALOG_BY_SLOT: Record<SlotKey, CatalogOption[]> = {
     }))
     .sort((a, b) => a.label.localeCompare(b.label, "ko")),
   s: GEAR_ENTRIES.filter(
-    ([k]) => k.startsWith("SHOES_") && !k.includes("_GATHERER_"),
+    ([k]) => k.startsWith("SHOES_"),
   )
     .map(([code, label]) => ({
       code,
@@ -209,6 +217,19 @@ export function BuildBuilder({ initial }: { initial: BuildBuilderInitial }) {
   } | null>(null);
   const [dragOverSlot, setDragOverSlot] = useState<SlotKey | null>(null);
   const [copied, setCopied] = useState(false);
+  const [showLink, setShowLink] = useState(false);
+  const picker = useRef<HTMLDialogElement>(null);
+  const [picking, setPicking] = useState(false);
+
+  function chooseSlot(key: SlotKey, open = false) {
+    setActiveSlot(key);
+    setSubFilter("전체");
+    setSearch("");
+    if (open && window.matchMedia("(max-width: 1023px)").matches) {
+      setPicking(true);
+      picker.current?.showModal();
+    }
+  }
 
   const isTwoHanded = slots.w.code.startsWith("2H_");
 
@@ -250,7 +271,7 @@ export function BuildBuilder({ initial }: { initial: BuildBuilderInitial }) {
       if (subFilter !== "전체" && item.subGroup !== subFilter) return false;
       if (!q) return true;
       return (
-        item.label.toLowerCase().includes(q) ||
+        itemSearchText(item.label).includes(q) ||
         item.code.toLowerCase().includes(q) ||
         (item.subGroup?.toLowerCase().includes(q) ?? false)
       );
@@ -260,7 +281,7 @@ export function BuildBuilder({ initial }: { initial: BuildBuilderInitial }) {
     // Cross-slot fallback search so users can find any item even if they didn't switch tabs
     return SLOT_ORDER.flatMap((sk) => CATALOG_BY_SLOT[sk]).filter(
       (item) =>
-        item.label.toLowerCase().includes(q) ||
+        itemSearchText(item.label).includes(q) ||
         item.code.toLowerCase().includes(q),
     );
   }, [activeSlot, subFilter, search]);
@@ -273,7 +294,8 @@ export function BuildBuilder({ initial }: { initial: BuildBuilderInitial }) {
         code,
       },
     }));
-    setActiveSlot(targetSlot);
+    chooseSlot(targetSlot);
+    picker.current?.close();
   }
 
   function clearSlot(targetSlot: SlotKey) {
@@ -311,18 +333,30 @@ export function BuildBuilder({ initial }: { initial: BuildBuilderInitial }) {
     });
   }
 
-  async function handleCopyLink() {
+  function sharePath() {
     const params = new URLSearchParams();
+    if(initial.region) params.set("region",initial.region);
     if (title.trim()) params.set("title", title.trim());
     if (note.trim()) params.set("note", note.trim());
     for (const k of SLOT_ORDER) {
       if (k === "o" && isTwoHanded) continue;
       const fullId = resolvedIds[k];
-      if (fullId) params.set(k, fullId);
+      params.set(k, fullId);
     }
-    const shareUrl = `${window.location.origin}/builder?${params.toString()}`;
-    window.history.replaceState(null, "", `/builder?${params.toString()}`);
-    await navigator.clipboard.writeText(shareUrl).catch(() => {});
+    return "/builder?" + params;
+  }
+
+  async function handleCopyLink() {
+    const shareUrl = window.location.origin + sharePath();
+    window.history.replaceState(null, "", shareUrl);
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      setShowLink(false);
+    } catch {
+      setCopied(false);
+      setShowLink(true);
+      return;
+    }
     setCopied(true);
     setTimeout(() => setCopied(false), 2500);
   }
@@ -332,31 +366,168 @@ export function BuildBuilder({ initial }: { initial: BuildBuilderInitial }) {
     ? ALL_OPTIONS_MAP.get(`${activeSlot}:${activeState.code}`)
     : undefined;
 
-  return (
-    <div className="space-y-6">
-      {/* Hero */}
-      <section className="frontier battle-hero">
-        <p className="text-xs tracking-[.22em] text-amberforge-400">
-          ALBION · INTERACTIVE BUILD BUILDER
-        </p>
-        <h1 className="my-3 text-3xl font-extrabold text-slate-50">
-          비주얼 빌드 빌더 · 세팅 공유
-        </h1>
-        <p className="max-w-2xl text-sm leading-relaxed text-slate-200">
-          오른쪽 아이템 박스에서 아이콘을 보고 검색하거나{" "}
-          <strong className="text-amberforge-300">드래그 앤 드롭(또는 클릭)</strong>
-          으로 장비창에 배치하세요. 머리 7.1 + 갑옷 8.0처럼{" "}
-          <strong className="text-amberforge-300">부위별 티어·인챈트 믹스</strong>
-          도 자유롭게 설정할 수 있습니다.
-        </p>
-      </section>
+  const palette = (
+    <section className="item-palette flex min-w-0 flex-col gap-3 lg:gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 className="text-base font-extrabold text-slate-100">
+            장비 선택 · {SLOT_META[activeSlot].label}
+          </h2>
+          <p className="text-xs text-slate-400">
+            현재 장비 · {activeOption?.label ?? (activeState.code || "없음")}
+          </p>
+        </div>
+        <span className="badge-slate tabular-nums">
+          {paletteItems.length}개 항목
+        </span>
+      </div>
 
+      {/* Slot Tabs */}
+      <div className="grid grid-cols-4 gap-1.5 lg:flex lg:flex-wrap">
+        {SLOT_ORDER.map((sk) => {
+          const disabled = sk === "o" && isTwoHanded;
+          return (
+            <button
+              key={sk}
+              type="button"
+              disabled={disabled}
+              aria-pressed={activeSlot === sk}
+              onClick={() => chooseSlot(sk)}
+              className={`min-h-10 rounded-lg border px-1 py-1.5 text-xs font-bold transition lg:px-3 disabled:opacity-35 ${
+                activeSlot === sk
+                  ? "border-amberforge-400 bg-amberforge-500/20 text-amberforge-300"
+                  : "border-obsidian-700 bg-obsidian-950 text-slate-300 hover:border-obsidian-500"
+              }`}
+            >
+              {SLOT_META[sk].label}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Search Input */}
+      <div className="relative">
+        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+        <input
+          type="search"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="아이템·계열 검색"
+          aria-label="아이템 박스 검색"
+          className="w-full rounded-lg border border-obsidian-700 bg-obsidian-950 py-2.5 pl-9 pr-3 text-sm text-slate-100 placeholder:text-slate-500 focus:border-amberforge-400 focus:outline-none"
+        />
+      </div>
+
+      {subGroups.length > 0 && (
+        <select
+          aria-label="장비 계열"
+          className="w-full rounded-lg border border-obsidian-700 bg-obsidian-950 p-2 lg:hidden"
+          value={subFilter}
+          onChange={(e) => setSubFilter(e.target.value)}
+        >
+          {subGroups.map((g) => (
+            <option key={g} value={g}>
+              {g === "전체" ? "전체 계열" : g}
+            </option>
+          ))}
+        </select>
+      )}
+      {/* Sub-group filter pills (weapon lines or cloth/leather/plate) */}
+      {subGroups.length > 0 && (
+        <div className="hidden flex-wrap gap-1.5 lg:flex">
+          {subGroups.map((g) => (
+            <button
+              key={g}
+              type="button"
+              onClick={() => setSubFilter(g)}
+              className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition ${
+                subFilter === g
+                  ? "bg-amberforge-500 text-obsidian-950"
+                  : "bg-obsidian-900 text-slate-300 hover:text-slate-100"
+              }`}
+            >
+              {g}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {/* Draggable Icon Grid */}
+      <div
+        key={activeSlot + subFilter + search}
+        className="grid max-h-[560px] grid-cols-3 gap-2 overflow-y-auto pr-1 sm:grid-cols-4 md:grid-cols-5"
+      >
+        {paletteItems.map((item) => {
+          const equipped = slots[item.slot].code === item.code;
+          return (
+            <button
+              key={`${item.slot}:${item.code}`}
+              type="button"
+              draggable
+              onDragStart={(e) => {
+                setDragging({ slot: item.slot, code: item.code });
+                e.dataTransfer.setData(
+                  "application/json",
+                  JSON.stringify({ slot: item.slot, code: item.code }),
+                );
+                e.dataTransfer.effectAllowed = "copyMove";
+              }}
+              onDragEnd={() => {
+                setDragging(null);
+                setDragOverSlot(null);
+              }}
+              aria-label={item.label}
+              aria-pressed={equipped}
+              disabled={item.slot === "o" && isTwoHanded}
+              onClick={() => equipItem(item.slot, item.code)}
+              className={`group relative flex flex-col items-center rounded-xl border p-2 text-center transition ${
+                equipped
+                  ? "border-amberforge-400 bg-amberforge-500/15"
+                  : "border-obsidian-800 bg-obsidian-950/75 hover:border-amberforge-400/60 hover:bg-obsidian-900"
+              }`}
+              title={`${item.label} (클릭 또는 드래그하여 장착)`}
+            >
+              <GripVertical className="absolute right-1 top-1 h-3 w-3 text-slate-600 opacity-0 transition group-hover:opacity-100" />
+              <Image
+                unoptimized
+                src={`https://render.albiononline.com/v1/item/${previewIconId(item)}.png?size=96`}
+                alt={item.label}
+                width={52}
+                height={52}
+                draggable={false}
+                className="pointer-events-none"
+              />
+              <span className="mt-1 line-clamp-2 text-[11px] font-semibold leading-tight text-slate-200">
+                {item.label}
+              </span>
+            </button>
+          );
+        })}
+        {paletteItems.length === 0 && (
+          <p className="col-span-full py-12 text-center text-sm text-slate-400">
+            검색 조건에 맞는 아이템이 없습니다.
+          </p>
+        )}
+      </div>
+    </section>
+  );
+  return (
+    <div className="space-y-5">
+      <section className="frontier build-banner">
+        <h1>빌드 빌더</h1>
+        <Link
+          href="/builds"
+          className="text-sm font-bold text-amberforge-300 hover:underline"
+        >
+          ← 빌드 추천
+        </Link>
+      </section>
       <div className="grid gap-6 lg:grid-cols-12">
         {/* LEFT: Character Paperdoll Board + Per-Slot Tier/Enchant Editor + Price */}
-        <section className="space-y-5 lg:col-span-5">
-          <div className="panel-surface space-y-4 p-5">
+        <section className="min-w-0 space-y-5 lg:col-span-5">
+          <div className="panel-surface space-y-4 p-3 sm:p-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-base font-extrabold text-slate-100">
+              <h2 className="break-all text-base font-extrabold text-slate-100">
                 {title.trim() || "커스텀 장비 세팅"}
               </h2>
               <button
@@ -369,6 +540,24 @@ export function BuildBuilder({ initial }: { initial: BuildBuilderInitial }) {
               </button>
             </div>
 
+            {showLink && (
+              <label className="block text-xs text-amberforge-300">
+                복사가 차단됐습니다. 주소를 선택해 직접 복사하세요.
+                <input
+                  aria-label="공유 주소"
+                  readOnly
+                  value={window.location.origin + sharePath()}
+                  onFocus={(e) => e.target.select()}
+                  className="mt-2 w-full rounded bg-obsidian-950 p-2 text-slate-100"
+                />
+              </label>
+            )}
+            <p className="text-xs text-slate-300 lg:hidden">
+              장비 칸을 눌러 아이템을 교체하세요.
+            </p>
+            <p className="hidden text-xs text-slate-300 lg:block">
+              오른쪽에서 아이템을 선택하거나 장비 칸으로 드래그하세요.
+            </p>
             {/* 3x3 Visual Character Equipment Grid (Drag & Drop Targets) */}
             <div className="mx-auto grid max-w-[330px] grid-cols-3 gap-2.5">
               {PAPERDOLL_GRID.map((slotKey, idx) => {
@@ -390,14 +579,13 @@ export function BuildBuilder({ initial }: { initial: BuildBuilderInitial }) {
                   : (ENCHANT_COLORS[st.enchant] ?? "#aab9cc");
 
                 return (
-                  <div
+                  <button
                     key={slotKey}
-                    onClick={() => {
-                      if (!disabled) {
-                        setActiveSlot(slotKey);
-                        setSubFilter("전체");
-                      }
-                    }}
+                    type="button"
+                    aria-label={SLOT_META[slotKey].label + " 선택"}
+                    aria-pressed={isSelected}
+                    disabled={disabled}
+                    onClick={() => chooseSlot(slotKey, true)}
                     onDragOver={(e) => {
                       if (isDropValid) {
                         e.preventDefault();
@@ -423,7 +611,11 @@ export function BuildBuilder({ initial }: { initial: BuildBuilderInitial }) {
                         } catch {
                           // ignore malformed drop
                         }
-                      } else if (dragging && dragging.slot === slotKey && !disabled) {
+                      } else if (
+                        dragging &&
+                        dragging.slot === slotKey &&
+                        !disabled
+                      ) {
                         equipItem(slotKey, dragging.code);
                       }
                       setDragging(null);
@@ -440,8 +632,10 @@ export function BuildBuilder({ initial }: { initial: BuildBuilderInitial }) {
                         ? `radial-gradient(ellipse at center, ${enchantColor}24, #14110e)`
                         : "#111013",
                     }}
-                    className={`relative flex aspect-square cursor-pointer flex-col items-center justify-center rounded-xl border-2 p-1.5 transition ${
-                      disabled ? "cursor-not-allowed opacity-35" : "hover:brightness-110"
+                    className={`relative flex aspect-square min-w-0 cursor-pointer flex-col items-center justify-center rounded-xl border-2 p-1.5 transition ${
+                      disabled
+                        ? "cursor-not-allowed opacity-35"
+                        : "hover:brightness-110"
                     } ${isDragOver ? "scale-105 shadow-lg shadow-amberforge-500/20" : ""}`}
                     title={
                       disabled
@@ -464,6 +658,7 @@ export function BuildBuilder({ initial }: { initial: BuildBuilderInitial }) {
                         unoptimized
                         src={`https://render.albiononline.com/v1/item/${fullId}.png?size=96`}
                         alt={opt?.label ?? SLOT_META[slotKey].label}
+                        className="min-h-0 object-contain"
                         width={62}
                         height={62}
                       />
@@ -473,7 +668,7 @@ export function BuildBuilder({ initial }: { initial: BuildBuilderInitial }) {
                     <span className="mt-0.5 max-w-full truncate text-[10px] font-semibold text-slate-300">
                       {disabled ? "양손" : SLOT_META[slotKey].label}
                     </span>
-                  </div>
+                  </button>
                 );
               })}
             </div>
@@ -486,7 +681,8 @@ export function BuildBuilder({ initial }: { initial: BuildBuilderInitial }) {
                     선택된 슬롯 · {SLOT_META[activeSlot].label}
                   </p>
                   <p className="truncate text-sm font-bold text-slate-100">
-                    {activeOption?.label ?? "장착된 아이템 없음"}
+                    {activeOption?.label ??
+                      (activeState.code || "장착된 아이템 없음")}
                   </p>
                 </div>
                 {activeState.code && (
@@ -502,7 +698,7 @@ export function BuildBuilder({ initial }: { initial: BuildBuilderInitial }) {
               </div>
 
               {!SLOT_META[activeSlot].fixedTier ? (
-                <div className="grid grid-cols-2 gap-3 text-xs">
+                <div className="grid gap-3 text-xs sm:grid-cols-2">
                   <div className="space-y-1">
                     <span className="text-[11px] text-slate-400">
                       이 부위 티어
@@ -513,7 +709,7 @@ export function BuildBuilder({ initial }: { initial: BuildBuilderInitial }) {
                           key={t}
                           type="button"
                           onClick={() => setSlotTier(activeSlot, t)}
-                          className={`flex-1 rounded border py-1 text-[11px] font-bold ${
+                          className={`min-h-10 flex-1 rounded border py-1 text-xs font-bold ${
                             activeState.tier === t
                               ? "border-amberforge-400 bg-amberforge-500/20 text-amberforge-300"
                               : "border-obsidian-700 bg-obsidian-900 text-slate-400"
@@ -534,7 +730,7 @@ export function BuildBuilder({ initial }: { initial: BuildBuilderInitial }) {
                           key={en}
                           type="button"
                           onClick={() => setSlotEnchant(activeSlot, en)}
-                          className={`flex-1 rounded border py-1 text-[11px] font-bold ${
+                          className={`min-h-10 flex-1 rounded border py-1 text-xs font-bold ${
                             activeState.enchant === en
                               ? "border-amberforge-400 bg-amberforge-500/20 text-amberforge-300"
                               : "border-obsidian-700 bg-obsidian-900 text-slate-400"
@@ -581,10 +777,11 @@ export function BuildBuilder({ initial }: { initial: BuildBuilderInitial }) {
                 if (!fullId) return null;
                 const opt = ALL_OPTIONS_MAP.get(`${k}:${slots[k].code}`);
                 return (
-                  <div
+                  <button
+                    type="button"
                     key={k}
-                    onClick={() => setActiveSlot(k)}
-                    className="flex cursor-pointer items-center justify-between gap-2 rounded px-2 py-1 text-xs hover:bg-obsidian-900"
+                    onClick={() => chooseSlot(k, true)}
+                    className="flex w-full cursor-pointer items-center justify-between gap-2 rounded px-2 py-1 text-xs hover:bg-obsidian-900"
                   >
                     <span className="text-[11px] text-slate-500">
                       {SLOT_META[k].label}
@@ -597,7 +794,7 @@ export function BuildBuilder({ initial }: { initial: BuildBuilderInitial }) {
                       )}
                       {opt?.label ?? fullId}
                     </span>
-                  </div>
+                  </button>
                 );
               })}
             </div>
@@ -607,6 +804,7 @@ export function BuildBuilder({ initial }: { initial: BuildBuilderInitial }) {
               <input
                 type="text"
                 maxLength={60}
+                aria-label="빌드 제목"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder="빌드 제목 (예: 길드 ZvZ 믹스 세팅)"
@@ -615,6 +813,7 @@ export function BuildBuilder({ initial }: { initial: BuildBuilderInitial }) {
               <textarea
                 rows={2}
                 maxLength={300}
+                aria-label="운영 메모"
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
                 placeholder="스킬 / 운영 메모 (공유 링크에 함께 포함됩니다)"
@@ -622,134 +821,32 @@ export function BuildBuilder({ initial }: { initial: BuildBuilderInitial }) {
               />
             </div>
           </div>
+          <SetCost ids={resolvedIds} initialRegion={initial.region??"asia"}/>
         </section>
 
-        {/* RIGHT: Visual Item Box (Search + Category Tabs + Draggable Icon Grid) */}
-        <section className="panel-surface flex flex-col space-y-4 p-5 lg:col-span-7">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h2 className="text-base font-extrabold text-slate-100">
-                아이템 박스 · {SLOT_META[activeSlot].label}
-              </h2>
-              <p className="text-xs text-slate-400">
-                아이콘을 클릭하거나 왼쪽 장비창으로 드래그해서 장착하세요.
-              </p>
-            </div>
-            <span className="badge-slate tabular-nums">
-              {paletteItems.length}개 항목
+        <div className="panel-surface hidden min-w-0 p-5 lg:col-span-7 lg:block">
+          {!picking && palette}
+        </div>
+        <dialog
+          ref={picker}
+          aria-label="장비 선택"
+          onClose={() => setPicking(false)}
+          className="panel-surface m-auto max-h-[90dvh] w-[min(95%,38rem)] overflow-y-auto p-3 text-slate-100 backdrop:bg-black/80"
+        >
+          <div className="mb-2 flex items-center justify-between">
+            <span className="text-xs text-slate-300">
+              아이템을 선택하면 바로 장착됩니다.
             </span>
+            <button
+              type="button"
+              className="min-h-11 px-3 text-sm text-amberforge-300"
+              onClick={() => picker.current?.close()}
+            >
+              닫기
+            </button>
           </div>
-
-          {/* Slot Tabs */}
-          <div className="flex flex-wrap gap-1.5">
-            {SLOT_ORDER.map((sk) => {
-              const disabled = sk === "o" && isTwoHanded;
-              return (
-                <button
-                  key={sk}
-                  type="button"
-                  disabled={disabled}
-                  onClick={() => {
-                    setActiveSlot(sk);
-                    setSubFilter("전체");
-                  }}
-                  className={`rounded-lg border px-3 py-1.5 text-xs font-bold transition disabled:opacity-35 ${
-                    activeSlot === sk
-                      ? "border-amberforge-400 bg-amberforge-500/20 text-amberforge-300"
-                      : "border-obsidian-700 bg-obsidian-950 text-slate-300 hover:border-obsidian-500"
-                  }`}
-                >
-                  {SLOT_META[sk].label}
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Search Input */}
-          <div className="relative">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-            <input
-              type="search"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="아이템 이름 또는 무기 계열 검색 (예: 도끼, 카빙, 로브, 스튜)"
-              aria-label="아이템 박스 검색"
-              className="w-full rounded-lg border border-obsidian-700 bg-obsidian-950 py-2.5 pl-9 pr-3 text-sm text-slate-100 placeholder:text-slate-500 focus:border-amberforge-400 focus:outline-none"
-            />
-          </div>
-
-          {/* Sub-group filter pills (weapon lines or cloth/leather/plate) */}
-          {subGroups.length > 0 && (
-            <div className="flex flex-wrap gap-1.5">
-              {subGroups.map((g) => (
-                <button
-                  key={g}
-                  type="button"
-                  onClick={() => setSubFilter(g)}
-                  className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition ${
-                    subFilter === g
-                      ? "bg-amberforge-500 text-obsidian-950"
-                      : "bg-obsidian-900 text-slate-300 hover:text-slate-100"
-                  }`}
-                >
-                  {g}
-                </button>
-              ))}
-            </div>
-          )}
-
-          {/* Draggable Icon Grid */}
-          <div className="grid max-h-[560px] grid-cols-3 gap-2 overflow-y-auto pr-1 sm:grid-cols-4 md:grid-cols-5">
-            {paletteItems.map((item) => {
-              const equipped = slots[item.slot].code === item.code;
-              return (
-                <button
-                  key={`${item.slot}:${item.code}`}
-                  type="button"
-                  draggable
-                  onDragStart={(e) => {
-                    setDragging({ slot: item.slot, code: item.code });
-                    e.dataTransfer.setData(
-                      "application/json",
-                      JSON.stringify({ slot: item.slot, code: item.code }),
-                    );
-                    e.dataTransfer.effectAllowed = "copyMove";
-                  }}
-                  onDragEnd={() => {
-                    setDragging(null);
-                    setDragOverSlot(null);
-                  }}
-                  onClick={() => equipItem(item.slot, item.code)}
-                  className={`group relative flex flex-col items-center rounded-xl border p-2 text-center transition ${
-                    equipped
-                      ? "border-amberforge-400 bg-amberforge-500/15"
-                      : "border-obsidian-800 bg-obsidian-950/75 hover:border-amberforge-400/60 hover:bg-obsidian-900"
-                  }`}
-                  title={`${item.label} (클릭 또는 드래그하여 장착)`}
-                >
-                  <GripVertical className="absolute right-1 top-1 h-3 w-3 text-slate-600 opacity-0 transition group-hover:opacity-100" />
-                  <Image
-                    unoptimized
-                    src={`https://render.albiononline.com/v1/item/${previewIconId(item)}.png?size=96`}
-                    alt={item.label}
-                    width={52}
-                    height={52}
-                    draggable={false}
-                    className="pointer-events-none"
-                  />
-                  <span className="mt-1 line-clamp-2 text-[11px] font-semibold leading-tight text-slate-200">
-                    {item.label}
-                  </span>
-                </button>
-              );
-            })}
-            {paletteItems.length === 0 && (
-              <p className="col-span-full py-12 text-center text-sm text-slate-400">
-                검색 조건에 맞는 아이템이 없습니다.
-              </p>
-            )}
-          </div>
-        </section>
+          {picking && palette}
+        </dialog>
       </div>
     </div>
   );

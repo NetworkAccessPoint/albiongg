@@ -444,6 +444,10 @@ body {
   box-shadow: 0 -3px 18px #e9b44f70;
 }
 .saved-button {
+  min-height: 44px;
+  min-width: 44px;
+  justify-content: center;
+  white-space: nowrap;
   font-size: 14px;
   border: 1px solid #685136;
   border-radius: 4px;
@@ -454,6 +458,7 @@ body {
   color: #e9c26b;
 }
 .frontier {
+  --banner: url(/citadel.webp);
   position: relative;
   isolation: isolate;
   min-height: clamp(385px, 31vw, 530px);
@@ -470,7 +475,7 @@ body {
   background:
     linear-gradient(90deg, #090908bf, #120d09ab 34%, transparent 62%),
     linear-gradient(0deg, #0c0907bf, transparent 34%),
-    url(/citadel.webp) center 30% / cover;
+    var(--banner) center 30% / cover;
   box-shadow:
     inset 0 -1px #be9350,
     inset 0 -5px #170f0a,
@@ -716,13 +721,6 @@ details:nth-child(3) .weapon-medal {
     grid-template-columns: auto 1fr 18px;
     padding: 14px;
   }
-  .site-header nav a {
-    font-size: 13px;
-    height: 56px;
-  }
-  .site-header nav svg {
-    display: none;
-  }
   .brand-mark {
     font-size: 19px;
   }
@@ -737,18 +735,18 @@ details:nth-child(3) .weapon-medal {
   .saved-button {
     padding: 7px;
   }
-  .site-header > div,
-  .site-header nav {
+  .site-header > div {
     gap: 14px;
   }
   .frontier {
+    --banner: var(--mobile-banner);
     min-height: 390px;
     justify-content: flex-end;
   }
   .frontier::before {
     background:
       linear-gradient(0deg, #100d0b 2%, #100d0bde 34%, transparent 79%),
-      url(/citadel.webp) 78% top/auto 76% no-repeat #100d0b;
+      var(--banner) 78% top/auto 76% no-repeat #100d0b;
   }
   .hero-copy {
     padding: 146px 0 28px;
@@ -768,7 +766,7 @@ details:nth-child(3) .weapon-medal {
   }
   .character-search button {
     width: 46px;
-    height: 42px;
+    height: 44px;
   }
   .character-search button span,
   .server-select svg:first-child {
@@ -802,11 +800,239 @@ details:nth-child(3) .weapon-medal {
   }
 }
 @media (max-width: 370px) {
-  .site-header > div,
-  .site-header nav {
+  .site-header > div {
     gap: 9px;
   }
   .standard {
     display: none;
   }
+}
+
+/* Keep the decorative corners inside the dialog's scrollable area. */
+dialog.panel-surface::after {
+  right: 0;
+  bottom: 0;
+}
+
+.character-report .character-search {
+  margin-top: 0;
+}
+.frontier.battle-search {
+  min-height: 0;
+  padding: 2rem 0;
+}
+.frontier.battle-search::before {
+  background: linear-gradient(90deg, #0c0907eb, #0c09076b), var(--banner) center 32% / cover;
+}
+.battle-search input,
+.battle-search select {
+  min-height: 44px;
+  font-size: 16px;
+}
+.battle-jumps {
+  top: 57px;
+}
+.battle-jumps a {
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #e6d8c3;
+}
+.battle-jumps a:is(:hover, :focus-visible) {
+  background: #392b1a;
+  color: #ffd48c;
+}
+.battle-report [id] {
+  scroll-margin-top: 160px;
+}
+@media (min-width: 640px) {
+  .battle-report [id] {
+    scroll-margin-top: 130px;
+  }
+}
+@media (min-width: 1024px) {
+  .battle-jumps {
+    top: 71px;
+  }
+}
+@media (max-width: 767px) {
+  .frontier.battle-search {
+    padding: 1.5rem 0;
+  }
+  .battle-search h1 {
+    font-size: 28px;
+    margin-bottom: 0;
+  }
+  .battle-search select {
+    max-width: 6em;
+    padding-inline: 4px;
+  }
+}
+@media (max-width: 1023px) {
+  .battle-list table,
+  .battle-list tbody {
+    display: block;
+  }
+  .battle-list thead {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  .battle-list tbody tr {
+    display: grid;
+    grid-template-columns: auto auto minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: 6px 12px;
+    padding: 10px 12px;
+  }
+  .battle-list td {
+    padding: 0;
+    text-align: left;
+  }
+  .battle-list td:first-child {
+    grid-row: 1;
+    grid-column: 5;
+    justify-self: end;
+  }
+  .battle-list td:last-child {
+    grid-row: 1;
+    grid-column: 4;
+    justify-self: end;
+  }
+  .battle-list td:nth-child(2) {
+    white-space: normal;
+    grid-row: 1;
+    grid-column: 1 / 4;
+  }
+  .battle-list td:nth-child(6) {
+    grid-column: 3 / -1;
+  }
+  .battle-list td:nth-child(3) {
+    grid-column: 1 / -1;
+    font-size: 14px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .battle-list a {
+    min-height: 40px;
+  }
+  .battle-report select {
+    max-width: 100%;
+  }
+}
+
+.frontier.build-banner {
+  min-height: 0;
+  gap: 0.75rem;
+  padding: 1.5rem 0 1.75rem;
+}
+.frontier.build-banner::before {
+  background: linear-gradient(90deg, #100c08ed, #100c0888 55%, #100c0833),
+    var(--banner) center 36% / cover;
+}
+.frontier.build-banner h1 {
+  font-size: clamp(26px, 3vw, 36px);
+}
+.item-palette input {
+  font-size: 16px;
+}
+
+.market-summary { top: 57px; }
+@media (min-width: 1024px) {
+  .market-summary { top: 71px; }
+}
+#market-tools { scroll-margin-top: 5rem; }
+.market-tools :is([id$="-result"], #city-bonuses, #portfolio, input, select, button) {
+  scroll-margin-top: 9rem;
+}
+.market-tools .grid > * { min-width: 0; }
+.market-summary output { overflow-wrap: anywhere; }
+@media (max-width: 767px) {
+  .market-tools .frontier.build-banner { gap: 4px; padding: 12px 0 20px; }
+  .market-tools .frontier p { margin: 0; font-size: 12px; }
+  .market-tools .panel-surface { padding: 12px; }
+  .market-tools :is(input, select) { font-size: 16px; max-width: 100%; }
+  .market-table, .market-table tbody { display: block; width: 100%; }
+  .market-table thead { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+  .market-table tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    padding: 14px 0;
+  }
+  .market-table tbody td { padding: 0; text-align: left; white-space: normal; overflow-wrap: anywhere; }
+  .market-table td:first-child { grid-column: 1 / -1; }
+  .market-table tr:has(td:nth-child(4):last-child) td:first-child { grid-column: auto; }
+  .market-table td:not(:first-child)::before {
+    content: attr(data-label);
+    display: block;
+    color: #94a3b8;
+    font-size: 11px;
+    margin-bottom: 4px;
+  }
+  .market-table td input { width: 100%; }
+}
+
+.atlas :is(select, input[type="search"]) { min-width: 0; min-height: 42px; }
+.atlas .frontier.build-banner { gap: 6px; padding: 16px 0 22px; }
+.atlas .frontier p { margin: 0; }
+body:has(.atlas dialog[open]) { overflow: hidden; }
+@media (max-width: 767px) {
+  .atlas :is(select, input[type="search"]) { font-size: 16px; }
+  .atlas .frontier p { font-size: 12px; }
+}
+
+.avalon .grid > *, .avalon select { min-width: 0; max-width: 100%; }
+.avalon :is(article, details, dialog) button { min-height: 36px; }
+.avalon details[open] { padding-bottom: 12px; }
+.avalon :is(article, dialog) { overflow-wrap: anywhere; }
+.avalon dialog .panel-surface { overflow: visible; }
+@media (max-width: 639px) {
+  .avalon select { padding-inline: 6px; font-size: 14px; }
+  .avalon select[aria-label="정렬"] { grid-column: 1 / -1; }
+  .avalon .panel-surface { padding-inline: 12px; }
+}
+
+html:has(#world-map[data-expanded="true"]) { overflow: hidden; }
+#world-map[data-expanded="true"] {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100dvh;
+  margin: 0;
+  padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right))
+    max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+  border: 0;
+  border-radius: 0;
+  background: #0d1821;
+  overscroll-behavior: contain;
+}
+#world-map[data-expanded="true"] .map-stage {
+  container-type: size;
+  flex: 1;
+  min-height: 0;
+}
+
+.map-stage > div > svg {
+  width: calc(100% * var(--map-scale));
+  height: calc(100% * var(--map-scale));
+}
+#world-map[data-expanded="true"] .map-stage > div {
+  display: flex;
+  height: 100%;
+  border: 0;
+  overscroll-behavior: contain;
+}
+#world-map[data-expanded="true"] .map-stage > div > svg {
+  margin: auto;
+  flex: none;
+  width: calc(min(100cqw, 100cqh * var(--map-ratio)) * var(--map-scale));
+  height: calc(min(100cqh, 100cqw / var(--map-ratio)) * var(--map-scale));
 }

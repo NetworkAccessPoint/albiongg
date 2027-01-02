@@ -141,9 +141,9 @@ export function BattleLog() {
                   </Link>
                   <Link
                     className="inline-flex items-center gap-2 font-bold text-amberforge-400"
-                    href={profilePath + "/coach?battle=" + b.id}
+                    href={profilePath + "#analysis"}
                   >
-                    이 전투로 코칭 받기 <ArrowRight size={16} />
+                    캐릭터 성향 분석 <ArrowRight size={16} />
                   </Link>
                 </div>
               </div>
