@@ -59,8 +59,10 @@ export function buildReplayEvents(
   });
 }
 
+/** Ends a second after the last kill, on a 100ms step the seek slider can reach. */
 export function replayDuration(events: ReplayEvent[]): number {
-  return events.length ? events[events.length - 1].t + 1000 : 0;
+  if (!events.length) return 0;
+  return Math.ceil((events[events.length - 1].t + 1000) / 100) * 100;
 }
 
 /** Rebuilds the moment `t` from the start, so seeking and playing always agree. */

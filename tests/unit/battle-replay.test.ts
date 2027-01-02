@@ -74,3 +74,8 @@ it("keeps highlights readable at high speed and states missing records", () => {
   expect(coverageText(350, 497)).toBe("497킬 중 350킬 기록 · 이후 기록 없음");
   expect(coverageText(497, 497)).toBeNull();
 });
+
+it("ends on a 100ms step so the slider can reach the end and replay restarts", () => {
+  expect(replayDuration([ev(0, 0, 1), ev(567042, 0, 1)])).toBe(568100);
+  expect(replayDuration([])).toBe(0);
+});
