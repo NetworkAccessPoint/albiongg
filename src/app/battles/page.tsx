@@ -198,7 +198,7 @@ export default async function Battles({
         </p>
         <h1 className="my-3 text-3xl font-bold">길드 전투 분석</h1>
         <p className="mb-6 text-sm text-slate-200">
-          진영 대결(A vs B), 분 단위 킬 타임라인, 풀 6슬롯 장비·딜/힐 게이지,
+          진영 대결(A vs B), 전투 리플레이, 풀 6슬롯 장비·딜/힐 게이지,
           상세 킬보드, 멀티 배틀 합산까지 한눈에 분석하세요.
         </p>
 
@@ -413,7 +413,22 @@ export default async function Battles({
             </div>
           </div>
 
-          <BattleAnalyticsBoard region={region} analytics={analytics} />
+          <BattleAnalyticsBoard
+            region={region}
+            analytics={
+              mergedSummary.ids.length === 1
+                ? analytics
+                : { ...analytics, replay: [] }
+            }
+            single={
+              mergedSummary.ids.length === 1
+                ? {
+                    battleId: mergedSummary.id,
+                    totalKills: mergedSummary.totalKills,
+                  }
+                : null
+            }
+          />
 
           <div className="border-t border-obsidian-800 pt-6">
             <h3 className="mb-4 text-base font-extrabold text-slate-100">
