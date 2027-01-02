@@ -1,3 +1,4 @@
+import { buildReplayEvents, type ReplayEvent } from "./battle-replay";
 import {
   uniqueEvents,
   weaponLabel,
@@ -131,6 +132,7 @@ export interface BattleAnalyticsResult {
   guilds: BattleGroupRow[];
   players: BattlePlayerRow[];
   killFeed: DetailedKillItem[];
+  replay: ReplayEvent[];
   mvps: {
     topKills: BattleMvpCard | null;
     topHeal: BattleMvpCard | null;
@@ -759,6 +761,7 @@ export function buildBattleAnalytics(
     guilds,
     players,
     killFeed,
+    replay: buildReplayEvents(distinct, players),
     mvps: {
       topKills: pickTop((p) => p.kills),
       topHeal: pickTop((p) => p.heal),
