@@ -524,7 +524,19 @@ export default async function Battles({
           <BattleAnalyticsBoard
             key={region + mergedSummary.ids.join(",")}
             region={region}
-            analytics={analytics}
+            analytics={
+              mergedSummary.ids.length === 1
+                ? analytics
+                : { ...analytics, replay: [] }
+            }
+            single={
+              mergedSummary.ids.length === 1
+                ? {
+                    battleId: mergedSummary.id,
+                    totalKills: mergedSummary.totalKills,
+                  }
+                : null
+            }
           />
 
           <div id="duel" className="border-t border-obsidian-800 pt-3">

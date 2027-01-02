@@ -17,6 +17,7 @@ import {
   Users,
   X,
 } from "lucide-react";
+import { BattleReplay } from "@/components/battle-replay";
 import type {
   BattleAnalyticsResult,
   BattleGroupRow,
@@ -567,9 +568,12 @@ type PlayerSortKey =
 export function BattleAnalyticsBoard({
   region,
   analytics,
+  single,
 }: {
   region: AlbionRegion;
   analytics: BattleAnalyticsResult;
+  /** The one battle on screen, or null for a merged report. */
+  single: { battleId: number; totalKills: number } | null;
 }) {
   // Composition selector
   const [compGroup, setCompGroup] = useState("all");
@@ -719,11 +723,19 @@ export function BattleAnalyticsBoard({
       {/* Side A vs Side B Coalition Comparison */}
       <SideComparisonBanner sides={analytics.sides} />
 
-      {/* Kill Timeline Chart */}
-      <KillTimelineChart
-        timeline={analytics.timeline}
-        durationMinutes={analytics.durationMinutes}
-      />
+      {/* Replay for one battle, kill timeline chart for merged battles */}
+      {single ? (
+        <BattleReplay
+          key={single.battleId}
+          analytics={analytics}
+          totalKills={single.totalKills}
+        />
+      ) : (
+        <KillTimelineChart
+          timeline={analytics.timeline}
+          durationMinutes={analytics.durationMinutes}
+        />
+      )}
 
       {/* 4 MVP Highlight Cards */}
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
