@@ -239,13 +239,30 @@ export async function battleSummary(region: AlbionRegion, battleId: number) {
   return { ...result, roster: Object.values(result.players) };
 }
 
+export const MAX_BATTLE_EVENTS = 1500;
+
+/** Keep a battle for a week once it is over and complete; retry soon otherwise. */
+export function battleCacheTtl(
+  received: number,
+  totalKills: number,
+  startTime: string,
+  now = Date.now(),
+): number {
+  const settled = now - Date.parse(startTime) >= 2 * 60 * 60 * 1000;
+  const complete = received >= Math.min(MAX_BATTLE_EVENTS, totalKills);
+  return settled && complete ? 7 * 24 * 60 * 60 * 1000 : 10 * 60 * 1000;
+}
+
 export async function battleEvents(
   region: AlbionRegion,
   battleId: number,
   totalKills?: number,
 ) {
   const collected = new Map<number, KillEvent>();
-  const maxEvents = Math.min(1500, totalKills ? Math.max(50, totalKills) : 1500);
+  const maxEvents = Math.min(
+    MAX_BATTLE_EVENTS,
+    totalKills ? Math.max(50, totalKills) : MAX_BATTLE_EVENTS,
+  );
   const pageSize = 50;
   const batchSize = 5;
   const deadline = Date.now() + 20_000;

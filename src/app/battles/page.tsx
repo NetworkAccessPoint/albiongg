@@ -7,6 +7,7 @@ import { CompareGuilds } from "@/components/compare-guilds";
 import { buildBattleAnalytics } from "@/lib/albion/battle-analytics";
 import { battleFeed } from "@/lib/albion/comparison";
 import {
+  battleCacheTtl,
   battleSummary,
   battleEvents,
   observedTeams,
@@ -83,7 +84,7 @@ export default async function Battles({
     r: "asia" | "europe" | "americas",
     battleId: number,
   ): Promise<CachedBattle | null> {
-    const cacheKey = `battle:${r}:${battleId}:v3`;
+    const cacheKey = `battle:${r}:${battleId}:v4`;
     const hit = await getDbCache<CachedBattle>(cacheKey);
     if (hit?.payload?.summary) return hit.payload;
 
@@ -98,7 +99,16 @@ export default async function Battles({
       summary: fetchedSummary,
       events: fetchedEvents,
     };
-    await setDbCache(cacheKey, "battle", bundle, 7 * 24 * 60 * 60 * 1000);
+    await setDbCache(
+      cacheKey,
+      "battle",
+      bundle,
+      battleCacheTtl(
+        fetchedEvents.length,
+        fetchedSummary.totalKills,
+        fetchedSummary.startTime,
+      ),
+    );
     return bundle;
   }
 

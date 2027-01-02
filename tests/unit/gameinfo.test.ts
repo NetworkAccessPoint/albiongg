@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import {
+  battleCacheTtl,
   battleEvents,
   findPlayer,
   guildLogo,
@@ -135,4 +136,14 @@ it("only forwards official guild images and leaves missing crests blank", async 
   const Logo = "https://render.albiononline.com/logo.png";
   fetch.mockResolvedValueOnce(Response.json({ Logo }));
   expect(await guildLogo("asia", "abc")).toBe(Logo);
+});
+
+it("caches a battle for 7 days only when it is settled and fully recorded", () => {
+  const start = "2026-03-01T10:00:00Z";
+  const at = (ms: number) => Date.parse(start) + ms;
+  const WEEK = 604_800_000, SHORT = 600_000, TWO_HOURS = 7_200_000;
+  expect(battleCacheTtl(497, 497, start, at(TWO_HOURS))).toBe(WEEK);
+  expect(battleCacheTtl(350, 497, start, at(TWO_HOURS))).toBe(SHORT);
+  expect(battleCacheTtl(497, 497, start, at(TWO_HOURS - 1))).toBe(SHORT);
+  expect(battleCacheTtl(1500, 2000, start, at(TWO_HOURS))).toBe(WEEK);
 });
