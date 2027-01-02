@@ -26,6 +26,7 @@ import {
   replayDuration,
   replayMarks,
   replayStateAt,
+  rowNeighbour,
   type ReplayMark,
   type ReplaySide,
 } from "@/lib/albion/battle-replay";
@@ -40,6 +41,7 @@ const ROLES: BattleRole[] = [
 ];
 const SPEEDS = [1, 4, 10];
 const PAINT_MS = 100;
+const KEY_STEP_MS = 5000;
 
 const SIDE_TEXT: Record<ReplaySide, string> = {
   A: "text-sky-300",
@@ -129,7 +131,9 @@ function SidePanel({
   );
   const order = useMemo(() => groups.flatMap((g) => g.members), [groups]);
   // One Tab stop per side; arrow keys move between the cells.
-  const [tabStop, setTabStop] = useState(order[0]);
+  // Kept by player id: refetched records reorder `players`.
+  const [stopId, setStopId] = useState<string | null>(null);
+  const tabStop = order.find((i) => players[i].id === stopId) ?? order[0];
   if (order.length === 0) return null;
 
   function cellIndex(target: EventTarget): number | null {
@@ -140,27 +144,33 @@ function SidePanel({
   function handleClick(e: MouseEvent<HTMLDivElement>) {
     const index = cellIndex(e.target);
     if (index === null) return;
-    setTabStop(index);
+    setStopId(players[index].id);
     onSelect(index);
   }
 
   function handleKeyDown(e: KeyboardEvent<HTMLDivElement>) {
     const index = cellIndex(e.target);
-    if (index === null) return;
+    if (index === null || e.altKey || e.ctrlKey || e.metaKey) return;
     const at = order.indexOf(index);
-    const to = {
-      ArrowLeft: at - 1,
-      ArrowRight: at + 1,
-      Home: 0,
-      End: order.length - 1,
-    }[e.key];
-    if (to === undefined) return;
+    // Same order as `order`: both follow the role groups.
+    const cells = [
+      ...e.currentTarget.querySelectorAll<HTMLElement>("[data-player]"),
+    ];
+    let to: number;
+    if (e.key === "ArrowLeft") to = Math.max(0, at - 1);
+    else if (e.key === "ArrowRight") to = Math.min(order.length - 1, at + 1);
+    else if (e.key === "Home") to = 0;
+    else if (e.key === "End") to = order.length - 1;
+    else if (e.key === "ArrowUp" || e.key === "ArrowDown")
+      to = rowNeighbour(
+        cells.map((c) => c.getBoundingClientRect()),
+        at,
+        e.key === "ArrowUp" ? -1 : 1,
+      );
+    else return;
     e.preventDefault();
-    const next = order[Math.min(order.length - 1, Math.max(0, to))];
-    setTabStop(next);
-    e.currentTarget
-      .querySelector<HTMLElement>(`[data-player="${next}"]`)
-      ?.focus();
+    setStopId(players[order[to]].id);
+    cells[to].focus();
   }
 
   const right = side === "B";
@@ -181,7 +191,7 @@ function SidePanel({
           <div className={`flex flex-wrap gap-1 ${right ? "justify-end" : ""}`}>
             {g.members.map((i) => (
               <PlayerCell
-                key={i}
+                key={players[i].id}
                 index={i}
                 player={players[i]}
                 down={down.has(i)}
@@ -245,7 +255,7 @@ export function BattleReplay({
   const [t, setT] = useState(0);
   const [speed, setSpeed] = useState(4);
   const [playing, setPlaying] = useState(false);
-  const [selected, setSelected] = useState<number | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const now = useRef(0);
 
   useEffect(() => {
@@ -292,19 +302,31 @@ export function BattleReplay({
     seek(to ?? now.current);
   }
 
+  // Native arrows move one 100ms step, far too slow for a long battle.
+  function handleSliderKey(e: KeyboardEvent<HTMLInputElement>) {
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
+    const forward = e.key === "ArrowRight" || e.key === "ArrowUp";
+    if (!forward && e.key !== "ArrowLeft" && e.key !== "ArrowDown") return;
+    e.preventDefault();
+    const to = now.current + (forward ? KEY_STEP_MS : -KEY_STEP_MS);
+    seek(Math.min(duration, Math.max(0, to)));
+  }
+
   const marks = replayMarks(replay, t, highlightMs(speed));
 
   const recent = replay
     .slice(Math.max(0, state.applied - 7), state.applied)
     .reverse();
   const missing = coverageText(analytics.totalEventsParsed, totalKills);
+  const found = players.findIndex((p) => p.id === selectedId);
+  const selected = found < 0 ? null : found;
   const person = selected === null ? null : players[selected];
   const past = replay.slice(0, state.applied);
   const groupsOf = (side: ReplaySide) =>
     analytics.sides.find((s) => s.side === side)?.topGroups.join(", ") ?? "—";
   const panel = { players, marks, selected, down: state.down };
   const toggleSelected = (i: number) =>
-    setSelected((prev) => (prev === i ? null : i));
+    setSelectedId((prev) => (prev === players[i].id ? null : players[i].id));
   const button =
     "min-h-10 rounded-lg border px-3 text-xs font-semibold tabular-nums";
   const idle =
@@ -363,6 +385,7 @@ export function BattleReplay({
           step={100}
           value={t}
           onChange={(e) => seek(Number(e.target.value))}
+          onKeyDown={handleSliderKey}
           aria-label="재생 위치"
           aria-valuetext={clock(t)}
           className="mt-1 w-full accent-amberforge-400"

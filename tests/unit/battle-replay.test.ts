@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 import { buildBattleAnalytics } from "@/lib/albion/battle-analytics";
 import {
   advance, buildReplayEvents, busiestStart, coverageText, highlightMs, killBuckets,
-  nextKillTime, prevKillTime, replayDuration, replayMarks, replayStateAt,
+  nextKillTime, prevKillTime, replayDuration, replayMarks, replayStateAt, rowNeighbour,
   type ReplayEvent, type ReplaySide,
 } from "@/lib/albion/battle-replay";
 
@@ -92,4 +92,16 @@ it("does not let a later kill or assist hide a death", () => {
   const e = [ev(0, 0, 1), ev(500, 1, 2, [0]), ev(600, 3, 0)];
   expect(Object.fromEntries(replayMarks(e, 600, 2500))).toEqual({ 0: "victim", 1: "victim", 2: "victim", 3: "killer" });
   expect(replayMarks(e, 500, 2500).get(0)).toBe("killer");
+});
+
+it("moves up and down to the nearest cell of the next row", () => {
+  // Rows of 3, 3 and 1, then another role group whose cells are right-aligned.
+  const cells = [[0, 0], [20, 0], [40, 0], [0, 20], [20, 20], [40, 20], [0, 40], [40, 70]].map(([x, y]) => ({ x, y }));
+  expect(rowNeighbour(cells, 1, 1)).toBe(4);
+  expect(rowNeighbour(cells, 4, -1)).toBe(1);
+  expect(rowNeighbour(cells, 5, 1)).toBe(6);
+  expect(rowNeighbour(cells, 6, 1)).toBe(7);
+  expect(rowNeighbour(cells, 7, -1)).toBe(6);
+  expect(rowNeighbour(cells, 2, -1)).toBe(2);
+  expect(rowNeighbour(cells, 7, 1)).toBe(7);
 });

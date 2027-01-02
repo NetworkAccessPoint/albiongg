@@ -161,6 +161,28 @@ export function replayMarks(
   return marks;
 }
 
+/** Index of the nearest cell one row up (-1) or down (1), or `at` at the edge. */
+export function rowNeighbour(
+  cells: { x: number; y: number }[],
+  at: number,
+  dir: 1 | -1,
+): number {
+  const from = cells[at];
+  let best = at;
+  let bestDy = Infinity;
+  let bestDx = Infinity;
+  cells.forEach((c, i) => {
+    const dy = (c.y - from.y) * dir;
+    const dx = Math.abs(c.x - from.x);
+    if (dy > 0 && (dy < bestDy || (dy === bestDy && dx < bestDx))) {
+      best = i;
+      bestDy = dy;
+      bestDx = dx;
+    }
+  });
+  return best;
+}
+
 export function coverageText(received: number, total: number): string | null {
   if (received >= total) return null;
   const n = (value: number) => value.toLocaleString("ko-KR");
